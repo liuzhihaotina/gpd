@@ -1,3 +1,22 @@
+### 关于部署
+
+宿主机执行
+```bash
+xhost +local:docker
+```
+
+```bash
+apt-get update && apt-get install -y \
+    libgl1-mesa-glx \
+    libgl1-mesa-dri \
+    mesa-utils
+```
+
+```bash
+LIBGL_ALWAYS_SOFTWARE=1 ./detect_grasps ../cfg/eigen_params.cfg ../tutorials/krylon.pcd
+```
+LIBGL_ALWAYS_SOFTWARE=1 强制用软件渲染，绕开 GPU 依赖
+
 # Grasp Pose Detection (GPD)
 
 * [Author's website](http://www.ccs.neu.edu/home/atp/)
