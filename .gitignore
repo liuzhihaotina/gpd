@@ -1,0 +1,83 @@
+# =========================
+# Build / CMake artifacts
+# =========================
+build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
+CTestTestfile.cmake
+Testing/
+
+# =========================
+# Compiled objects / libraries / executables
+# =========================
+*.o
+*.obj
+*.lo
+*.la
+*.a
+*.so
+*.so.*
+*.dll
+*.dylib
+*.exe
+*.out
+*.app
+*.pdb
+*.lib
+
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+.venv/
+venv/
+ENV/
+env/
+.ipynb_checkpoints/
+
+# =========================
+# PyTorch / ML temporary files
+# =========================
+*.pt
+*.pth
+*.onnx
+*.npz
+*.npy
+*.h5
+*.hdf5
+*.zarr/
+*.lmdb/
+
+# =========================
+# IDE / editor files
+# =========================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# =========================
+# Logs and temporary files
+# =========================
+*.log
+*.tmp
+*.temp
+*.bak
+
+# =========================
+# OS generated files
+# =========================
+.Trashes/
+Desktop.ini
