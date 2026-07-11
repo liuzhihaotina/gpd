@@ -6,7 +6,19 @@
 - 数据流：USB 深度相机 → 桥接生成 `.pcd` → GPD 输出 6-DOF 抓取位姿 → 机械臂执行（后者不在本仓库）。
 - **权威详情见 `docs/项目背景与架构.md`**，开始工作前请先阅读，无需用户在对话里重复解释。
 
+## 终端命令执行规则
+- 所有终端命令必须加超时控制，格式：
+  `timeout 60 <command> > /tmp/cmd_out.log 2>&1; echo "EXIT:$?" >> /tmp/cmd_out.log`
+- 命令执行后立即读取结果，不要等待实时输出：
+  `cat /tmp/cmd_out.log`
+- 耗时超过 30 秒的命令（编译、`make`、`colcon build` 等）：
+  - 用 `nohup` 放到后台执行；
+  - 通过读日志文件确认进度。
+  - 例如：`nohup make -j2 > /tmp/build.log 2>&1 &`，然后 `sleep 5 && tail -20 /tmp/build.log`。
+- 永远不要裸跑一个可能长时间阻塞的命令。
+
 ## 提交信息规范
+
 
 - 提交信息开头使用英文 type，建议使用 `feat`、`fix`、`docs`、`refactor`、`chore` 等。
 - 格式统一为：`type: 中文描述`
