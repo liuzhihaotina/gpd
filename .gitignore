@@ -7,6 +7,7 @@ cmake-build-*/
 
 # Generated ROS2 workspace
 /deptrum_ws/
+/aurora930_ros2_pcd_bridge/pcd/
 
 # Colcon workspace outputs
 **/install/
