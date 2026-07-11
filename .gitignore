@@ -1,8 +1,18 @@
 # =========================
-# Build / CMake artifacts
+# Build / CMake / colcon artifacts
 # =========================
-build/
+# Top-level and nested build outputs
+**/build/
 cmake-build-*/
+
+# Generated ROS2 workspace
+/deptrum_ws/
+
+# Colcon workspace outputs
+**/install/
+**/log/
+
+# CMake generated files
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
@@ -10,6 +20,8 @@ Makefile
 compile_commands.json
 CTestTestfile.cmake
 Testing/
+.colcon_install_layout
+COLCON_IGNORE
 
 # =========================
 # Compiled objects / libraries / executables
