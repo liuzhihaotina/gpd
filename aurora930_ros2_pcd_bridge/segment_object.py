@@ -7,26 +7,50 @@ numpy-only pipeline (no sklearn/open3d):
   3. cluster the remaining points with a voxel-grid connected-components method
   4. score clusters and print bounding boxes -> workspace crop for GPD
 """
-import sys
+import argparse
 import numpy as np
 
-# PCD path: first CLI arg, or the sample cloud by default.
-PCD = sys.argv[1] if len(sys.argv) > 1 else (
-    "/ws/aurora930_ros2_pcd_bridge/pcd/aurora930_1783750_676951000.pcd"
-)
+# ---- tunables (CLI-overridable) ----
+# Defaults are tuned for SPARSE clouds (~8k pts). For a small object like a
+# wood block, the object itself has flat faces, so cap plane removal and keep
+# min_frac high enough that we don't strip the object as a "plane".
+P = argparse.ArgumentParser(description="Segment a graspable object from a PCD.")
+P.add_argument("pcd", nargs="?",
+               default="/ws/aurora930_ros2_pcd_bridge/pcd/aurora930_1783750_676951000.pcd")
+P.add_argument("--max-planes", type=int, default=2,
+               help="how many dominant planes (floor/table/wall) to strip")
+P.add_argument("--min-frac", type=float, default=0.15,
+               help="stop stripping once a 'plane' covers less than this fraction")
+P.add_argument("--plane-thresh", type=float, default=0.02,
+               help="RANSAC inlier distance (m); smaller keeps object edges")
+P.add_argument("--voxel", type=float, default=0.02,
+               help="cluster connectivity voxel size (m)")
+P.add_argument("--min-pts", type=int, default=30,
+               help="minimum points to count as a cluster")
+ARGS = P.parse_args()
+PCD = ARGS.pcd
 
 
 
 def load_xyz(path):
     with open(path, "rb") as f:
+        npts = 0
         while True:
             line = f.readline()
+            if not line:
+                break
             if line.startswith(b"POINTS"):
                 npts = int(line.split()[1])
             if line.startswith(b"DATA"):
                 break
         raw = f.read()
-    stride = 16  # x,y,z float + 4 pad
+    if npts == 0:
+        return np.empty((0, 3))
+    # Derive the byte stride from the payload: PointXYZ may be 12 bytes (x,y,z)
+    # or 16 bytes (x,y,z + pad) depending on PCL version. First 12 are XYZ.
+    stride = len(raw) // npts
+    if stride < 12:
+        raise ValueError(f"unexpected PCD stride {stride} (<12) for {npts} pts")
     buf = np.frombuffer(raw[: npts * stride], dtype=np.uint8).reshape(npts, stride)
     xyz = buf[:, :12].copy().view(np.float32).reshape(npts, 3).astype(np.float64)
     good = np.isfinite(xyz).all(axis=1)
@@ -56,12 +80,12 @@ def ransac_plane(pts, thresh=0.02, iters=200, rng=None):
     return best_inliers
 
 
-def remove_planes(pts, max_planes=3, min_frac=0.08):
+def remove_planes(pts, max_planes=3, min_frac=0.08, thresh=0.02):
     remaining = pts
     for i in range(max_planes):
-        if len(remaining) < 1000:
+        if len(remaining) < 500:
             break
-        inliers = ransac_plane(remaining)
+        inliers = ransac_plane(remaining, thresh=thresh)
         frac = inliers.mean()
         if frac < min_frac:
             break
@@ -112,13 +136,15 @@ def voxel_cluster(pts, voxel=0.03, min_pts=150):
 def main():
     pts = load_xyz(PCD)
     print(f"loaded {len(pts)} valid points")
-    print("removing dominant planes (floor/walls/table)...")
-    obj_pts = remove_planes(pts)
+    print(f"removing up to {ARGS.max_planes} dominant planes "
+          f"(floor/walls/table, min_frac={ARGS.min_frac})...")
+    obj_pts = remove_planes(pts, max_planes=ARGS.max_planes,
+                            min_frac=ARGS.min_frac, thresh=ARGS.plane_thresh)
     print(f"points after plane removal: {len(obj_pts)}")
 
-    print("clustering...")
-    clusters = voxel_cluster(obj_pts)
-    print(f"found {len(clusters)} clusters (>=150 pts)")
+    print(f"clustering (voxel={ARGS.voxel}, min_pts={ARGS.min_pts})...")
+    clusters = voxel_cluster(obj_pts, voxel=ARGS.voxel, min_pts=ARGS.min_pts)
+    print(f"found {len(clusters)} clusters (>={ARGS.min_pts} pts)")
 
     scored = []
     for c in clusters:
