@@ -33,7 +33,7 @@ class Pc2ToPcdNode : public rclcpp::Node {
   Pc2ToPcdNode() : Node("aurora930_pc2_to_pcd_node") {
     // I/O
     topic_name_ = this->declare_parameter<std::string>("topic_name", "/aurora/points2");
-    output_dir_ = this->declare_parameter<std::string>("output_dir", "/tmp/aurora930_pcd");
+    output_dir_ = this->declare_parameter<std::string>("output_dir", "/ws/aurora930_ros2_pcd_bridge/pcd");
     file_prefix_ = this->declare_parameter<std::string>("file_prefix", "aurora930");
     save_every_frame_ = this->declare_parameter<bool>("save_every_frame", true);
     auto_shutdown_ = this->declare_parameter<bool>("auto_shutdown", false);

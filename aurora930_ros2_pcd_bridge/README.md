@@ -38,7 +38,7 @@ ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py
 ## 常用参数
 
 - `topic_name`：要订阅的点云话题名，默认 `/aurora/points2`
-- `output_dir`：输出 PCD 的目录，默认 `/tmp/aurora930_pcd`
+- `output_dir`：输出 PCD 的目录，默认 `/ws/aurora930_ros2_pcd_bridge/pcd`
 - `file_prefix`：文件名前缀，默认 `aurora930`
 - `save_every_frame`：是否保存每一帧，默认 `true`
 - `queue_size`：订阅队列大小，默认 `10`
