@@ -9,10 +9,14 @@ find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(pcl_conversions REQUIRED)
 find_package(PCL REQUIRED COMPONENTS io filters segmentation sample_consensus)
+find_package(cv_bridge REQUIRED)
+find_package(message_filters REQUIRED)
+find_package(OpenCV REQUIRED)
 
 include_directories(
   include
   ${PCL_INCLUDE_DIRS}
+  ${OpenCV_INCLUDE_DIRS}
 )
 link_directories(${PCL_LIBRARY_DIRS})
 add_definitions(${PCL_DEFINITIONS})
@@ -24,10 +28,13 @@ ament_target_dependencies(pc2_to_pcd_node
   rclcpp
   sensor_msgs
   pcl_conversions
+  cv_bridge
+  message_filters
 )
 
 target_link_libraries(pc2_to_pcd_node
   ${PCL_LIBRARIES}
+  ${OpenCV_LIBRARIES}
 )
 
 install(TARGETS pc2_to_pcd_node
