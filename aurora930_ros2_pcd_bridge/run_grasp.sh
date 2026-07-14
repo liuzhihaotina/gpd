@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# =============================================================================
+# run_grasp.sh  --  Aurora930 一键抓取流水线
+#
+#   采集 → 分割定位物体 → 更新 workspace 配置 → 跑 GPD → 出可视化图
+#
+# 每次物体挪了位置 / 相机换了视角，直接跑这一个脚本即可，不用再手动改三个文件。
+#
+# 用法:
+#   ./run_grasp.sh                 # 全自动: 采一帧新点云 → 一路跑到出图
+#   ./run_grasp.sh --pcd FILE      # 跳过采集, 用指定的已有 PCD 跑后半程
+#   ./run_grasp.sh --no-capture    # 跳过采集, 用 pcd/ 目录里最新的一帧
+#   ./run_grasp.sh --num 3         # 可视化画前 3 个抓取 (默认 1 个最优)
+#
+# 依赖: ROS2 已 source、相机驱动已在另一个终端启动、GPD 已编译 (build/detect_grasps)
+# =============================================================================
+set -euo pipefail
+
+# ---- 路径 (按需改) ----------------------------------------------------------
+REPO=/ws
+BRIDGE="$REPO/aurora930_ros2_pcd_bridge"
+PCD_DIR="$BRIDGE/pcd"
+CFG="$REPO/cfg/aurora930_params.cfg"
+VIS_PY="$BRIDGE/visualize_grasps.py"
+SEG_PY="$BRIDGE/segment_object.py"
+DETECT="$REPO/build/detect_grasps"
+CSV="$REPO/gpd_screenshots/grasps.csv"
+OUT_PNG="$REPO/gpd_screenshots/grasp_best.png"
+
+# ---- 采集时的滤波参数 (稀疏点云友好: 细体素, 不剥平面, 分割脚本负责去桌面) ----
+VOXEL_LEAF=0.002
+CROP_Z_MIN=0.15
+CROP_Z_MAX=0.80
+
+# ---- 参数解析 ---------------------------------------------------------------
+PCD=""
+DO_CAPTURE=1
+NUM_GRASPS=1
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --pcd)        PCD="$2"; DO_CAPTURE=0; shift 2 ;;
+    --no-capture) DO_CAPTURE=0; shift ;;
+    --num)        NUM_GRASPS="$2"; shift 2 ;;
+    -h|--help)    grep '^#' "$0" | sed 's/^# \?//'; exit 0 ;;
+    *) echo "未知参数: $1 (用 --help 看用法)"; exit 1 ;;
+  esac
+done
+
+step() { echo -e "\n\033[1;36m==> $*\033[0m"; }
+die()  { echo -e "\033[1;31m[错误] $*\033[0m" >&2; exit 1; }
+
+# ---- 1. 采集一帧新点云 ------------------------------------------------------
+if [[ "$DO_CAPTURE" -eq 1 ]]; then
+  step "1/5 采集一帧点云 (需要相机驱动已在另一个终端运行)"
+  command -v ros2 >/dev/null || die "找不到 ros2, 先 source ROS2 环境"
+  ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py \
+    output_dir:="$PCD_DIR" \
+    save_every_frame:=false \
+    voxel_leaf:="$VOXEL_LEAF" \
+    crop_min_z:="$CROP_Z_MIN" crop_max_z:="$CROP_Z_MAX" \
+    enable_sor:=true sor_mean_k:=50 sor_stddev:=0.8
+  # save_every_frame:=false 存完第一帧就自动退出
+else
+  step "1/5 跳过采集"
+fi
+
+# 没指定 --pcd 就用目录里最新的一帧 (排除 *_raw.pcd)
+if [[ -z "$PCD" ]]; then
+  PCD=$(ls -t "$PCD_DIR"/*.pcd 2>/dev/null | grep -v '_raw\.pcd$' | head -n1) \
+    || die "$PCD_DIR 里没有 .pcd 文件"
+fi
+[[ -f "$PCD" ]] || die "点云文件不存在: $PCD"
+PCD=$(cd "$(dirname "$PCD")" && pwd)/$(basename "$PCD")  # 转绝对路径 (GPD 在 build/ 下跑)
+echo "使用点云: $PCD"
+
+# ---- 2. 分割定位物体, 拿到 workspace ---------------------------------------
+step "2/5 分割点云, 定位可抓取物体"
+# --emit-workspace: stdout 只吐 6 个数字, 其余日志走 stderr (直接透传给你看)
+if ! WS=$(python3 "$SEG_PY" "$PCD" --emit-workspace); then
+  die "分割没找到合适物体。手动放宽再试, 例如:
+       python3 $SEG_PY \"$PCD\" --max-planes 1 --min-pts 20 --voxel 0.025"
+fi
+echo "锁定物体 workspace = $WS"
+read -r X0 X1 Y0 Y1 Z0 Z1 <<< "$WS"
+
+# ---- 3. 把 workspace 写进三处配置 ------------------------------------------
+step "3/5 更新配置 (cfg + 可视化脚本)"
+# 3a. GPD 配置: workspace 和 workspace_grasps 两行
+sed -i "s/^workspace = .*/workspace = $WS/"        "$CFG"
+sed -i "s/^workspace_grasps = .*/workspace_grasps = $WS/" "$CFG"
+# 3b. 可视化脚本顶部的 WORKSPACE 元组
+sed -i "s/^WORKSPACE = .*/WORKSPACE = ($X0, $X1, $Y0, $Y1, $Z0, $Z1)/" "$VIS_PY"
+echo "已同步: $CFG (workspace, workspace_grasps), $VIS_PY (WORKSPACE)"
+
+# ---- 4. 跑 GPD, 导出抓取位姿 CSV -------------------------------------------
+step "4/5 GPD 抓取检测"
+[[ -x "$DETECT" ]] || die "GPD 未编译: $DETECT (先 cd build && cmake .. && make -j)"
+mkdir -p "$(dirname "$CSV")"
+# detect_grasps 用相对路径找 ../cfg 和 ../models, 所以在 build/ 下跑
+( cd "$REPO/build" && GPD_GRASP_CSV="$CSV" "$DETECT" "$CFG" "$PCD" )
+[[ -s "$CSV" ]] || die "GPD 没输出抓取。多半是物体点太稀 / workspace 太紧。
+       看上面 detect_grasps 的日志, 或重采一帧 (物体离相机近一点)。"
+N=$(($(wc -l < "$CSV") - 1))
+echo "检测到 $N 个抓取, 已存 $CSV"
+
+# ---- 5. 出可视化图 ----------------------------------------------------------
+step "5/5 渲染抓取图 (无需 OpenGL)"
+python3 "$VIS_PY" "$PCD" "$CSV" "$OUT_PNG" "$NUM_GRASPS"
+
+echo -e "\n\033[1;32m完成 ✓\033[0m"
+echo "  点云:     $PCD"
+echo "  抓取位姿: $CSV   (相机坐标系, 单位 m)"
+echo "  可视化:   $OUT_PNG   (红=夹爪, 绿=接近方向)"
+echo ""
+echo "最优抓取 (CSV 第一行 index 0) 就是分数最高的。"
+echo "注意: 位姿在【相机坐标系】下, 接机械臂前还要做手眼标定+坐标变换。"
