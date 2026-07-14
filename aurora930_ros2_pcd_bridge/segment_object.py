@@ -27,8 +27,20 @@ P.add_argument("--voxel", type=float, default=0.02,
                help="cluster connectivity voxel size (m)")
 P.add_argument("--min-pts", type=int, default=30,
                help="minimum points to count as a cluster")
+P.add_argument("--emit-workspace", action="store_true",
+               help="print ONLY the 6 chosen-object workspace numbers to stdout "
+                    "(all other logs go to stderr); for scripting")
 ARGS = P.parse_args()
 PCD = ARGS.pcd
+
+# In emit mode, human-readable logs must not pollute stdout (the shell captures
+# stdout to read the workspace numbers), so route them to stderr.
+import sys as _sys
+def log(*a, **k):
+    if ARGS.emit_workspace:
+        print(*a, file=_sys.stderr, **k)
+    else:
+        print(*a, **k)
 
 
 
@@ -89,7 +101,7 @@ def remove_planes(pts, max_planes=3, min_frac=0.08, thresh=0.02):
         frac = inliers.mean()
         if frac < min_frac:
             break
-        print(f"  removed plane {i}: {int(inliers.sum())} pts ({frac*100:.1f}%)")
+        log(f"  removed plane {i}: {int(inliers.sum())} pts ({frac*100:.1f}%)")
         remaining = remaining[~inliers]
     return remaining
 
@@ -135,16 +147,16 @@ def voxel_cluster(pts, voxel=0.03, min_pts=150):
 
 def main():
     pts = load_xyz(PCD)
-    print(f"loaded {len(pts)} valid points")
-    print(f"removing up to {ARGS.max_planes} dominant planes "
+    log(f"loaded {len(pts)} valid points")
+    log(f"removing up to {ARGS.max_planes} dominant planes "
           f"(floor/walls/table, min_frac={ARGS.min_frac})...")
     obj_pts = remove_planes(pts, max_planes=ARGS.max_planes,
                             min_frac=ARGS.min_frac, thresh=ARGS.plane_thresh)
-    print(f"points after plane removal: {len(obj_pts)}")
+    log(f"points after plane removal: {len(obj_pts)}")
 
-    print(f"clustering (voxel={ARGS.voxel}, min_pts={ARGS.min_pts})...")
+    log(f"clustering (voxel={ARGS.voxel}, min_pts={ARGS.min_pts})...")
     clusters = voxel_cluster(obj_pts, voxel=ARGS.voxel, min_pts=ARGS.min_pts)
-    print(f"found {len(clusters)} clusters (>={ARGS.min_pts} pts)")
+    log(f"found {len(clusters)} clusters (>={ARGS.min_pts} pts)")
 
     scored = []
     for c in clusters:
@@ -161,32 +173,37 @@ def main():
 
     scored.sort(key=lambda t: -t[0])
     pad = 0.05
-    print("\n=== top clusters (by density/near) ===")
+    log("\n=== top clusters (by density/near) ===")
     for k, (score, n, center, lo, hi, size, fits) in enumerate(scored[:8]):
         lo2 = lo - pad
         hi2 = hi + pad
-        print(f"[{k}] n={n:6d} center=({center[0]:.2f},{center[1]:.2f},{center[2]:.2f}) "
+        log(f"[{k}] n={n:6d} center=({center[0]:.2f},{center[1]:.2f},{center[2]:.2f}) "
               f"size=({size[0]:.2f},{size[1]:.2f},{size[2]:.2f}) "
               f"gripper_ok={fits}")
-        print(f"     workspace = {lo2[0]:.3f} {hi2[0]:.3f} {lo2[1]:.3f} {hi2[1]:.3f} "
+        log(f"     workspace = {lo2[0]:.3f} {hi2[0]:.3f} {lo2[1]:.3f} {hi2[1]:.3f} "
               f"{lo2[2]:.3f} {hi2[2]:.3f}")
 
 
     # choose best cluster that fits gripper; else the top one
     choice = next((s for s in scored if s[6]), scored[0] if scored else None)
     if choice is None:
-        print("no cluster found")
+        log("no cluster found")
+        if ARGS.emit_workspace:
+            _sys.exit(2)  # signal "nothing found" to the calling script
         return
     _, n, center, lo, hi, size, fits = choice
     pad = 0.05
     lo2 = lo - pad
     hi2 = hi + pad
-    print("\n=== CHOSEN OBJECT ===")
-    print(f"n={n} center=({center[0]:.3f},{center[1]:.3f},{center[2]:.3f}) "
+    log("\n=== CHOSEN OBJECT ===")
+    log(f"n={n} center=({center[0]:.3f},{center[1]:.3f},{center[2]:.3f}) "
           f"size=({size[0]:.3f},{size[1]:.3f},{size[2]:.3f})")
-    print("\nGPD workspace line (with 5cm padding):")
-    print(f"workspace = {lo2[0]:.3f} {hi2[0]:.3f} {lo2[1]:.3f} {hi2[1]:.3f} "
-          f"{lo2[2]:.3f} {hi2[2]:.3f}")
+    ws = f"{lo2[0]:.3f} {hi2[0]:.3f} {lo2[1]:.3f} {hi2[1]:.3f} {lo2[2]:.3f} {hi2[2]:.3f}"
+    log("\nGPD workspace line (with 5cm padding):")
+    log(f"workspace = {ws}")
+    if ARGS.emit_workspace:
+        # The ONLY thing on stdout: the 6 numbers, for the shell to capture.
+        print(ws)
 
 
 if __name__ == "__main__":
