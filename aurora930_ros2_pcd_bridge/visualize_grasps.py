@@ -41,7 +41,13 @@ def load_xyz(path):
             if line.startswith(b"DATA"):
                 break
         raw = f.read()
-    stride = 16  # x,y,z float32 + 4 pad
+    if npts == 0:
+        return np.empty((0, 3))
+    # Derive the byte stride from the payload: PointXYZ may be 12 bytes (x,y,z)
+    # or 16 bytes (x,y,z + pad) depending on PCL version. First 12 are XYZ.
+    stride = len(raw) // npts
+    if stride < 12:
+        raise ValueError(f"unexpected PCD stride {stride} (<12) for {npts} pts")
     buf = np.frombuffer(raw[: npts * stride], dtype=np.uint8).reshape(npts, stride)
     xyz = buf[:, :12].copy().view(np.float32).reshape(npts, 3).astype(np.float64)
     good = np.isfinite(xyz).all(axis=1)
