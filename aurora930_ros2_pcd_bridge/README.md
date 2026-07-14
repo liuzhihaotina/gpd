@@ -42,8 +42,42 @@ ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py
 - `file_prefix`：文件名前缀，默认 `aurora930`
 - `save_every_frame`：是否保存每一帧，默认 `true`
 - `queue_size`：订阅队列大小，默认 `10`
+- `save_raw`：过滤前是否额外存一份原始点云（`*_raw.pcd`），默认 `false`
+
+## 点云后处理管线（层 1）
+
+节点在 `fromROSMsg` 之后、存盘之前跑一条可开关的 PCL 管线：去 NaN → CropBox 工作空间裁剪 → VoxelGrid 降采样 → 统计/半径离群点剔除 →（可选）平面剔除。点云读取类型为 `pcl::PointXYZ`（默认 launch 走 `kPointCloud` 只出 XYZ，无颜色）。
+
+参数：
+
+- `enable_filtering`：后处理总开关，默认 `true`（`false` 即退回纯透传）
+- CropBox：`enable_crop`(true)、`crop_min_x/max_x`(-0.5/0.5)、`crop_min_y/max_y`(-0.5/0.5)、`crop_min_z/max_z`(0.0/1.5)，单位米
+- VoxelGrid：`enable_voxel`(true)、`voxel_leaf`(0.003)
+- 统计离群点 SOR：`enable_sor`(true)、`sor_mean_k`(30)、`sor_stddev`(1.0)
+- 半径离群点 ROR：`enable_ror`(false)、`ror_radius`(0.02)、`ror_min_neighbors`(8)
+- 平面剔除：`enable_plane_removal`(false)、`plane_dist_thresh`(0.01)、`plane_max_iter`(100)
+
+### 示例：关闭后处理（纯透传）
+
+```bash
+ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py enable_filtering:=false
+```
+
+### 示例：收紧工作空间 + 开平面剔除
+
+```bash
+ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py \
+  crop_min_z:=0.2 crop_max_z:=0.8 enable_plane_removal:=true
+```
+
+### 示例：过滤前保留原始点云用于对比
+
+```bash
+ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py save_raw:=true
+```
 
 ### 示例：改成只保存一帧
+
 
 ```bash
 ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py save_every_frame:=false
