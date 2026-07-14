@@ -13,6 +13,9 @@ def generate_launch_description():
         DeclareLaunchArgument('save_every_frame', default_value='true'),
         DeclareLaunchArgument('queue_size', default_value='10'),
         DeclareLaunchArgument('save_raw', default_value='false'),
+        # RGB image capture, synced with each point cloud frame
+        DeclareLaunchArgument('save_image', default_value='true'),
+        DeclareLaunchArgument('image_topic', default_value='/aurora/rgb/image_raw'),
     ]
 
     # Post-processing args (PCL pipeline)
@@ -46,6 +49,7 @@ def generate_launch_description():
     param_names = [
         'topic_name', 'output_dir', 'file_prefix', 'save_every_frame',
         'queue_size', 'save_raw',
+        'save_image', 'image_topic',
         'enable_filtering',
         'enable_crop', 'crop_min_x', 'crop_max_x', 'crop_min_y', 'crop_max_y',
         'crop_min_z', 'crop_max_z',
