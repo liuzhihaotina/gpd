@@ -1,3 +1,5 @@
+#include <cstdlib>
+#include <fstream>
 #include <string>
 
 #include <gpd/grasp_detector.h>
@@ -80,7 +82,36 @@ int DoMain(int argc, char *argv[]) {
   }
 
   // Detect grasp poses.
-  detector.detectGrasps(cloud);
+  std::vector<std::unique_ptr<candidate::Hand>> hands =
+      detector.detectGrasps(cloud);
+
+  // Optionally export the detected grasp poses to a CSV file. This is enabled
+  // by setting the environment variable GPD_GRASP_CSV to the output path. It
+  // provides the full 6-DOF pose (position + orientation axes) without needing
+  // an interactive viewer, which is useful for headless machines and for
+  // feeding downstream robot code / offline visualization.
+  const char *csv_path = std::getenv("GPD_GRASP_CSV");
+  if (csv_path != nullptr && csv_path[0] != '\0') {
+    std::ofstream csv(csv_path);
+    csv << "index,score,px,py,pz,"
+           "approach_x,approach_y,approach_z,"
+           "binormal_x,binormal_y,binormal_z,"
+           "axis_x,axis_y,axis_z,grasp_width\n";
+    for (size_t i = 0; i < hands.size(); i++) {
+      const auto &h = *hands[i];
+      const Eigen::Vector3d &p = h.getPosition();
+      const Eigen::Vector3d a = h.getApproach();
+      const Eigen::Vector3d b = h.getBinormal();
+      const Eigen::Vector3d x = h.getAxis();
+      csv << i << "," << h.getScore() << "," << p.x() << "," << p.y() << ","
+          << p.z() << "," << a.x() << "," << a.y() << "," << a.z() << ","
+          << b.x() << "," << b.y() << "," << b.z() << "," << x.x() << ","
+          << x.y() << "," << x.z() << "," << h.getGraspWidth() << "\n";
+    }
+    csv.close();
+    std::cout << "Wrote " << hands.size() << " grasp poses to " << csv_path
+              << std::endl;
+  }
 
   return 0;
 }
