@@ -1,5 +1,9 @@
 ### 关于部署
 
+> **想直接抓取? 看 [`docs/抓取速通指南.md`](docs/抓取速通指南.md)** —— 相机驱动开着,
+> 跑 `./aurora930_ros2_pcd_bridge/run_grasp.sh` 一键出抓取图。物体挪了重跑即可,
+> 不用手改配置。下面是 GPD 原始文档。
+
 宿主机执行
 ```bash
 xhost +local:docker

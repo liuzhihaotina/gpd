@@ -23,9 +23,9 @@
 
 ## 常用命令（真机 / ROS2）
 
-工作区在 `/ws/deptrum_ws`，ROS2 版本 humble。桥接包有两份副本：仓库根
-`/ws/aurora930_ros2_pcd_bridge` 是 git 源，`/ws/deptrum_ws/src/aurora930_ros2_pcd_bridge`
-是 colcon 编译用的副本——**改代码要两边同步**，colcon 编译的是后者。
+工作区在 `/ws/deptrum_ws`，ROS2 版本 humble。桥接包 `/ws/deptrum_ws/src/aurora930_ros2_pcd_bridge`
+是指向仓库根 `/ws/aurora930_ros2_pcd_bridge` 的**软链接**（同一 inode），改一处即两处，
+无需手动双写；colcon 编译的就是这份。
 
 ```bash
 # 1. 编译桥接包（每次改完 C++/launch 都要重编）
@@ -44,6 +44,26 @@ ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py \
 ```
 
 看点云 / 点云与照片对照的完整说明见 [`docs/单独看点云.md`](docs/单独看点云.md)。
+
+## 一键抓取流水线
+
+物体挪位置 / 相机换视角后，跑 `aurora930_ros2_pcd_bridge/run_grasp.sh` 一条命令走完
+**采集 → `segment_object.py` 分割定位 → 回填 3 处 workspace → `detect_grasps` → 出图**。
+速通步骤见 [`docs/抓取速通指南.md`](docs/抓取速通指南.md)。换物体的 workspace 有 3 处必须一致：
+`cfg/aurora930_params.cfg` 的 `workspace` + `workspace_grasps`、`visualize_grasps.py` 顶部
+`WORKSPACE`——脚本用 `segment_object.py --emit-workspace`（stdout 只吐 6 个数字、日志走
+stderr）自动同步，别手动漏改。
+
+## 项目坑点（非显然，先看）
+
+- **PCD 的 stride 不固定**：Aurora930 存出的 `pcl::PointXYZ` PCD 每点可能是 **12 字节**
+  （无 padding）或 16 字节（xyz + 4 pad），取决于 PCL 版本。读 PCD 的 Python 脚本不能硬编码
+  `stride=16`，要按 `stride = len(raw) // npts` 从实际字节数推算（`segment_object.py`、
+  `visualize_grasps.py`、`compare_pcd_photo.py` 均已按此实现）。硬编码会 reshape 报错。
+- **桥接包是软链接**：`deptrum_ws/src/aurora930_ros2_pcd_bridge` → `/ws/aurora930_ros2_pcd_bridge`
+  同一 inode，改一处即两处，无需双写（旧文档里"两边同步"的说法已过时）。
+- **抓取位姿是相机坐标系**：`grasps.csv` 的位置/朝向都在相机系下，接机械臂前还要做手眼标定 +
+  坐标变换，见 `docs/从USB深度相机到树莓派机械臂部署步骤.md`。
 
 ## 约定
 
