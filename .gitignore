@@ -9,6 +9,9 @@ cmake-build-*/
 /deptrum_ws/
 /aurora930_ros2_pcd_bridge/pcd/
 
+# GPD grasp visualization output (runtime-generated PNG/CSV)
+/gpd_screenshots/
+
 # Colcon workspace outputs
 **/install/
 **/log/
@@ -94,3 +97,4 @@ Thumbs.db
 # =========================
 .Trashes/
 Desktop.ini
+.opencode
