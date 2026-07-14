@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <iomanip>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
 
@@ -17,7 +18,12 @@
 #include <pcl/segmentation/sac_segmentation.h>
 #include <pcl_conversions/pcl_conversions.h>
 #include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
+
+#include <cv_bridge/cv_bridge.h>
+#include <sensor_msgs/image_encodings.hpp>
+#include <opencv2/imgcodecs.hpp>
 
 using PointT = pcl::PointXYZ;
 using CloudT = pcl::PointCloud<PointT>;
@@ -33,6 +39,10 @@ class Pc2ToPcdNode : public rclcpp::Node {
     auto_shutdown_ = this->declare_parameter<bool>("auto_shutdown", false);
     queue_size_ = this->declare_parameter<int>("queue_size", 10);
     save_raw_ = this->declare_parameter<bool>("save_raw", false);
+
+    // RGB image capture (synced with each point cloud frame).
+    save_image_ = this->declare_parameter<bool>("save_image", true);
+    image_topic_ = this->declare_parameter<std::string>("image_topic", "/aurora/rgb/image_raw");
 
     // Post-processing master switch
     enable_filtering_ = this->declare_parameter<bool>("enable_filtering", true);
@@ -72,13 +82,46 @@ class Pc2ToPcdNode : public rclcpp::Node {
     RCLCPP_INFO(get_logger(), "Post-processing filtering: %s",
                 enable_filtering_ ? "ON" : "OFF");
 
-    subscription_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
-        topic_name_, rclcpp::QoS(queue_size_),
-        std::bind(&Pc2ToPcdNode::callback, this, std::placeholders::_1));
+    if (save_image_) {
+      // NOTE: the Aurora930 driver stamps the point cloud with a broken time
+      // base (~1000x smaller than the RGB image stamp), so message_filters
+      // ApproximateTime pairing by header.stamp never matches. Instead we cache
+      // the latest RGB frame and grab it when a cloud arrives. Both streams run
+      // at ~15 Hz, so the newest photo is <70 ms from the cloud -- fine for
+      // visual quality inspection.
+      RCLCPP_INFO(get_logger(), "Also capturing RGB image from: %s (nearest-frame pairing)",
+                  image_topic_.c_str());
+      image_only_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
+          image_topic_, rclcpp::QoS(queue_size_),
+          [this](const sensor_msgs::msg::Image::SharedPtr img) {
+            std::lock_guard<std::mutex> lock(image_mutex_);
+            latest_image_ = img;
+          });
+      subscription_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
+          topic_name_, rclcpp::QoS(queue_size_),
+          std::bind(&Pc2ToPcdNode::callback, this, std::placeholders::_1));
+    } else {
+      subscription_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
+          topic_name_, rclcpp::QoS(queue_size_),
+          std::bind(&Pc2ToPcdNode::callback, this, std::placeholders::_1));
+    }
   }
 
  private:
+  // Cloud callback. When save_image is on, grabs the latest cached RGB frame.
   void callback(const sensor_msgs::msg::PointCloud2::SharedPtr msg) {
+    sensor_msgs::msg::Image::ConstSharedPtr image;
+    if (save_image_) {
+      std::lock_guard<std::mutex> lock(image_mutex_);
+      image = latest_image_;  // may be null until the first photo arrives
+    }
+    handleFrame(msg, image);
+  }
+
+  // Shared save logic. When image_msg is non-null, a matching PNG is written
+  // next to the PCD using the point cloud's timestamp as basename.
+  void handleFrame(const sensor_msgs::msg::PointCloud2::ConstSharedPtr &msg,
+                   const sensor_msgs::msg::Image::ConstSharedPtr &image_msg) {
     CloudT::Ptr cloud(new CloudT);
     pcl::fromROSMsg(*msg, *cloud);
 
@@ -104,7 +147,18 @@ class Pc2ToPcdNode : public rclcpp::Node {
     }
 
     if (saveCloud(*cloud, msg->header.stamp, "")) {
-      RCLCPP_INFO(get_logger(), "Saved %zu points (raw %zu).", cloud->size(), raw_size);
+      bool image_ok = true;
+      if (image_msg) {
+        // Name the photo after the *cloud* stamp so viewer pairing is trivial.
+        image_ok = saveImage(image_msg, msg->header.stamp);
+      }
+      const char *img_note = " (no image)";
+      if (save_image_) {
+        img_note = image_msg ? (image_ok ? " + photo" : " (photo FAILED)")
+                             : " (waiting for first photo)";
+      }
+      RCLCPP_INFO(get_logger(), "Saved %zu points (raw %zu)%s.", cloud->size(), raw_size,
+                  img_note);
       if (!save_every_frame_) {
         RCLCPP_INFO(get_logger(), "save_every_frame=false, shutting down after first save.");
         rclcpp::shutdown();
@@ -204,6 +258,30 @@ class Pc2ToPcdNode : public rclcpp::Node {
     return true;
   }
 
+  // Writes the RGB frame as a PNG using the same timestamped basename as the
+  // PCD, so <prefix>_<sec>_<nsec>.pcd pairs with <prefix>_<sec>_<nsec>.png.
+  bool saveImage(const sensor_msgs::msg::Image::ConstSharedPtr &image_msg,
+                 const builtin_interfaces::msg::Time &stamp) {
+    cv_bridge::CvImageConstPtr cv_ptr;
+    try {
+      // Driver publishes BGR888; bgr8 is OpenCV's native order for imwrite.
+      cv_ptr = cv_bridge::toCvShare(image_msg, sensor_msgs::image_encodings::BGR8);
+    } catch (const cv_bridge::Exception &e) {
+      RCLCPP_ERROR(get_logger(), "cv_bridge conversion failed: %s", e.what());
+      return false;
+    }
+
+    std::ostringstream filename;
+    filename << output_dir_ << "/" << file_prefix_ << "_" << stamp.sec << "_"
+             << std::setw(9) << std::setfill('0') << stamp.nanosec << ".png";
+    const std::string path = filename.str();
+    if (!cv::imwrite(path, cv_ptr->image)) {
+      RCLCPP_ERROR(get_logger(), "Failed to save PNG: %s", path.c_str());
+      return false;
+    }
+    return true;
+  }
+
   // I/O params
   std::string topic_name_;
   std::string output_dir_;
@@ -231,7 +309,18 @@ class Pc2ToPcdNode : public rclcpp::Node {
   double plane_dist_thresh_{0.01};
   int plane_max_iter_{100};
 
+  // RGB image capture
+  bool save_image_{true};
+  std::string image_topic_;
+
+  // Point-cloud subscription (also used when save_image=true).
   rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr subscription_;
+
+  // Latest cached RGB frame, paired with each cloud by arrival (see setup note:
+  // the driver's cloud timestamp is unreliable, so we can't sync by stamp).
+  rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_only_sub_;
+  sensor_msgs::msg::Image::ConstSharedPtr latest_image_;
+  std::mutex image_mutex_;
 };
 
 int main(int argc, char *argv[]) {
