@@ -1,6 +1,8 @@
 #include <gpd/util/plot.h>
 
 #include <chrono>
+#include <cstdlib>
+#include <string>
 #include <thread>
 
 namespace gpd {
@@ -742,6 +744,23 @@ void Plot::addCloudNormalsToViewer(PCLVisualizer &viewer,
 }
 
 void Plot::runViewer(PCLVisualizer &viewer) {
+  // Screenshot mode: when the environment variable GPD_SCREENSHOT_DIR is set,
+  // render the scene off-screen, save it as a PNG, and return immediately
+  // instead of opening an interactive window. This keeps GPD usable in
+  // headless/remote setups and on machines where the interactive VTK window
+  // crashes (e.g. some Mesa/Intel drivers).
+  const char *screenshot_dir = std::getenv("GPD_SCREENSHOT_DIR");
+  if (screenshot_dir != nullptr && screenshot_dir[0] != '\0') {
+    static int screenshot_counter = 0;
+    viewer->spinOnce(100);
+    std::string filename = std::string(screenshot_dir) + "/gpd_view_" +
+                           std::to_string(screenshot_counter++) + ".png";
+    viewer->saveScreenshot(filename);
+    std::cout << "Saved visualization screenshot to " << filename << std::endl;
+    viewer->close();
+    return;
+  }
+
   while (!viewer->wasStopped()) {
     viewer->spinOnce(100);
     std::this_thread::sleep_for(std::chrono::duration<int, std::milli>(1));
