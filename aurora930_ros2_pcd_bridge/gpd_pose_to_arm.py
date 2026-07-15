@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Convert GPD 6-DOF grasps (camera frame) -> ArmPi Ultra base-frame commands.
+
+把 GPD 输出的抓取位姿(相机坐标系)转换成 ArmPi Ultra 机械臂能执行的指令。
+
+背景 / 为什么需要降维:
+  - GPD 输出【完整 6-DOF】位姿: 位置 + 3x3 朝向(approach|binormal|axis 三列)。
+  - ArmPi Ultra 是【5 关节】手臂, IK 服务 set_pose_target 只吃
+    (position[x,y,z], pitch 单个俯仰角); yaw 由 2 号舵机单独转。
+    => 物理上只能做 4-DOF 抓取(xyz + pitch + yaw), 无法实现任意侧扭。
+  - 所以这里把 GPD 的完整朝向【投影/降维】成 (pitch, yaw), 会丢失 binormal
+    绕 approach 轴的自由度。丢失量在输出里打印出来, 供判断该抓取是否可执行。
+
+坐标变换链(眼在手上 eye-in-hand):
+    T_base_grasp = endpoint @ hand2cam @ T_cam_grasp
+  - T_cam_grasp : GPD 给的抓取位姿(相机系), 本脚本从 CSV 组装
+  - hand2cam    : 手眼标定矩阵(相机系 -> 末端系), 读 camera_info.yaml
+  - endpoint    : 拍点云那一刻末端在基座系的 4x4 位姿(FK 实时算)
+                  ** 必须和采集点云时的机械臂姿态一致, 否则整条链错位 **
+
+用法:
+    python3 gpd_pose_to_arm.py grasps.csv \
+        --camera-info /path/to/camera_info.yaml \
+        --endpoint endpoint.yaml \
+        --index 0
+
+  --endpoint 缺省时用单位阵, 仅把位姿变换到【末端系】做离线核对
+  (此时输出的 base-frame 实际是 gripper-frame, 会给出明显警告)。
+
+依赖: numpy, pyyaml (纯离线, 不依赖 ROS)。
+"""
+import argparse
+import math
+import sys
+
+import numpy as np
+
+try:
+    import yaml
+except ImportError:
+    yaml = None
+
+
+def load_grasps(csv_path):
+    """Read the GPD grasp CSV written by detect_grasps (GPD_GRASP_CSV)."""
+    data = np.genfromtxt(csv_path, delimiter=",", names=True)
+    return np.atleast_1d(data)
+
+
+def grasp_to_matrix(g):
+    """Assemble the 4x4 camera-frame grasp pose from one CSV row.
+
+    GPD orientation columns (see hand.h): col0=approach, col1=binormal, col2=axis.
+    """
+    p = np.array([g["px"], g["py"], g["pz"]])
+    approach = np.array([g["approach_x"], g["approach_y"], g["approach_z"]])
+    binormal = np.array([g["binormal_x"], g["binormal_y"], g["binormal_z"]])
+    axis = np.array([g["axis_x"], g["axis_y"], g["axis_z"]])
+    R = np.column_stack((approach, binormal, axis))
+    T = np.eye(4)
+    T[:3, :3] = R
+    T[:3, 3] = p
+    return T
+
+
+def load_matrix_yaml(path, key=None):
+    """Load a 4x4 matrix from a YAML file (optionally under a top-level key)."""
+    if yaml is None:
+        sys.exit("需要 pyyaml: pip install pyyaml")
+    with open(path) as f:
+        doc = yaml.safe_load(f)
+    mat = doc[key] if key else doc
+    arr = np.array(mat, dtype=float)
+    if arr.shape != (4, 4):
+        sys.exit(f"{path} 不是 4x4 矩阵 (得到 {arr.shape})")
+    return arr
+
+
+def quat_to_matrix(x, y, z, qw, qx, qy, qz):
+    """Build a 4x4 pose from position + quaternion (w,x,y,z order).
+
+    Mirrors common.xyz_quat_to_mat in the ArmPi project (which also takes w,x,y,z).
+    """
+    n = math.sqrt(qw * qw + qx * qx + qy * qy + qz * qz)
+    if n < 1e-9:
+        sys.exit("四元数模长为 0, 无效")
+    qw, qx, qy, qz = qw / n, qx / n, qy / n, qz / n
+    R = np.array([
+        [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+        [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+        [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)],
+    ])
+    T = np.eye(4)
+    T[:3, :3] = R
+    T[:3, 3] = [x, y, z]
+    return T
+
+
+def orthonormalize(R):
+    """Re-orthonormalize a rotation matrix via SVD (kills numeric drift)."""
+    u, _, vt = np.linalg.svd(R)
+    Rn = u @ vt
+    if np.linalg.det(Rn) < 0:  # guard against reflection
+        u[:, -1] *= -1
+        Rn = u @ vt
+    return Rn
+
+
+def decompose_to_arm(T_base_grasp):
+    """Reduce a full 6-DOF base-frame grasp to (position, pitch, yaw).
+
+    Returns dict with position(m), approach_pitch_deg, approach_yaw_deg, and the
+    lost-DOF magnitude (roll of the gripper about the approach axis).
+    """
+    pos = T_base_grasp[:3, 3]
+    R = orthonormalize(T_base_grasp[:3, :3])
+    approach = R[:, 0]  # 手朝物体伸的方向, base frame
+
+    # yaw: 绕竖直(Z)轴的方位角, 与项目 get_position 用 atan2(y,x) 一致的坐标习惯
+    yaw = math.atan2(approach[1], approach[0])
+
+    # pitch: approach 向下倾多少。approach_z<0 => 向下抓(俯); =0 水平; >0 仰。
+    horiz = math.hypot(approach[0], approach[1])
+    pitch = math.atan2(-approach[2], horiz)
+
+    # 丢失的自由度: 夹爪绕 approach 轴的滚转。GPD 的 binormal 相对
+    # "竖直平面内的理想 binormal" 转了多少 => 这部分手臂做不出来。
+    world_z = np.array([0.0, 0.0, 1.0])
+    ref_binormal = np.cross(world_z, approach)
+    nb = np.linalg.norm(ref_binormal)
+    if nb < 1e-6:  # approach 近乎竖直, 参考方向退化
+        roll_lost = float("nan")
+    else:
+        ref_binormal /= nb
+        binormal = R[:, 1]
+        cos_r = np.clip(np.dot(binormal, ref_binormal), -1.0, 1.0)
+        roll_lost = math.degrees(math.acos(cos_r))
+
+    return {
+        "position": pos,
+        "pitch_deg": math.degrees(pitch),
+        "yaw_deg": math.degrees(yaw),
+        "roll_lost_deg": roll_lost,
+        "approach": approach,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("csv", help="GPD grasp CSV (from GPD_GRASP_CSV)")
+    ap.add_argument("--camera-info", required=True,
+                    help="camera_info.yaml, 含 hand2cam_tf_matrix (相机->末端)")
+    ap.add_argument("--endpoint",
+                    help="endpoint.yaml: 拍点云那一刻末端在基座系的 4x4 位姿(FK). "
+                         "缺省=单位阵, 只变换到末端系做离线核对")
+    ap.add_argument("--endpoint-pose", nargs=7, type=float,
+                    metavar=("x", "y", "z", "qw", "qx", "qy", "qz"),
+                    help="直接粘贴 /kinematics/get_current_pose 返回的位姿: "
+                         "position(x y z) + orientation(w x y z). 比手写 4x4 yaml 省事, "
+                         "与 --endpoint 二选一")
+    ap.add_argument("--index", type=int, default=-1,
+                    help="只转第几个抓取(默认 -1 = 全部)")
+    args = ap.parse_args()
+
+    hand2cam = load_matrix_yaml(args.camera_info, key="hand2cam_tf_matrix")
+
+    have_endpoint = bool(args.endpoint or args.endpoint_pose)
+    if args.endpoint_pose:
+        x, y, z, qw, qx, qy, qz = args.endpoint_pose
+        endpoint = quat_to_matrix(x, y, z, qw, qx, qy, qz)
+        frame_name = "base(基座系)"
+    elif args.endpoint:
+        endpoint = load_matrix_yaml(args.endpoint)
+        frame_name = "base(基座系)"
+    else:
+        endpoint = np.eye(4)
+        frame_name = "gripper(末端系)"
+        print("\033[1;33m[警告] 未提供 --endpoint/--endpoint-pose, 用单位阵。输出是"
+              "【末端系】, 不是基座系, 仅供离线核对变换是否合理。\033[0m", file=sys.stderr)
+
+    grasps = load_grasps(args.csv)
+    if args.index >= 0:
+        grasps = grasps[args.index:args.index + 1]
+
+    print(f"变换链: T_{frame_name} = endpoint @ hand2cam @ T_cam_grasp")
+    print(f"手眼矩阵平移(相机相对末端): {hand2cam[:3, 3].round(4)}\n")
+
+    for i, g in enumerate(grasps):
+        idx = int(g["index"]) if "index" in g.dtype.names else i
+        T_cam = grasp_to_matrix(g)
+        T_out = endpoint @ hand2cam @ T_cam
+        r = decompose_to_arm(T_out)
+
+        pos = r["position"]
+        print(f"=== grasp {idx}  (score={g['score']:.1f}) ===")
+        print(f"  {frame_name} 位置 (m): "
+              f"x={pos[0]:.4f} y={pos[1]:.4f} z={pos[2]:.4f}")
+        print(f"  接近俯仰 pitch = {r['pitch_deg']:.1f} deg  "
+              f"(负=向下抓, 0=水平, 正=向上)")
+        print(f"  方位 yaw       = {r['yaw_deg']:.1f} deg")
+        print(f"  夹爪张宽 width = {g['grasp_width']*1000:.1f} mm  "
+              f"(-> utils.set_gripper_size 求舵机角)")
+        if math.isnan(r["roll_lost_deg"]):
+            print("  丢失自由度: approach 近竖直, roll 无意义(可忽略)")
+        else:
+            flag = "" if r["roll_lost_deg"] < 25 else "  \033[1;31m<-- 偏大, 该抓取可能不适合 5-DOF 臂\033[0m"
+            print(f"  丢失自由度(绕approach滚转) = {r['roll_lost_deg']:.1f} deg{flag}")
+        if have_endpoint:
+            print(f"  => set_pose_target([{pos[0]:.4f}, {pos[1]:.4f}, {pos[2]:.4f}], "
+                  f"pitch={r['pitch_deg']:.1f})  然后 2号舵机转 yaw")
+        print()
+
+    if not have_endpoint:
+        print("下一步: 真机上调 /kinematics/get_current_pose (FK) 拿 endpoint,"
+              " 用 --endpoint-pose x y z qw qx qy qz 重跑, 才得到基座系可执行指令。")
+    print("\033[1;33m注意: pitch/yaw 的符号约定依赖 IK(.so 内部), 首次真机执行请在"
+          "低速/可急停下验证方向, 确认无误再提速。\033[0m")
+
+
+if __name__ == "__main__":
+    main()
