@@ -26,7 +26,18 @@ find_package(OpenCV REQUIRED)
 # set(CMAKE_CXX_FLAGS "-frename-registers -Ofast -march=native -fopenmp -fPIC -Wno-deprecated -Wenum-compare") # no improvement
 
 #set(CMAKE_CXX_FLAGS "-fopenmp -fPIC -Wno-deprecated -Wenum-compare -Wno-ignored-attributes -std=c++17")
-set(CMAKE_CXX_FLAGS "-O3 -march=native -mtune=intel -msse4.2 -mavx2 -mfma -flto -fopenmp -fPIC -Wno-deprecated -Wenum-compare -Wno-ignored-attributes -std=c++17")
+# 按 CPU 架构选优化 flag: x86_64 用 Intel/SSE/AVX；ARM(aarch64, 如树莓派) 不能用这些
+set(_gpd_common_flags "-O3 -flto -fopenmp -fPIC -Wno-deprecated -Wenum-compare -Wno-ignored-attributes -std=c++17")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64|i[3-6]86)$")
+  set(CMAKE_CXX_FLAGS "${_gpd_common_flags} -march=native -mtune=intel -msse4.2 -mavx2 -mfma")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|armv[78].*)$")
+  # ARM: -mcpu=native 让编译器自动选本机 CPU 特性(含 NEON)，避开 x86 专属 -msse/-mavx/-mfma
+  set(CMAKE_CXX_FLAGS "${_gpd_common_flags} -mcpu=native")
+else()
+  # 未知架构: 只用通用优化，不加任何架构专属 flag，保证能编过
+  set(CMAKE_CXX_FLAGS "${_gpd_common_flags}")
+endif()
+message(STATUS "GPD CXX flags for ${CMAKE_SYSTEM_PROCESSOR}: ${CMAKE_CXX_FLAGS}")
 
 ## Specify additional locations of header files
 include_directories(include ${PCL_INCLUDE_DIRS} ${OpenCV_INCLUDE_DIRS})
