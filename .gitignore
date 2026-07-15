@@ -5,8 +5,12 @@
 **/build/
 cmake-build-*/
 
-# Generated ROS2 workspace
-/deptrum_ws/
+# Generated ROS2 workspace outputs (keep src/ symlinks tracked)
+/deptrum_ws/build/
+/deptrum_ws/install/
+/deptrum_ws/log/
+# Vendor driver is a separate private git repo (internal GitLab) — never embed it
+/deptrum_ws/src/deptrum-ros-driver/
 /aurora930_ros2_pcd_bridge/pcd/
 
 # GPD grasp visualization output (runtime-generated PNG/CSV)
