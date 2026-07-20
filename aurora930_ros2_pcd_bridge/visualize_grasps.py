@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D  # noqa: F401 (registers 3d projection)
 
 # ---- GPD workspace box (keep in sync with cfg/aurora930_params.cfg) ----
-WORKSPACE = (-0.325, -0.168, -0.229, -0.069, 0.350, 0.535)
+WORKSPACE = (-0.109, 0.024, -0.126, -0.005, 0.128, 0.255)
 
 # Gripper geometry from cfg/hand_geometry.cfg (metres).
 HAND_DEPTH = 0.06
