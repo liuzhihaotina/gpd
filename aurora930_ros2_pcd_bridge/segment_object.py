@@ -17,16 +17,20 @@ import numpy as np
 P = argparse.ArgumentParser(description="Segment a graspable object from a PCD.")
 P.add_argument("pcd", nargs="?",
                default="/ws/aurora930_ros2_pcd_bridge/pcd/aurora930_1783750_676951000.pcd")
-P.add_argument("--max-planes", type=int, default=2,
+P.add_argument("--max-planes", type=int, default=1,
                help="how many dominant planes (floor/table/wall) to strip")
 P.add_argument("--min-frac", type=float, default=0.15,
                help="stop stripping once a 'plane' covers less than this fraction")
-P.add_argument("--plane-thresh", type=float, default=0.02,
+P.add_argument("--plane-thresh", type=float, default=0.006,
                help="RANSAC inlier distance (m); smaller keeps object edges")
 P.add_argument("--voxel", type=float, default=0.02,
                help="cluster connectivity voxel size (m)")
-P.add_argument("--min-pts", type=int, default=30,
+P.add_argument("--min-pts", type=int, default=10,
                help="minimum points to count as a cluster")
+P.add_argument("--depth-min", type=float, default=0.15,
+               help="深度裁剪下界(m)，去掉太近的噪声")
+P.add_argument("--depth-max", type=float, default=0.35,
+               help="深度裁剪上界(m)，去掉远处墙壁等背景")
 P.add_argument("--emit-workspace", action="store_true",
                help="print ONLY the 6 chosen-object workspace numbers to stdout "
                     "(all other logs go to stderr); for scripting")
@@ -148,6 +152,12 @@ def voxel_cluster(pts, voxel=0.03, min_pts=150):
 def main():
     pts = load_xyz(PCD)
     log(f"loaded {len(pts)} valid points")
+
+    # 深度裁剪：只保留 depth_min~depth_max 范围（去掉远处墙壁和太近噪声）
+    depth_mask = (pts[:, 2] >= ARGS.depth_min) & (pts[:, 2] <= ARGS.depth_max)
+    pts = pts[depth_mask]
+    log(f"depth crop [{ARGS.depth_min:.2f}, {ARGS.depth_max:.2f}]m: {len(pts)} pts remaining")
+
     log(f"removing up to {ARGS.max_planes} dominant planes "
           f"(floor/walls/table, min_frac={ARGS.min_frac})...")
     obj_pts = remove_planes(pts, max_planes=ARGS.max_planes,
