@@ -78,7 +78,7 @@ step "2/5 分割点云, 定位可抓取物体"
 # --emit-workspace: stdout 只吐 6 个数字, 其余日志走 stderr (直接透传给你看)
 if ! WS=$(python3 "$SEG_PY" "$PCD" --emit-workspace); then
   die "分割没找到合适物体。手动放宽再试, 例如:
-       python3 $SEG_PY \"$PCD\" --max-planes 1 --min-pts 20 --voxel 0.025"
+       python3 $SEG_PY \"$PCD\" --obj-min-height 0.005 --max-object-size 0.10 --min-pts 5"
 fi
 echo "锁定物体 workspace = $WS"
 read -r X0 X1 Y0 Y1 Z0 Z1 <<< "$WS"
