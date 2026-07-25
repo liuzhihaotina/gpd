@@ -3,51 +3,63 @@
 
 numpy-only pipeline (no sklearn/open3d):
   1. load XYZ from the binary PCD
-  2. iteratively remove the few largest planes via RANSAC (floor / walls / table)
-  3. cluster the remaining points with a voxel-grid connected-components method
-  4. score clusters and print bounding boxes -> workspace crop for GPD
+  2. RANSAC-fit the dominant plane (table surface)
+  3. compute signed distance of every point to that plane
+  4. object candidates = points above table by obj_min_height ~ obj_max_height
+  5. cluster candidates with voxel connected-components
+  6. score clusters and print bounding boxes -> workspace crop for GPD
+
+Why plane-residual instead of Z-axis slicing:
+  When the camera is not perfectly vertical (common: 10-30° tilt), the table
+  spans a wide Z range (e.g. 27 mm std) while a 37 mm wood block is buried
+  in the noise. The signed distance to the fitted plane has std ~2 mm on the
+  table surface, giving SNR ~18x for a 37 mm block.
 """
 import argparse
+import sys
 import numpy as np
 
-# ---- tunables (CLI-overridable) ----
-# Defaults are tuned for SPARSE clouds (~8k pts). For a small object like a
-# wood block, the object itself has flat faces, so cap plane removal and keep
-# min_frac high enough that we don't strip the object as a "plane".
 P = argparse.ArgumentParser(description="Segment a graspable object from a PCD.")
 P.add_argument("pcd", nargs="?",
-               default="/ws/aurora930_ros2_pcd_bridge/pcd/aurora930_1783750_676951000.pcd")
-P.add_argument("--max-planes", type=int, default=1,
-               help="how many dominant planes (floor/table/wall) to strip")
-P.add_argument("--min-frac", type=float, default=0.15,
-               help="stop stripping once a 'plane' covers less than this fraction")
+               default="/ws/aurora930_ros2_pcd_bridge/pcd/aurora930_1784982174_326000000.pcd")
+# ---- plane fitting ----
 P.add_argument("--plane-thresh", type=float, default=0.006,
-               help="RANSAC inlier distance (m); smaller keeps object edges")
-P.add_argument("--voxel", type=float, default=0.02,
+               help="RANSAC inlier distance for table plane (m)")
+P.add_argument("--plane-iters", type=int, default=500,
+               help="RANSAC iterations")
+# ---- object height above table ----
+P.add_argument("--obj-min-height", type=float, default=0.008,
+               help="min object height above table plane (m); filters table noise")
+P.add_argument("--obj-max-height", type=float, default=0.080,
+               help="max object height above table plane (m); filters ceiling/walls")
+# ---- clustering ----
+P.add_argument("--voxel", type=float, default=0.015,
                help="cluster connectivity voxel size (m)")
 P.add_argument("--min-pts", type=int, default=10,
                help="minimum points to count as a cluster")
-P.add_argument("--depth-min", type=float, default=0.15,
-               help="深度裁剪下界(m)，去掉太近的噪声")
-P.add_argument("--depth-max", type=float, default=0.35,
-               help="深度裁剪上界(m)，去掉远处墙壁等背景")
+P.add_argument("--max-object-size", type=float, default=0.06,
+               help="max bounding-box dimension (m) to consider as a graspable object; "
+                    "filters elongated noise. Set to ~2x expected object size.")
+# ---- pre-filter ----
+P.add_argument("--depth-min", type=float, default=0.10,
+               help="depth pre-filter lower bound (m)")
+P.add_argument("--depth-max", type=float, default=0.80,
+               help="depth pre-filter upper bound (m)")
+# ---- output ----
 P.add_argument("--emit-workspace", action="store_true",
-               help="print ONLY the 6 chosen-object workspace numbers to stdout "
-                    "(all other logs go to stderr); for scripting")
+               help="print ONLY the 6 workspace numbers to stdout (logs -> stderr)")
 ARGS = P.parse_args()
 PCD = ARGS.pcd
 
-# In emit mode, human-readable logs must not pollute stdout (the shell captures
-# stdout to read the workspace numbers), so route them to stderr.
-import sys as _sys
+
 def log(*a, **k):
     if ARGS.emit_workspace:
-        print(*a, file=_sys.stderr, **k)
+        print(*a, file=sys.stderr, **k)
     else:
         print(*a, **k)
 
 
-
+# ---------------------------------------------------------------------------
 def load_xyz(path):
     with open(path, "rb") as f:
         npts = 0
@@ -62,22 +74,21 @@ def load_xyz(path):
         raw = f.read()
     if npts == 0:
         return np.empty((0, 3))
-    # Derive the byte stride from the payload: PointXYZ may be 12 bytes (x,y,z)
-    # or 16 bytes (x,y,z + pad) depending on PCL version. First 12 are XYZ.
+    # PointXYZ stride is 12 or 16 bytes depending on PCL version
     stride = len(raw) // npts
     if stride < 12:
-        raise ValueError(f"unexpected PCD stride {stride} (<12) for {npts} pts")
-    buf = np.frombuffer(raw[: npts * stride], dtype=np.uint8).reshape(npts, stride)
+        raise ValueError(f"unexpected PCD stride {stride} for {npts} pts")
+    buf = np.frombuffer(raw[:npts * stride], dtype=np.uint8).reshape(npts, stride)
     xyz = buf[:, :12].copy().view(np.float32).reshape(npts, 3).astype(np.float64)
-    good = np.isfinite(xyz).all(axis=1)
-    return xyz[good]
+    return xyz[np.isfinite(xyz).all(axis=1)]
 
 
-def ransac_plane(pts, thresh=0.02, iters=200, rng=None):
-    rng = rng or np.random.default_rng(0)
+def ransac_plane(pts, thresh=0.006, iters=500):
+    """Return (inlier_mask, unit_normal, d) for the dominant plane."""
+    rng = np.random.default_rng(42)
     n = len(pts)
-    best_inliers = None
-    best_count = -1
+    best_mask, best_count = None, -1
+    best_normal, best_d = None, None
     for _ in range(iters):
         idx = rng.choice(n, 3, replace=False)
         p0, p1, p2 = pts[idx]
@@ -88,32 +99,28 @@ def ransac_plane(pts, thresh=0.02, iters=200, rng=None):
         normal = normal / nn
         d = -normal.dot(p0)
         dist = np.abs(pts.dot(normal) + d)
-        inliers = dist < thresh
-        c = int(inliers.sum())
+        mask = dist < thresh
+        c = int(mask.sum())
         if c > best_count:
             best_count = c
-            best_inliers = inliers
-    return best_inliers
+            best_mask = mask
+            best_normal = normal
+            best_d = d
+    # ensure normal points toward camera (positive z side)
+    if best_normal[2] < 0:
+        best_normal = -best_normal
+        best_d = -best_d
+    return best_mask, best_normal, best_d
 
 
-def remove_planes(pts, max_planes=3, min_frac=0.08, thresh=0.02):
-    remaining = pts
-    for i in range(max_planes):
-        if len(remaining) < 500:
-            break
-        inliers = ransac_plane(remaining, thresh=thresh)
-        frac = inliers.mean()
-        if frac < min_frac:
-            break
-        log(f"  removed plane {i}: {int(inliers.sum())} pts ({frac*100:.1f}%)")
-        remaining = remaining[~inliers]
-    return remaining
+def signed_dist_to_plane(pts, normal, d):
+    """Positive = above the plane (toward camera)."""
+    return -(pts.dot(normal) + d)
 
 
-def voxel_cluster(pts, voxel=0.03, min_pts=150):
+def voxel_cluster(pts, voxel=0.015, min_pts=10):
     """Connected components over an occupied voxel grid (6-neighborhood)."""
     keys = np.floor(pts / voxel).astype(np.int64)
-    # map each point to a voxel id
     uniq, inv = np.unique(keys, axis=0, return_inverse=True)
     vox_set = {tuple(v): i for i, v in enumerate(uniq)}
     nvox = len(uniq)
@@ -130,15 +137,13 @@ def voxel_cluster(pts, voxel=0.03, min_pts=150):
         if ra != rb:
             parent[ra] = rb
 
-    neighbors = [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
     for v, i in vox_set.items():
-        for dx, dy, dz in neighbors:
+        for dx, dy, dz in [(1, 0, 0), (0, 1, 0), (0, 0, 1)]:
             nb = (v[0] + dx, v[1] + dy, v[2] + dz)
             j = vox_set.get(nb)
             if j is not None:
                 union(i, j)
 
-    # group points by root voxel label
     roots = np.array([find(i) for i in range(nvox)])
     point_root = roots[inv]
     clusters = {}
@@ -149,36 +154,73 @@ def voxel_cluster(pts, voxel=0.03, min_pts=150):
     return list(clusters.values())
 
 
+# ---------------------------------------------------------------------------
 def main():
     pts = load_xyz(PCD)
     log(f"loaded {len(pts)} valid points")
 
-    # 深度裁剪：只保留 depth_min~depth_max 范围（去掉远处墙壁和太近噪声）
+    # 1. depth pre-filter (cheap: removes far background before heavy RANSAC)
     depth_mask = (pts[:, 2] >= ARGS.depth_min) & (pts[:, 2] <= ARGS.depth_max)
     pts = pts[depth_mask]
-    log(f"depth crop [{ARGS.depth_min:.2f}, {ARGS.depth_max:.2f}]m: {len(pts)} pts remaining")
+    log(f"depth pre-filter [{ARGS.depth_min:.2f}, {ARGS.depth_max:.2f}]m: "
+        f"{len(pts)} pts remaining")
 
-    log(f"removing up to {ARGS.max_planes} dominant planes "
-          f"(floor/walls/table, min_frac={ARGS.min_frac})...")
-    obj_pts = remove_planes(pts, max_planes=ARGS.max_planes,
-                            min_frac=ARGS.min_frac, thresh=ARGS.plane_thresh)
-    log(f"points after plane removal: {len(obj_pts)}")
+    if len(pts) < 50:
+        log("too few points after pre-filter")
+        if ARGS.emit_workspace:
+            sys.exit(2)
+        return
 
-    log(f"clustering (voxel={ARGS.voxel}, min_pts={ARGS.min_pts})...")
+    # 2. RANSAC table plane
+    table_mask, normal, d = ransac_plane(pts,
+                                         thresh=ARGS.plane_thresh,
+                                         iters=ARGS.plane_iters)
+    table_pts = pts[table_mask]
+    tilt_deg = float(np.degrees(np.arccos(np.clip(abs(normal[2]), 0, 1))))
+    table_noise = float(table_pts[:, 2].std()) if len(table_pts) > 1 else 0.0
+    plane_noise = float(signed_dist_to_plane(table_pts, normal, d).std()) if len(table_pts) > 1 else 0.0
+    log(f"table plane: {table_mask.sum()} pts ({table_mask.mean()*100:.1f}%), "
+        f"tilt={tilt_deg:.1f}°, z-std={table_noise*1000:.1f}mm, "
+        f"plane-residual-std={plane_noise*1000:.1f}mm")
+
+    # 3. signed distance to table plane → object candidates
+    dist = signed_dist_to_plane(pts, normal, d)
+    obj_mask = (dist >= ARGS.obj_min_height) & (dist <= ARGS.obj_max_height)
+    obj_pts = pts[obj_mask]
+    log(f"object candidates (height {ARGS.obj_min_height*1000:.0f}~"
+        f"{ARGS.obj_max_height*1000:.0f}mm above table): {len(obj_pts)} pts")
+
+    if len(obj_pts) < ARGS.min_pts:
+        log("no object candidates found — try lowering --obj-min-height or "
+            "checking camera/table geometry")
+        if ARGS.emit_workspace:
+            sys.exit(2)
+        return
+
+    # 4. cluster
+    log(f"clustering (voxel={ARGS.voxel}m, min_pts={ARGS.min_pts})...")
     clusters = voxel_cluster(obj_pts, voxel=ARGS.voxel, min_pts=ARGS.min_pts)
-    log(f"found {len(clusters)} clusters (>={ARGS.min_pts} pts)")
+    log(f"found {len(clusters)} clusters (>= {ARGS.min_pts} pts)")
 
+    if not clusters:
+        log("no cluster survived min_pts filter")
+        if ARGS.emit_workspace:
+            sys.exit(2)
+        return
+
+    # 5. score: prefer small-footprint, dense, close clusters (= graspable objects)
     scored = []
     for c in clusters:
         center = c.mean(axis=0)
         lo = c.min(axis=0)
         hi = c.max(axis=0)
-        size = hi - lo
+        size = hi - lo          # XYZ bounding box
         depth = center[2]
-        # graspable object heuristic: reasonable physical size, closer is better
         max_dim = size.max()
-        fits_gripper = size.min() < 0.4 and max_dim < 0.6
-        score = len(c) / depth  # dense + near = high
+        fits_gripper = (size.min() < 0.40) and (max_dim < min(0.60, ARGS.max_object_size))
+        # compact + dense + near = high score; penalise oversized clusters
+        compactness = 1.0 / (max_dim + 1e-3)
+        score = len(c) * compactness / (depth + 1e-6)
         scored.append((score, len(c), center, lo, hi, size, fits_gripper))
 
     scored.sort(key=lambda t: -t[0])
@@ -187,32 +229,25 @@ def main():
     for k, (score, n, center, lo, hi, size, fits) in enumerate(scored[:8]):
         lo2 = lo - pad
         hi2 = hi + pad
-        log(f"[{k}] n={n:6d} center=({center[0]:.2f},{center[1]:.2f},{center[2]:.2f}) "
-              f"size=({size[0]:.2f},{size[1]:.2f},{size[2]:.2f}) "
-              f"gripper_ok={fits}")
+        log(f"[{k}] n={n:5d} center=({center[0]:.3f},{center[1]:.3f},{center[2]:.3f}) "
+            f"size=({size[0]*100:.1f}cm,{size[1]*100:.1f}cm,{size[2]*100:.1f}cm) "
+            f"gripper_ok={fits}")
         log(f"     workspace = {lo2[0]:.3f} {hi2[0]:.3f} {lo2[1]:.3f} {hi2[1]:.3f} "
-              f"{lo2[2]:.3f} {hi2[2]:.3f}")
+            f"{lo2[2]:.3f} {hi2[2]:.3f}")
 
-
-    # choose best cluster that fits gripper; else the top one
-    choice = next((s for s in scored if s[6]), scored[0] if scored else None)
-    if choice is None:
-        log("no cluster found")
-        if ARGS.emit_workspace:
-            _sys.exit(2)  # signal "nothing found" to the calling script
-        return
+    # 6. pick best cluster that fits gripper; fallback to top-scored
+    choice = next((s for s in scored if s[6]), scored[0])
     _, n, center, lo, hi, size, fits = choice
-    pad = 0.05
     lo2 = lo - pad
     hi2 = hi + pad
     log("\n=== CHOSEN OBJECT ===")
     log(f"n={n} center=({center[0]:.3f},{center[1]:.3f},{center[2]:.3f}) "
-          f"size=({size[0]:.3f},{size[1]:.3f},{size[2]:.3f})")
-    ws = f"{lo2[0]:.3f} {hi2[0]:.3f} {lo2[1]:.3f} {hi2[1]:.3f} {lo2[2]:.3f} {hi2[2]:.3f}"
-    log("\nGPD workspace line (with 5cm padding):")
+        f"size=({size[0]*100:.1f}cm,{size[1]*100:.1f}cm,{size[2]*100:.1f}cm)")
+    ws = (f"{lo2[0]:.3f} {hi2[0]:.3f} {lo2[1]:.3f} {hi2[1]:.3f} "
+          f"{lo2[2]:.3f} {hi2[2]:.3f}")
+    log("\nGPD workspace (with 5 cm padding):")
     log(f"workspace = {ws}")
     if ARGS.emit_workspace:
-        # The ONLY thing on stdout: the 6 numbers, for the shell to capture.
         print(ws)
 
 

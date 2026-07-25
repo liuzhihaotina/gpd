@@ -112,7 +112,11 @@ def decompose_to_arm(T_base_grasp):
     Returns dict with position(m), approach_pitch_deg, approach_yaw_deg, and the
     lost-DOF magnitude (roll of the gripper about the approach axis).
     """
-    pos = T_base_grasp[:3, 3]
+    pos = T_base_grasp[:3, 3].copy()
+    # 临时修正偏移（基于手动标定点校准，base系，单位m）
+    # 来源：调试提要.md，修正后y偏差从12cm降到2cm
+    OFFSET = np.array([-0.0262, -0.1347, -0.0322])
+    pos = pos + OFFSET
     R = orthonormalize(T_base_grasp[:3, :3])
     approach = R[:, 0]  # 手朝物体伸的方向, base frame
 
