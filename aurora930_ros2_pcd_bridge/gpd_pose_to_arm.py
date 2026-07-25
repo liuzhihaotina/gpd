@@ -114,8 +114,10 @@ def decompose_to_arm(T_base_grasp):
     """
     pos = T_base_grasp[:3, 3].copy()
     # 临时修正偏移（基于手动标定点校准，base系，单位m）
-    # 来源：调试提要.md，修正后y偏差从12cm降到2cm
-    OFFSET = np.array([-0.0262, -0.1347, -0.0322])
+    # 标定点1: raw=[0.209,0.068,0.098] actual=[0.201,0.066,0.028] err=[-0.008,-0.002,-0.070]
+    # 旧OFFSET[-0.026,-0.135,-0.032]的y分量是错的，导致y轴左右镜像，已修正
+    # 待3点标定完成后替换为精确值
+    OFFSET = np.array([-0.0076, -0.0019, -0.0701])
     pos = pos + OFFSET
     R = orthonormalize(T_base_grasp[:3, :3])
     approach = R[:, 0]  # 手朝物体伸的方向, base frame
