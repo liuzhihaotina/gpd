@@ -32,8 +32,8 @@ except ImportError:
 
 
 # ============ 标定板参数（根据实际标定板调整）============
-ARUCO_DICT = aruco.DICT_4X4_50  # 二维码字典类型
-MARKER_ID = 0  # 使用的标记 ID（如果标定板只有一个码，通常是0）
+ARUCO_DICT = aruco.DICT_APRILTAG_36h11  # 实测: 厂商标定板是 AprilTag 36h11
+MARKER_ID = 100  # 实测: 标定板 ID=100
 MARKER_SIZE = 0.022  # 标记边长(m) — 实测 2.2cm
 
 # 相机内参（从 camera_info 话题或厂商文档获取）
