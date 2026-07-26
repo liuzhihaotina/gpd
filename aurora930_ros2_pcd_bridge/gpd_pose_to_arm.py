@@ -113,11 +113,14 @@ def decompose_to_arm(T_base_grasp):
     lost-DOF magnitude (roll of the gripper about the approach axis).
     """
     pos = T_base_grasp[:3, 3].copy()
-    # 临时修正偏移（基于手动标定点校准，base系，单位m）
-    # 标定点1: raw=[0.209,0.068,0.098] actual=[0.201,0.066,0.028] err=[-0.008,-0.002,-0.070]
-    # 旧OFFSET[-0.026,-0.135,-0.032]的y分量是错的，导致y轴左右镜像，已修正
-    # 待3点标定完成后替换为精确值
-    OFFSET = np.array([-0.0076, -0.0019, -0.0701])
+    # 手眼标定系统偏差修正（base系，单位m），来自 3 点真机标定：
+    #   点1 raw=[0.209, 0.068,0.098] actual=[0.201, 0.066,0.028] δ=[-0.008,-0.002,-0.070]
+    #   点2 raw=[0.264,-0.024,0.099] actual=[0.268,-0.026,0.028] δ=[+0.004,-0.002,-0.071]
+    #   点3 raw=[0.270, 0.056,0.101] actual=[0.286, 0.069,0.031] δ=[+0.015,+0.013,-0.070]
+    # z: 三点 std=0.3mm，是真实系统偏差（相机安装高度/hand2cam 平移误差）。
+    # x,y: 散布 7~9mm 主要来自舵机回差(backlash)，不是标定误差，取均值即可；
+    #      需要更高精度时改用单向逼近，见 docs/真机/调试提要.md。
+    OFFSET = np.array([0.0040, -0.0019, -0.0703])
     pos = pos + OFFSET
     R = orthonormalize(T_base_grasp[:3, :3])
     approach = R[:, 0]  # 手朝物体伸的方向, base frame
