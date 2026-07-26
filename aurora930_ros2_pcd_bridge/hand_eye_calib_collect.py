@@ -34,16 +34,16 @@ except ImportError:
 # ============ 标定板参数（根据实际标定板调整）============
 ARUCO_DICT = aruco.DICT_4X4_50  # 二维码字典类型
 MARKER_ID = 0  # 使用的标记 ID（如果标定板只有一个码，通常是0）
-MARKER_SIZE = 0.05  # 标记边长(m)，实际测量你标定板上二维码的边长
+MARKER_SIZE = 0.022  # 标记边长(m) — 实测 2.2cm
 
 # 相机内参（从 camera_info 话题或厂商文档获取）
 # 这里用占位值，实际运行前需要替换成真实内参
 CAMERA_MATRIX = np.array([
-    [600.0, 0, 320.0],
-    [0, 600.0, 240.0],
-    [0, 0, 1.0]
+    [418.425, 0,       328.487],
+    [0,       419.242, 183.360],
+    [0,       0,       1.0    ]
 ], dtype=float)
-DIST_COEFFS = np.zeros(5)  # 畸变系数，深度相机通常已矫正，可用零
+DIST_COEFFS = np.array([0.005807, -0.043765, 0.000171, 0.00000428, 0.025967])
 
 
 class CalibCollector(Node):
