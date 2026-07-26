@@ -211,21 +211,26 @@ def sor_filter(pts, k=20, std_ratio=1.0):
 
 
 def save_pcd(pts, path):
-    """保存为 ASCII PCD"""
-    with open(path, 'w') as f:
-        f.write("# .PCD v0.7 - Point Cloud Data file format\n")
-        f.write("VERSION 0.7\n")
-        f.write("FIELDS x y z\n")
-        f.write("SIZE 4 4 4\n")
-        f.write("TYPE F F F\n")
-        f.write("COUNT 1 1 1\n")
-        f.write(f"WIDTH {len(pts)}\n")
-        f.write("HEIGHT 1\n")
-        f.write("VIEWPOINT 0 0 0 1 0 0 0\n")
-        f.write(f"POINTS {len(pts)}\n")
-        f.write("DATA ascii\n")
-        for p in pts:
-            f.write(f"{p[0]:.6f} {p[1]:.6f} {p[2]:.6f}\n")
+    """保存为 binary PCD（兼容 segment_object.py / PCL）"""
+    n = len(pts)
+    with open(path, 'wb') as f:
+        header = (
+            "# .PCD v0.7 - Point Cloud Data file format\n"
+            "VERSION 0.7\n"
+            "FIELDS x y z\n"
+            "SIZE 4 4 4\n"
+            "TYPE F F F\n"
+            "COUNT 1 1 1\n"
+            f"WIDTH {n}\n"
+            "HEIGHT 1\n"
+            "VIEWPOINT 0 0 0 1 0 0 0\n"
+            f"POINTS {n}\n"
+            "DATA binary\n"
+        )
+        f.write(header.encode('ascii'))
+        # float32 binary，每点 12 字节
+        data = pts.astype(np.float32)
+        f.write(data.tobytes())
 
 
 def fuse_frames(pcd_files, use_icp=False, voxel=0.003, sor_k=20, sor_std=1.0):
