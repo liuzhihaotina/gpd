@@ -79,18 +79,30 @@ class CalibCollector(Node):
             return None
         
         idx = np.where(ids.flatten() == MARKER_ID)[0][0]
-        marker_corners = corners[idx]
-        
-        rvec, tvec, _ = aruco.estimatePoseSingleMarkers(
-            marker_corners, MARKER_SIZE, CAMERA_MATRIX, DIST_COEFFS)
-        
+        marker_corners = corners[idx].reshape(4, 2)
+
+        # OpenCV 4.7+ 移除了 estimatePoseSingleMarkers，用 solvePnP 等价实现。
+        # ArUco 角点顺序：左上→右上→右下→左下，标记坐标系原点在中心、Z 朝外。
+        h = MARKER_SIZE / 2.0
+        obj_pts = np.array([
+            [-h,  h, 0.0],
+            [ h,  h, 0.0],
+            [ h, -h, 0.0],
+            [-h, -h, 0.0],
+        ], dtype=np.float64)
+        ok, rvec, tvec = cv2.solvePnP(
+            obj_pts, marker_corners.astype(np.float64),
+            CAMERA_MATRIX, DIST_COEFFS, flags=cv2.SOLVEPNP_IPPE_SQUARE)
+        if not ok:
+            return None
+
         # 画出检测结果
         vis = img.copy()
         aruco.drawDetectedMarkers(vis, corners, ids)
-        cv2.drawFrameAxes(vis, CAMERA_MATRIX, DIST_COEFFS, rvec[0], tvec[0], MARKER_SIZE * 0.5)
+        cv2.drawFrameAxes(vis, CAMERA_MATRIX, DIST_COEFFS, rvec, tvec, MARKER_SIZE * 0.5)
         cv2.imshow("Detected Marker", vis)
-        
-        return rvec[0].flatten(), tvec[0].flatten()
+
+        return rvec.flatten(), tvec.flatten()
     
     def get_current_fk(self):
         """调用 FK 服务获取当前末端位姿"""
@@ -127,13 +139,16 @@ class CalibCollector(Node):
             return False
         
         sample = {
-            'endpoint_position': fk['position'],
-            'endpoint_orientation': fk['orientation'],  # qw, qx, qy, qz
-            'marker_rvec': rvec.tolist(),
-            'marker_tvec': tvec.tolist()
+            'endpoint_position': [float(v) for v in fk['position']],
+            'endpoint_orientation': [float(v) for v in fk['orientation']],  # qw,qx,qy,qz
+            'marker_rvec': [float(v) for v in rvec],
+            'marker_tvec': [float(v) for v in tvec],
         }
         self.samples.append(sample)
-        self.get_logger().info(f"✓ 已采集第 {len(self.samples)} 组数据")
+        dist = float(np.linalg.norm(tvec))
+        self.get_logger().info(
+            f"✓ 第 {len(self.samples)} 组: 标定板距相机 {dist*100:.1f}cm, "
+            f"末端 xyz={np.round(fk['position'], 3).tolist()}")
         return True
     
     def save_data(self, path='calibration_data.yaml'):
