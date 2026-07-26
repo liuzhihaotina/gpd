@@ -171,6 +171,12 @@ def main():
                          "与 --endpoint 二选一")
     ap.add_argument("--index", type=int, default=-1,
                     help="只转第几个抓取(默认 -1 = 全部)")
+    ap.add_argument("--object-width", type=float, default=0.037,
+                    help="目标物体宽度(m), 用于判断夹爪张宽是否够. 默认 0.037 = 3.7cm 木块")
+    ap.add_argument("--max-yaw", type=float, default=100.0,
+                    help="2号舵机可达的 |yaw| 上限(deg). 超过则标记不可执行")
+    ap.add_argument("--min-pitch", type=float, default=45.0,
+                    help="最小接近俯仰(deg). 太小=侧向插入, 容易撞到物体或桌面")
     args = ap.parse_args()
 
     hand2cam = load_matrix_yaml(args.camera_info, key="hand2cam_tf_matrix")
@@ -216,6 +222,25 @@ def main():
         else:
             flag = "" if r["roll_lost_deg"] < 25 else "  \033[1;31m<-- 偏大, 该抓取可能不适合 5-DOF 臂\033[0m"
             print(f"  丢失自由度(绕approach滚转) = {r['roll_lost_deg']:.1f} deg{flag}")
+        # ---- 可执行性检查（真机踩坑总结）----------------------------------
+        # 三条硬约束，任一不满足就别执行，换下一个 grasp：
+        #  1. width 必须 >= 物体宽度, 否则夹爪比物体还窄, 一定撞上去（实测 23.7mm vs 37mm 木块 -> 撞歪）
+        #  2. |yaw| 超过 2号舵机行程 -> 转不到, 夹爪开口方向和物体不平行
+        #  3. pitch 太小 = 侧向插入, 容易先撞到物体侧面（实测 59.8° 撞, 70.6° 安全）
+        width_mm = g["grasp_width"] * 1000
+        reasons = []
+        if g["grasp_width"] < args.object_width:
+            reasons.append(f"width {width_mm:.1f}mm < 物体 {args.object_width*1000:.0f}mm(夹爪比物体窄, 会撞)")
+        if abs(r["yaw_deg"]) > args.max_yaw:
+            reasons.append(f"|yaw| {abs(r['yaw_deg']):.0f}° > {args.max_yaw:.0f}°(2号舵机转不到)")
+        if r["pitch_deg"] < args.min_pitch:
+            reasons.append(f"pitch {r['pitch_deg']:.0f}° < {args.min_pitch:.0f}°(侧向插入, 易撞)")
+
+        if reasons:
+            print("  \033[1;31m[不可执行]\033[0m " + "; ".join(reasons))
+        else:
+            print("  \033[1;32m[可执行]\033[0m width/yaw/pitch 三项检查通过")
+
         if have_endpoint:
             print(f"  => set_pose_target([{pos[0]:.4f}, {pos[1]:.4f}, {pos[2]:.4f}], "
                   f"pitch={r['pitch_deg']:.1f})  然后 2号舵机转 yaw")
