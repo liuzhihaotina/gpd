@@ -96,40 +96,31 @@ def ransac_plane(pts, thresh=0.006, iters=300):
     return best_mask, best_n, best_d
 
 
-def align_to_plane(pts, target_normal, target_d):
-    """把点云平移+旋转，让平面对齐到 z=0（target_normal=[0,0,1], target_d=0）。
+def align_to_plane(pts, target_normal):
+    """旋转点云让平面法向对齐到 z 轴，但不平移（保持相机系坐标）。
     返回变换后的点云。
     """
-    # 当前平面重心
+    # 检测当前平面
     plane_mask, cur_n, cur_d = ransac_plane(pts)
     if plane_mask.sum() < 100:
         return pts  # 检测失败，不变换
     
-    plane_pts = pts[plane_mask]
-    centroid = plane_pts.mean(axis=0)
-    
-    # 平移：让平面重心移到 xy 平面
-    pts_shifted = pts - centroid
-    
-    # 旋转：让法向对齐到 [0,0,1]
+    # 只做旋转，不平移
     cur_n = cur_n / np.linalg.norm(cur_n)
     axis = np.cross(cur_n, target_normal)
     axis_len = np.linalg.norm(axis)
     if axis_len < 1e-6:  # 已经平行
-        angle = 0.0
-    else:
-        axis /= axis_len
-        angle = np.arccos(np.clip(cur_n.dot(target_normal), -1, 1))
+        return pts
     
-    if abs(angle) > 1e-6:
-        # Rodrigues 旋转
-        K = np.array([[0, -axis[2], axis[1]],
-                      [axis[2], 0, -axis[0]],
-                      [-axis[1], axis[0], 0]])
-        R = np.eye(3) + np.sin(angle) * K + (1 - np.cos(angle)) * K @ K
-        pts_aligned = (R @ pts_shifted.T).T
-    else:
-        pts_aligned = pts_shifted
+    axis /= axis_len
+    angle = np.arccos(np.clip(cur_n.dot(target_normal), -1, 1))
+    
+    # Rodrigues 旋转（绕原点）
+    K = np.array([[0, -axis[2], axis[1]],
+                  [axis[2], 0, -axis[0]],
+                  [-axis[1], axis[0], 0]])
+    R = np.eye(3) + np.sin(angle) * K + (1 - np.cos(angle)) * K @ K
+    pts_aligned = (R @ pts.T).T
     
     return pts_aligned
 
@@ -265,13 +256,13 @@ def fuse_frames(pcd_files, use_icp=False, voxel=0.003, sor_k=20, sor_std=1.0):
         print("无有效帧")
         return np.empty((0, 3))
     
-    print(f"\n粗配准：RANSAC 桌面对齐...")
+    print(f"\n粗配准：RANSAC 桌面对齐（仅旋转，保持相机系坐标）...")
     # 选第一帧作为参考
     ref = frames[0]
     aligned = [ref]
     
     for i, pts in enumerate(frames[1:], 1):
-        pts_aligned = align_to_plane(pts, np.array([0, 0, 1]), 0.0)
+        pts_aligned = align_to_plane(pts, np.array([0, 0, 1]))
         if use_icp and len(pts_aligned) > 50 and len(ref) > 50:
             print(f"  [{i}] ICP 精配准...")
             pts_aligned = icp_simple(pts_aligned, ref)
