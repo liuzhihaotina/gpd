@@ -70,6 +70,40 @@ class CalibCollector(Node):
     def image_callback(self, msg):
         self.latest_image = self.bridge.imgmsg_to_cv2(msg, 'bgr8')
     
+    def scan_all_dicts(self, img):
+        """诊断模式：遍历所有 ArUco 字典，找出标定板实际用的字典和 ID。"""
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        candidates = [
+            ('DICT_4X4_50', aruco.DICT_4X4_50),
+            ('DICT_4X4_100', aruco.DICT_4X4_100),
+            ('DICT_4X4_250', aruco.DICT_4X4_250),
+            ('DICT_4X4_1000', aruco.DICT_4X4_1000),
+            ('DICT_5X5_50', aruco.DICT_5X5_50),
+            ('DICT_5X5_100', aruco.DICT_5X5_100),
+            ('DICT_5X5_250', aruco.DICT_5X5_250),
+            ('DICT_5X5_1000', aruco.DICT_5X5_1000),
+            ('DICT_6X6_50', aruco.DICT_6X6_50),
+            ('DICT_6X6_100', aruco.DICT_6X6_100),
+            ('DICT_6X6_250', aruco.DICT_6X6_250),
+            ('DICT_6X6_1000', aruco.DICT_6X6_1000),
+            ('DICT_7X7_50', aruco.DICT_7X7_50),
+            ('DICT_7X7_100', aruco.DICT_7X7_100),
+            ('DICT_7X7_250', aruco.DICT_7X7_250),
+            ('DICT_7X7_1000', aruco.DICT_7X7_1000),
+            ('DICT_ARUCO_ORIGINAL', aruco.DICT_ARUCO_ORIGINAL),
+            ('DICT_APRILTAG_16h5', aruco.DICT_APRILTAG_16h5),
+            ('DICT_APRILTAG_25h9', aruco.DICT_APRILTAG_25h9),
+            ('DICT_APRILTAG_36h10', aruco.DICT_APRILTAG_36h10),
+            ('DICT_APRILTAG_36h11', aruco.DICT_APRILTAG_36h11),
+        ]
+        hits = []
+        for name, dict_id in candidates:
+            d = aruco.getPredefinedDictionary(dict_id)
+            corners, ids, _ = aruco.detectMarkers(gray, d, parameters=self.aruco_params)
+            if ids is not None and len(ids) > 0:
+                hits.append((name, dict_id, sorted(int(i) for i in ids.flatten())))
+        return hits
+
     def detect_marker(self, img):
         """检测二维码，返回 (rvec, tvec) 或 None"""
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
@@ -168,7 +202,7 @@ class CalibCollector(Node):
     def run(self):
         """主循环：显示图像，等待空格采集"""
         cv2.namedWindow("Detected Marker", cv2.WINDOW_NORMAL)
-        self.get_logger().info("按空格采集当前姿态，按 q 退出")
+        self.get_logger().info("按空格采集当前姿态，按 d 诊断字典，按 q 退出")
         
         while rclpy.ok():
             rclpy.spin_once(self, timeout_sec=0.01)
@@ -185,6 +219,23 @@ class CalibCollector(Node):
             key = cv2.waitKey(10) & 0xFF
             if key == ord(' '):
                 self.collect_sample()
+            elif key == ord('d'):
+                # 诊断：扫描所有字典，定位标定板真实的字典类型和 ID
+                if self.latest_image is None:
+                    self.get_logger().warn("还没收到图像")
+                    continue
+                cv2.imwrite('/tmp/calib_frame.png', self.latest_image)
+                hits = self.scan_all_dicts(self.latest_image)
+                if not hits:
+                    self.get_logger().warn(
+                        "所有字典都没检测到。检查: 标定板是否在画面内/够大/不反光/不过曝; "
+                        "已存当前帧到 /tmp/calib_frame.png 可发回分析")
+                else:
+                    self.get_logger().info("检测到以下字典:")
+                    for name, dict_id, found_ids in hits:
+                        self.get_logger().info(f"  {name} (值={dict_id}) -> ID {found_ids}")
+                    self.get_logger().info(
+                        "把脚本顶部 ARUCO_DICT / MARKER_ID 改成上面命中的值再重跑")
             elif key == ord('q'):
                 break
         
