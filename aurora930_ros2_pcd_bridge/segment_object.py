@@ -218,9 +218,23 @@ def main():
         depth = center[2]
         max_dim = size.max()
         fits_gripper = (size.min() < 0.40) and (max_dim < min(0.60, ARGS.max_object_size))
-        # compact + dense + near = high score; penalise oversized clusters
+        
+        # 木块特征：高度 1~4cm，xy 尺寸接近（立方体/长方体），点数适中（50~300）
+        height_z = size[2]
+        is_reasonable_height = 0.010 < height_z < 0.040  # 1~4cm
+        is_cubic = (size[:2].min() / (size[:2].max() + 1e-6)) > 0.5  # xy 宽长比 >0.5
+        is_reasonable_size = 50 < len(c) < 400  # 点数合理（排除大块手臂聚类）
+        
+        # 加权：合理物体加分，超大聚类降权
+        bonus = 1.0
+        if is_reasonable_height and is_cubic and is_reasonable_size:
+            bonus = 3.0  # 符合木块特征，优先级×3
+        elif len(c) > 250:
+            bonus = 0.3  # 超大聚类（>250点），可能是手臂，降权
+        
+        # compact + dense + near = high score; 合理物体加权
         compactness = 1.0 / (max_dim + 1e-3)
-        score = len(c) * compactness / (depth + 1e-6)
+        score = len(c) * compactness / (depth + 1e-6) * bonus
         scored.append((score, len(c), center, lo, hi, size, fits_gripper))
 
     scored.sort(key=lambda t: -t[0])
