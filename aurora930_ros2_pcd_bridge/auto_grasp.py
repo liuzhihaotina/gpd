@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""全流程自动抓取脚本
+
+从点云采集到手臂执行，一键完成：
+  1. 触发点云采集（通过 ROS2 service 或复用已有 PCD）
+  2. 分割物体（调用 segment_object.py）
+  3. GPD 检测（调用 run_grasp.sh）
+  4. 坐标转换 + IK（调用 gpd_pose_to_arm.py + ROS2 IK service）
+  5. 发送脉冲控制手臂
+  6. 闭合夹爪
+
+依赖: ROS2 运行中，peripherals/kinematics 服务可用
+
+用法:
+  # 采集新点云并抓取
+  python3 auto_grasp.py --capture
+  
+  # 用最新点云抓取（跳过采集）
+  python3 auto_grasp.py
+  
+  # 指定点云文件
+  python3 auto_grasp.py --pcd /path/to/cloud.pcd
+  
+  # 选择第 N 个候选抓取（默认 0=最优）
+  python3 auto_grasp.py --grasp-index 1
+  
+  # 试运行（只算 IK，不发脉冲）
+  python3 auto_grasp.py --dry-run
+"""
+import sys
+import subprocess
+import argparse
+import time
+from pathlib import Path
+import json
+
+# ROS2 环境检查
+try:
+    result = subprocess.run(['ros2', 'node', 'list'], 
+                          capture_output=True, timeout=3)
+    if result.returncode != 0:
+        print("错误: ROS2 环境未运行或 peripherals 节点未启动")
+        print("请先启动相机和 kinematics 服务")
+        sys.exit(1)
+except Exception as e:
+    print(f"错误: 无法连接 ROS2 ({e})")
+    sys.exit(1)
+
+
+def run_cmd(cmd, cwd=None, check=True, timeout=120):
+    """执行 shell 命令，返回 (returncode, stdout, stderr)"""
+    print(f"\n[CMD] {cmd}")
+    result = subprocess.run(cmd, shell=True, cwd=cwd, 
+                          capture_output=True, text=True, 
+                          timeout=timeout)
+    if check and result.returncode != 0:
+        print(f"[错误] 命令失败: {cmd}")
+        print(result.stderr)
+        sys.exit(result.returncode)
+    return result.returncode, result.stdout, result.stderr
+
+
+def find_latest_pcd(base_dir):
+    """找最新的点云文件（排除 _raw.pcd）"""
+    pcds = sorted([f for f in Path(base_dir).glob("*.pcd") 
+                   if not f.name.endswith("_raw.pcd")],
+                  key=lambda x: x.stat().st_mtime, reverse=True)
+    if not pcds:
+        print(f"错误: {base_dir} 下没有点云文件")
+        sys.exit(1)
+    return str(pcds[0])
+
+
+def capture_pointcloud(output_dir, timeout=30):
+    """触发点云采集（通过 ROS2 launch，用户按空格）"""
+    print("\n=== 1/6 采集点云 ===")
+    print("启动采集窗口，按空格保存点云...")
+    
+    # 构造 launch 命令（需要在终端手动按空格）
+    cmd = (
+        "source /opt/ros/humble/setup.bash && "
+        "source ~/ros2_ws/install/setup.bash && "
+        "ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py "
+        "topic_name:=/depth_cam/depth_registered/points "
+        "image_topic:=/depth_cam/rgb/image_raw "
+        f"output_dir:={output_dir} "
+        "save_every_frame:=false"
+    )
+    
+    print(f"\n请在新终端运行:\n{cmd}\n")
+    print("按空格采集后，回到本窗口按 Enter 继续...")
+    input()
+    
+    # 等待文件写入
+    time.sleep(1)
+    return find_latest_pcd(output_dir)
+
+
+def segment_and_detect(pcd_path, gpd_base_dir):
+    """分割物体 + GPD 检测"""
+    print("\n=== 2/6 分割物体 ===")
+    _, stdout, _ = run_cmd(
+        f"python3 aurora930_ros2_pcd_bridge/segment_object.py {pcd_path}",
+        cwd=gpd_base_dir
+    )
+    
+    # 提取 CHOSEN OBJECT
+    for line in stdout.split('\n'):
+        if 'CHOSEN OBJECT' in line:
+            print(line)
+        if line.strip().startswith('n=') and 'center=' in line:
+            print(f"  {line.strip()}")
+    
+    print("\n=== 3/6 GPD 抓取检测 ===")
+    _, stdout, _ = run_cmd(
+        f"./aurora930_ros2_pcd_bridge/run_grasp.sh --pcd {pcd_path} --num 5",
+        cwd=gpd_base_dir,
+        timeout=180
+    )
+    
+    # 提取检测数量
+    for line in stdout.split('\n'):
+        if '检测到' in line and '个抓取' in line:
+            print(f"  {line.strip()}")
+            break
+    
+    grasps_csv = Path(gpd_base_dir) / "gpd_screenshots" / "grasps.csv"
+    if not grasps_csv.exists():
+        print("错误: GPD 未生成 grasps.csv")
+        sys.exit(1)
+    
+    return str(grasps_csv)
+
+
+def transform_and_ik(grasps_csv, grasp_index, camera_info_yaml, 
+                     endpoint_pose, gpd_base_dir, dry_run=False):
+    """坐标转换 + IK 求解"""
+    print(f"\n=== 4/6 坐标转换（选择候选 #{grasp_index}）===")
+    
+    ep_str = " ".join(map(str, endpoint_pose))
+    cmd = (
+        f"python3 ~/gpd/aurora930_ros2_pcd_bridge/gpd_pose_to_arm.py "
+        f"{grasps_csv} "
+        f"--camera-info {camera_info_yaml} "
+        f"--endpoint-pose {ep_str} "
+        f"--index {grasp_index}"
+    )
+    
+    _, stdout, stderr = run_cmd(cmd, check=False)
+    
+    # 解析输出
+    base_pos = None
+    pitch = None
+    yaw = None
+    executable = False
+    
+    for line in stdout.split('\n'):
+        if 'base(基座系) 位置' in line:
+            # 提取 x=... y=... z=...
+            import re
+            m = re.search(r'x=([\d\.\-]+)\s+y=([\d\.\-]+)\s+z=([\d\.\-]+)', line)
+            if m:
+                base_pos = [float(m.group(1)), float(m.group(2)), float(m.group(3))]
+                print(f"  目标位置: x={base_pos[0]:.4f} y={base_pos[1]:.4f} z={base_pos[2]:.4f}")
+        
+        if 'pitch =' in line:
+            import re
+            m = re.search(r'pitch = ([\d\.\-]+)', line)
+            if m:
+                pitch = float(m.group(1))
+                print(f"  俯仰角: {pitch:.1f}°")
+        
+        if 'yaw' in line and '=' in line:
+            import re
+            m = re.search(r'yaw\s+=\s+([\d\.\-]+)', line)
+            if m:
+                yaw = float(m.group(1))
+                print(f"  方位角: {yaw:.1f}°")
+        
+        if '[可执行]' in line:
+            executable = True
+            print(f"  ✓ 可执行性检查通过")
+        
+        if '[不可执行]' in line:
+            print(f"  ✗ 不可执行: {line.strip()}")
+    
+    if not executable:
+        print("\n当前候选不可执行，尝试其他候选或手动调整木块朝向")
+        if not dry_run:
+            print("使用 --grasp-index 1/2/3 试其他候选，或 --dry-run 只看结果")
+            sys.exit(1)
+        else:
+            return None
+    
+    if base_pos is None or pitch is None:
+        print("错误: 未能解析位置/pitch")
+        sys.exit(1)
+    
+    # 调用 IK
+    print("\n=== 5/6 IK 求解 ===")
+    ik_cmd = (
+        f"ros2 service call /kinematics/set_pose_target "
+        f"kinematics_msgs/srv/SetRobotPose "
+        f"\"{{position: {base_pos}, pitch: {pitch}, "
+        f"pitch_range: [-90.0, 90.0], resolution: 1.0, duration: 3.0}}\""
+    )
+    
+    _, stdout, _ = run_cmd(ik_cmd, check=False, timeout=10)
+    
+    # 解析 IK 结果
+    pulse = None
+    for line in stdout.split('\n'):
+        if 'pulse=' in line:
+            import re
+            m = re.search(r'pulse=\[([^\]]+)\]', line)
+            if m:
+                pulse = [int(float(x.strip())) for x in m.group(1).split(',')]
+                print(f"  IK 解: {pulse}")
+                break
+    
+    if pulse is None:
+        print("错误: IK 求解失败")
+        sys.exit(1)
+    
+    return {'position': base_pos, 'pitch': pitch, 'yaw': yaw, 'pulse': pulse}
+
+
+def execute_grasp(ik_result, dry_run=False):
+    """发送脉冲控制手臂 + 闭合夹爪"""
+    pulse = ik_result['pulse']
+    
+    if dry_run:
+        print("\n=== 试运行模式，跳过执行 ===")
+        print(f"实际执行时会发送: {pulse}")
+        return
+    
+    print("\n=== 6/6 执行抓取 ===")
+    
+    # 发送脉冲
+    pulse_msg = ", ".join([f"{{id: {i+1}, position: {p}}}" 
+                          for i, p in enumerate(pulse)])
+    cmd = (
+        f"ros2 topic pub --once /servo_controller "
+        f"servo_controller_msgs/msg/ServosPosition "
+        f"\"{{duration: 3.0, position_unit: pulse, position: [{pulse_msg}]}}\""
+    )
+    
+    print("移动到目标位置...")
+    run_cmd(cmd, timeout=10)
+    
+    # 等待手臂到位
+    time.sleep(3.5)
+    
+    # 闭合夹爪
+    print("闭合夹爪...")
+    run_cmd(
+        "ros2 topic pub --once /servo_controller "
+        "servo_controller_msgs/msg/ServosPosition "
+        "\"{duration: 1.0, position_unit: pulse, position: [{id: 1, position: 500}]}\"",
+        timeout=5
+    )
+    
+    time.sleep(1.5)
+    print("\n✓ 抓取完成")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="全流程自动抓取")
+    ap.add_argument("--capture", action="store_true", 
+                   help="触发新点云采集（需手动按空格）")
+    ap.add_argument("--pcd", help="指定点云文件（跳过采集和 GPD）")
+    ap.add_argument("--grasp-index", type=int, default=0, 
+                   help="选择第 N 个候选抓取（默认 0=最优）")
+    ap.add_argument("--dry-run", action="store_true", 
+                   help="试运行（只计算，不发脉冲）")
+    ap.add_argument("--gpd-base", default="/home/ubuntu/gpd", 
+                   help="GPD 仓库根目录")
+    ap.add_argument("--camera-info", 
+                   default="/home/ubuntu/ros2_ws/src/peripherals/config/camera_info.yaml",
+                   help="手眼矩阵配置文件")
+    ap.add_argument("--endpoint-pose", nargs=7, type=float,
+                   default=[0.131, 0.0, 0.102, 0.876, 0.0, 0.482, 0.0],
+                   help="末端姿态 (x y z qw qx qy qz)")
+    args = ap.parse_args()
+    
+    gpd_base = Path(args.gpd_base).expanduser()
+    if not gpd_base.exists():
+        print(f"错误: GPD 目录不存在: {gpd_base}")
+        sys.exit(1)
+    
+    pcd_dir = gpd_base / "aurora930_ros2_pcd_bridge" / "pcd"
+    pcd_dir.mkdir(parents=True, exist_ok=True)
+    
+    # 1. 获取点云
+    if args.pcd:
+        pcd_path = args.pcd
+        print(f"使用指定点云: {pcd_path}")
+    elif args.capture:
+        pcd_path = capture_pointcloud(str(pcd_dir))
+    else:
+        pcd_path = find_latest_pcd(str(pcd_dir))
+        print(f"\n使用最新点云: {pcd_path}")
+    
+    # 2-3. 分割 + GPD
+    grasps_csv = segment_and_detect(pcd_path, str(gpd_base))
+    
+    # 4-5. 转换 + IK
+    ik_result = transform_and_ik(grasps_csv, args.grasp_index, 
+                                 args.camera_info, args.endpoint_pose,
+                                 str(gpd_base), args.dry_run)
+    
+    if ik_result is None:
+        return
+    
+    # 6. 执行
+    execute_grasp(ik_result, args.dry_run)
+
+
+if __name__ == '__main__':
+    main()
