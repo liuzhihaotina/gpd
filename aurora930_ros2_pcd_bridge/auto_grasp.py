@@ -236,8 +236,9 @@ def execute_grasp(ik_result, dry_run=False):
     
     print("\n=== 6/6 执行抓取 ===")
     
-    # 发送脉冲
-    pulse_msg = ", ".join([f"{{id: {i+1}, position: {p}}}" 
+    # 发送脉冲（IK 返回 5 个值对应 s6,s5,s4,s3,s2，不含 s1 夹爪）
+    servo_ids = [6, 5, 4, 3, 2]
+    pulse_msg = ", ".join([f"{{id: {servo_ids[i]}, position: {p}}}" 
                           for i, p in enumerate(pulse)])
     cmd = (
         f"ros2 topic pub --once /servo_controller "
