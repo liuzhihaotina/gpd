@@ -269,8 +269,8 @@ def main():
     ap.add_argument("--capture", action="store_true", 
                    help="触发新点云采集（需手动按空格）")
     ap.add_argument("--pcd", help="指定点云文件（跳过采集和 GPD）")
-    ap.add_argument("--grasp-index", type=int, default=0, 
-                   help="选择第 N 个候选抓取（默认 0=最优）")
+    ap.add_argument("--grasp-index", type=int, default=-1, 
+                   help="选择第 N 个候选抓取（默认 -1=自动遍历找可执行的）")
     ap.add_argument("--dry-run", action="store_true", 
                    help="试运行（只计算，不发脉冲）")
     ap.add_argument("--gpd-base", default="/home/ubuntu/gpd", 
@@ -304,13 +304,31 @@ def main():
     # 2-3. 分割 + GPD
     grasps_csv = segment_and_detect(pcd_path, str(gpd_base))
     
-    # 4-5. 转换 + IK
-    ik_result = transform_and_ik(grasps_csv, args.grasp_index, 
-                                 args.camera_info, args.endpoint_pose,
-                                 str(gpd_base), args.dry_run)
-    
-    if ik_result is None:
-        return
+    # 4-5. 转换 + IK（如果指定 index，只试一个；否则遍历找可执行的）
+    if args.grasp_index >= 0:
+        # 用户指定了候选
+        ik_result = transform_and_ik(grasps_csv, args.grasp_index, 
+                                     args.camera_info, args.endpoint_pose,
+                                     str(gpd_base), args.dry_run)
+        if ik_result is None:
+            return
+    else:
+        # 自动遍历候选（--grasp-index -1 触发）
+        print("\n自动遍历候选，寻找可执行的抓取...")
+        ik_result = None
+        for idx in range(5):
+            print(f"\n--- 尝试候选 #{idx} ---")
+            result = transform_and_ik(grasps_csv, idx, 
+                                     args.camera_info, args.endpoint_pose,
+                                     str(gpd_base), True)  # 强制 dry_run
+            if result is not None:
+                print(f"\n✓ 找到可执行候选 #{idx}")
+                ik_result = result
+                break
+        
+        if ik_result is None:
+            print("\n错误: 5 个候选全不可执行，请调整木块朝向或位置")
+            return
     
     # 6. 执行
     execute_grasp(ik_result, args.dry_run)
