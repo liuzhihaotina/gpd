@@ -96,8 +96,8 @@ def capture_pointcloud(output_dir, timeout=30):
     return find_latest_pcd(output_dir)
 
 
-def segment_and_detect(pcd_path, gpd_base_dir):
-    """分割物体 + GPD 检测"""
+def segment_and_detect(pcd_path, gpd_base_dir, max_retries=5):
+    """分割物体 + GPD 检测，失败时重试（GPD 有随机性）"""
     print("\n=== 2/6 分割物体 ===")
     _, stdout, _ = run_cmd(
         f"python3 aurora930_ros2_pcd_bridge/segment_object.py {pcd_path}",
@@ -111,24 +111,42 @@ def segment_and_detect(pcd_path, gpd_base_dir):
         if line.strip().startswith('n=') and 'center=' in line:
             print(f"  {line.strip()}")
     
-    print("\n=== 3/6 GPD 抓取检测 ===")
-    _, stdout, _ = run_cmd(
-        f"./aurora930_ros2_pcd_bridge/run_grasp.sh --pcd {pcd_path} --num 5",
-        cwd=gpd_base_dir,
-        timeout=180
-    )
-    
-    # 提取检测数量
-    for line in stdout.split('\n'):
-        if '检测到' in line and '个抓取' in line:
-            print(f"  {line.strip()}")
-            break
-    
     grasps_csv = Path(gpd_base_dir) / "gpd_screenshots" / "grasps.csv"
-    if not grasps_csv.exists():
-        print("错误: GPD 未生成 grasps.csv")
-        sys.exit(1)
     
+    for attempt in range(1, max_retries + 1):
+        print(f"\n=== 3/6 GPD 抓取检测（尝试 {attempt}/{max_retries}）===")
+        _, stdout, _ = run_cmd(
+            f"./aurora930_ros2_pcd_bridge/run_grasp.sh --pcd {pcd_path} --num 5",
+            cwd=gpd_base_dir,
+            timeout=180
+        )
+        
+        # 提取检测数量
+        for line in stdout.split('\n'):
+            if '检测到' in line and '个抓取' in line:
+                print(f"  {line.strip()}")
+                break
+        
+        if not grasps_csv.exists():
+            print(f"  GPD 未生成 CSV，重试...")
+            continue
+        
+        # 快速检查是否有可执行候选（检查前3个）
+        import csv
+        try:
+            with open(grasps_csv) as f:
+                reader = csv.DictReader(f)
+                grasps = list(reader)
+                if len(grasps) >= 3:
+                    print(f"  生成了 {len(grasps)} 个候选，继续验证...")
+                    return str(grasps_csv)
+                else:
+                    print(f"  候选数 {len(grasps)} < 3，重试...")
+        except Exception as e:
+            print(f"  读取 CSV 失败: {e}，重试...")
+            continue
+    
+    print(f"\n警告: {max_retries} 次尝试后仍未找到足够候选，使用最后一次结果")
     return str(grasps_csv)
 
 
