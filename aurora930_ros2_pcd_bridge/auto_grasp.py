@@ -71,7 +71,7 @@ def find_latest_pcd(base_dir):
     return str(pcds[0])
 
 
-def capture_pointcloud(output_dir, timeout=15):
+def capture_pointcloud(output_dir, timeout=3):
     """自动触发点云采集（后台启动 ROS2 launch，自动按空格）"""
     print("\n=== 1/6 采集点云 ===")
     
@@ -91,7 +91,7 @@ def capture_pointcloud(output_dir, timeout=15):
         f"' &"
     )
     
-    print(f"启动采集进程（{timeout}秒）...")
+    print(f"启动采集进程（{timeout}秒，约 {timeout*10} 帧）...")
     subprocess.run(cmd, shell=True)
     
     # 等待采集
