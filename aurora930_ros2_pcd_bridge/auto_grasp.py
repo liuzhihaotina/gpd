@@ -176,7 +176,8 @@ def transform_and_ik(grasps_csv, grasp_index, camera_info_yaml,
         f"{grasps_csv} "
         f"--camera-info {camera_info_yaml} "
         f"--endpoint-pose {ep_str} "
-        f"--index {grasp_index}"
+        f"--index {grasp_index} "
+        f"--max-yaw 120.0"  # 放宽 yaw 限制，适应木块朝向变化
     )
     
     _, stdout, stderr = run_cmd(cmd, check=False)
