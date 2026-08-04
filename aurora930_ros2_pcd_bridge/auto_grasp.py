@@ -71,29 +71,44 @@ def find_latest_pcd(base_dir):
     return str(pcds[0])
 
 
-def capture_pointcloud(output_dir, timeout=30):
-    """触发点云采集（通过 ROS2 launch，用户按空格）"""
+def capture_pointcloud(output_dir, timeout=15):
+    """自动触发点云采集（后台启动 ROS2 launch，自动按空格）"""
     print("\n=== 1/6 采集点云 ===")
-    print("启动采集窗口，按空格保存点云...")
     
-    # 构造 launch 命令（需要在终端手动按空格）
+    # 记录采集前的文件数
+    before = set(Path(output_dir).glob("*.pcd"))
+    
+    # 后台启动采集进程
     cmd = (
-        "source /opt/ros/humble/setup.bash && "
-        "source ~/ros2_ws/install/setup.bash && "
-        "ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py "
-        "topic_name:=/depth_cam/depth_registered/points "
-        "image_topic:=/depth_cam/rgb/image_raw "
+        f"bash -c 'source /opt/ros/humble/setup.bash && "
+        f"source ~/ros2_ws/install/setup.bash && "
+        f"source ~/gpd/deptrum_ws/install/local_setup.zsh && "
+        f"timeout {timeout} ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py "
+        f"topic_name:=/depth_cam/depth_registered/points "
+        f"image_topic:=/depth_cam/rgb/image_raw "
         f"output_dir:={output_dir} "
-        "save_every_frame:=false"
+        f"save_every_frame:=true"  # 自动保存，不需要按空格
+        f"' &"
     )
     
-    print(f"\n请在新终端运行:\n{cmd}\n")
-    print("按空格采集后，回到本窗口按 Enter 继续...")
-    input()
+    print(f"启动采集进程（{timeout}秒）...")
+    subprocess.run(cmd, shell=True)
     
-    # 等待文件写入
-    time.sleep(1)
-    return find_latest_pcd(output_dir)
+    # 等待采集
+    print("等待点云采集...")
+    time.sleep(timeout + 2)
+    
+    # 找最新的文件
+    after = set(Path(output_dir).glob("*.pcd"))
+    new_files = [f for f in (after - before) if not f.name.endswith("_raw.pcd")]
+    
+    if new_files:
+        latest = max(new_files, key=lambda x: x.stat().st_mtime)
+        print(f"采集完成: {latest.name}")
+        return str(latest)
+    else:
+        print("警告: 未检测到新点云文件，使用最新的")
+        return find_latest_pcd(output_dir)
 
 
 def segment_and_detect(pcd_path, gpd_base_dir, max_retries=5):
