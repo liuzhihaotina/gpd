@@ -362,33 +362,46 @@ def main():
         pcd_path = find_latest_pcd(str(pcd_dir))
         print(f"\n使用最新点云: {pcd_path}")
     
-    # 2-3. 分割 + GPD
-    grasps_csv = segment_and_detect(pcd_path, str(gpd_base))
+    # 2-3. 分割 + GPD，重试直到找到可执行候选
+    max_gpd_retries = 10
+    ik_result = None
     
-    # 4-5. 转换 + IK（如果指定 index，只试一个；否则遍历找可执行的）
-    if args.grasp_index >= 0:
-        # 用户指定了候选
-        ik_result = transform_and_ik(grasps_csv, args.grasp_index, 
-                                     args.camera_info, args.endpoint_pose,
-                                     str(gpd_base), args.dry_run)
-        if ik_result is None:
-            return
-    else:
-        # 自动遍历候选（--grasp-index -1 触发）
-        print("\n自动遍历候选，寻找可执行的抓取...")
-        ik_result = None
-        for idx in range(5):
-            print(f"\n--- 尝试候选 #{idx} ---")
-            result = transform_and_ik(grasps_csv, idx, 
-                                     args.camera_info, args.endpoint_pose,
-                                     str(gpd_base), True)  # 强制 dry_run
-            if result is not None:
-                print(f"\n✓ 找到可执行候选 #{idx}")
-                ik_result = result
+    for gpd_attempt in range(1, max_gpd_retries + 1):
+        print(f"\n{'='*60}")
+        print(f"GPD 尝试 {gpd_attempt}/{max_gpd_retries}")
+        print(f"{'='*60}")
+        
+        grasps_csv = segment_and_detect(pcd_path, str(gpd_base))
+        
+        # 4-5. 转换 + IK（如果指定 index，只试一个；否则遍历找可执行的）
+        if args.grasp_index >= 0:
+            # 用户指定了候选
+            ik_result = transform_and_ik(grasps_csv, args.grasp_index, 
+                                         args.camera_info, args.endpoint_pose,
+                                         str(gpd_base), args.dry_run)
+            if ik_result is not None:
+                break
+        else:
+            # 自动遍历候选（--grasp-index -1 触发）
+            print("\n自动遍历候选，寻找可执行的抓取...")
+            for idx in range(5):
+                print(f"\n--- 尝试候选 #{idx} ---")
+                result = transform_and_ik(grasps_csv, idx, 
+                                         args.camera_info, args.endpoint_pose,
+                                         str(gpd_base), True)  # 强制 dry_run
+                if result is not None:
+                    print(f"\n✓ 找到可执行候选 #{idx}")
+                    ik_result = result
+                    break
+            
+            if ik_result is not None:
                 break
         
-        if ik_result is None:
-            print("\n错误: 5 个候选全不可执行，请调整木块朝向或位置")
+        if gpd_attempt < max_gpd_retries:
+            print(f"\n当前批次 5 个候选全不可执行，重跑 GPD...")
+        else:
+            print(f"\n错误: {max_gpd_retries} 次 GPD 尝试后仍未找到可执行候选")
+            print("可能原因：木块朝向/位置不适合当前机械臂构型")
             return
     
     # 6. 执行
