@@ -78,11 +78,11 @@ def capture_pointcloud(output_dir, timeout=3):
     # 记录采集前的文件数
     before = set(Path(output_dir).glob("*.pcd"))
     
-    # 后台启动采集进程
+    # 后台启动采集进程（bash 环境，用 local_setup.bash 而不是 .zsh）
     cmd = (
         f"bash -c 'source /opt/ros/humble/setup.bash && "
         f"source ~/ros2_ws/install/setup.bash && "
-        f"source ~/gpd/deptrum_ws/install/local_setup.zsh && "
+        f"source ~/gpd/deptrum_ws/install/local_setup.bash && "
         f"timeout {timeout} ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py "
         f"topic_name:=/depth_cam/depth_registered/points "
         f"image_topic:=/depth_cam/rgb/image_raw "
@@ -130,9 +130,11 @@ def segment_and_detect(pcd_path, gpd_base_dir, max_retries=5):
     
     for attempt in range(1, max_retries + 1):
         print(f"\n=== 3/6 GPD 抓取检测（尝试 {attempt}/{max_retries}）===")
+        # check=False: GPD 出 0 抓取时脚本返回非 0，这里要靠重试而不是直接退出
         _, stdout, _ = run_cmd(
             f"./aurora930_ros2_pcd_bridge/run_grasp.sh --pcd {pcd_path} --num 5",
             cwd=gpd_base_dir,
+            check=False,
             timeout=180
         )
         

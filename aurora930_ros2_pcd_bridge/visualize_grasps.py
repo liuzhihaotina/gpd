@@ -105,6 +105,17 @@ def main():
 
     grasps = np.genfromtxt(csv_path, delimiter=",", names=True)
     grasps = np.atleast_1d(grasps)
+    
+    if len(grasps) == 0:
+        print("警告: GPD 未生成任何抓取，跳过可视化")
+        # 创建空白图保存，避免流程中断
+        fig = plt.figure(figsize=(6, 4))
+        ax = fig.add_subplot(111)
+        ax.text(0.5, 0.5, "No grasps generated", ha='center', va='center', fontsize=16)
+        ax.axis('off')
+        fig.savefig(out_path, dpi=120)
+        print(f"saved placeholder {out_path}")
+        return
 
     views = [(20, -60), (90, -90), (0, 0)]  # (elev, azim): oblique, top, front
     titles = ["oblique", "top", "front"]
