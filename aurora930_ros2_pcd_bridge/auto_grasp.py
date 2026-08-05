@@ -72,31 +72,37 @@ def find_latest_pcd(base_dir):
 
 
 def capture_pointcloud(output_dir, timeout=3):
-    """自动触发点云采集（后台启动 ROS2 launch，自动按空格）"""
+    """自动触发点云采集（同步执行 ROS2 launch，timeout 自动结束）"""
     print("\n=== 1/6 采集点云 ===")
     
     # 记录采集前的文件数
     before = set(Path(output_dir).glob("*.pcd"))
     
-    # 后台启动采集进程（bash 环境，用 local_setup.bash 而不是 .zsh）
-    cmd = (
-        f"bash -c 'source /opt/ros/humble/setup.bash && "
+    # 前台同步执行采集（timeout 自动终止，无需后台 &）
+    # save_every_frame=true：自动保存每一帧，采满 timeout 秒后 timeout 命令会杀进程
+    cmd = [
+        "bash", "-c",
+        f"source /opt/ros/humble/setup.bash && "
         f"source ~/ros2_ws/install/setup.bash && "
         f"source ~/gpd/deptrum_ws/install/local_setup.bash && "
         f"timeout {timeout} ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py "
         f"topic_name:=/depth_cam/depth_registered/points "
         f"image_topic:=/depth_cam/rgb/image_raw "
         f"output_dir:={output_dir} "
-        f"save_every_frame:=true"  # 自动保存，不需要按空格
-        f"' &"
-    )
+        f"save_every_frame:=true"
+    ]
     
-    print(f"启动采集进程（{timeout}秒，约 {timeout*10} 帧）...")
-    subprocess.run(cmd, shell=True)
+    print(f"采集点云（{timeout}秒，约 {timeout*10} 帧）...")
+    result = subprocess.run(cmd, capture_output=True, text=True)
     
-    # 等待采集
-    print("等待点云采集...")
-    time.sleep(timeout + 2)
+    # timeout 命令返回 124 表示正常超时，这是预期行为
+    if result.returncode not in (0, 124):
+        print(f"警告: 采集进程异常退出 (code {result.returncode})")
+        if result.stderr:
+            print(f"stderr: {result.stderr[-500:]}")  # 只打印尾部
+    
+    # 等待文件系统同步
+    time.sleep(0.5)
     
     # 找最新的文件
     after = set(Path(output_dir).glob("*.pcd"))
@@ -104,7 +110,8 @@ def capture_pointcloud(output_dir, timeout=3):
     
     if new_files:
         latest = max(new_files, key=lambda x: x.stat().st_mtime)
-        print(f"采集完成: {latest.name}")
+        n = len(new_files)
+        print(f"采集完成: {latest.name} (+{n} 帧)")
         return str(latest)
     else:
         print("警告: 未检测到新点云文件，使用最新的")
