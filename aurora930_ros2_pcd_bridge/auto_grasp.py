@@ -298,6 +298,30 @@ def execute_grasp(ik_result, dry_run=False):
     )
     
     time.sleep(1.5)
+    
+    # 回到 home
+    print("回到 home 位置...")
+    run_cmd(
+        "ros2 topic pub --once /servo_controller "
+        "servo_controller_msgs/msg/ServosPosition "
+        "\"{duration: 2.0, position_unit: pulse, position: ["
+        "{id: 6, position: 500}, {id: 5, position: 600}, {id: 4, position: 825}, "
+        "{id: 3, position: 110}, {id: 2, position: 500}]}\"",
+        timeout=5
+    )
+    
+    time.sleep(2.5)
+    
+    # 松开夹爪
+    print("松开夹爪...")
+    run_cmd(
+        "ros2 topic pub --once /servo_controller "
+        "servo_controller_msgs/msg/ServosPosition "
+        "\"{duration: 1.0, position_unit: pulse, position: [{id: 1, position: 300}]}\"",
+        timeout=5
+    )
+    
+    time.sleep(1.5)
     print("\n✓ 抓取完成")
 
 
