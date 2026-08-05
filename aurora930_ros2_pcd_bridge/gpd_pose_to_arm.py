@@ -127,12 +127,23 @@ def decompose_to_arm(T_base_grasp):
     R = orthonormalize(T_base_grasp[:3, :3])
     approach = R[:, 0]  # 手朝物体伸的方向, base frame
 
-    # yaw: 绕竖直(Z)轴的方位角, 与项目 get_position 用 atan2(y,x) 一致的坐标习惯
-    yaw = math.atan2(approach[1], approach[0])
-
     # pitch: approach 向下倾多少。approach_z<0 => 向下抓(俯); =0 水平; >0 仰。
     horiz = math.hypot(approach[0], approach[1])
     pitch = math.atan2(-approach[2], horiz)
+
+    # yaw: 2 号舵机要转的角度 = 夹爪【开口方向】的水平方位角。
+    #
+    # 开口方向是 binormal(R 第二列, 两指张开所沿的轴), 不是 approach。
+    # 旧实现用 atan2(approach_y, approach_x) 是错的: 垂直下抓时 approach 近乎
+    # 竖直, 它的水平投影只剩噪声, yaw 会在 ±180° 内乱跳(实测 2% 方向噪声
+    # 就让 yaw 极差 173°), 于是所有候选都被误判成"2号舵机转不到"。
+    #
+    # 另外夹爪是两指对称的, binormal 转 180° 是同一个抓取; 对方形截面物体
+    # 转 90° 也等价。所以把角度按 90° 周期折叠到 ±45°, 取最小转动量。
+    binormal_vec = R[:, 1]
+    yaw_raw = math.degrees(math.atan2(binormal_vec[1], binormal_vec[0]))
+    yaw_deg = ((yaw_raw + 45.0) % 90.0) - 45.0
+    yaw = math.radians(yaw_deg)
 
     # 丢失的自由度: 夹爪绕 approach 轴的滚转。GPD 的 binormal 相对
     # "竖直平面内的理想 binormal" 转了多少 => 这部分手臂做不出来。
@@ -175,8 +186,9 @@ def main():
                     help="只转第几个抓取(默认 -1 = 全部)")
     ap.add_argument("--object-width", type=float, default=0.037,
                     help="目标物体宽度(m), 用于判断夹爪张宽是否够. 默认 0.037 = 3.7cm 木块")
-    ap.add_argument("--max-yaw", type=float, default=100.0,
-                    help="2号舵机可达的 |yaw| 上限(deg). 超过则标记不可执行")
+    ap.add_argument("--max-yaw", type=float, default=45.0,
+                    help="2号舵机可达的 |yaw| 上限(deg)，指夹爪开口方向相对前方的偏转。"
+                         "方形物体 90° 对称，折叠到 ±45° 后判断。默认 45°")
     ap.add_argument("--min-pitch", type=float, default=45.0,
                     help="最小接近俯仰(deg). 太小=侧向插入, 容易撞到物体或桌面")
     args = ap.parse_args()
