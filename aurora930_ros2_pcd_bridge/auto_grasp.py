@@ -86,8 +86,8 @@ def capture_pointcloud(output_dir, timeout=3):
         f"source ~/ros2_ws/install/setup.bash && "
         f"source ~/gpd/deptrum_ws/install/local_setup.bash && "
         f"timeout {timeout} ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py "
-        f"topic_name:=/depth_cam/depth_registered/points "
-        f"image_topic:=/depth_cam/rgb/image_raw "
+        f"topic_name:=/camera/camera/depth/color/points "
+        f"image_topic:=/camera/camera/color/image_raw "
         f"output_dir:={output_dir} "
         f"save_every_frame:=true"
     ]
