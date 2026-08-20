@@ -1,104 +1,58 @@
-# =========================
-# Build / CMake / colcon artifacts
-# =========================
-# Top-level and nested build outputs
+# 编译产物
 **/build/
 cmake-build-*/
-
-# Generated ROS2 workspace outputs (keep src/ symlinks tracked)
 /deptrum_ws/build/
 /deptrum_ws/install/
 /deptrum_ws/log/
-# Vendor driver is a separate private git repo (internal GitLab) — never embed it
-/deptrum_ws/src/deptrum-ros-driver/
-/aurora930_ros2_pcd_bridge/pcd/
 
-# GPD grasp visualization output (runtime-generated PNG/CSV)
-/gpd_screenshots/
-
-# Colcon workspace outputs
-**/install/
-**/log/
-
-# CMake generated files
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
-compile_commands.json
-CTestTestfile.cmake
-Testing/
-.colcon_install_layout
-COLCON_IGNORE
-
-# =========================
-# Compiled objects / libraries / executables
-# =========================
-*.o
-*.obj
-*.lo
-*.la
-*.a
-*.so
-*.so.*
-*.dll
-*.dylib
-*.exe
-*.out
-*.app
-*.pdb
-*.lib
-
-# =========================
-# Python
-# =========================
-__pycache__/
-*.py[cod]
-*.pyo
-*.pyd
-*.egg-info/
-.eggs/
-.venv/
-venv/
-ENV/
-env/
-.ipynb_checkpoints/
-
-# =========================
-# PyTorch / ML temporary files
-# =========================
-*.pt
-*.pth
-*.onnx
-*.npz
-*.npy
-*.h5
-*.hdf5
-*.zarr/
-*.lmdb/
-
-# =========================
-# IDE / editor files
-# =========================
+# IDE和编辑器
+.opencode/
+.cursor/
+.windsurf/
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 .DS_Store
-Thumbs.db
 
-# =========================
-# Logs and temporary files
-# =========================
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.pytest_cache/
+
+# ROS
+devel/
+logs/
+
+# 数据文件（运行时生成）
+captured_data/
+test_captures/
+aurora930_ros2_pcd_bridge/pcd/*.pcd
+aurora930_ros2_pcd_bridge/pcd/*.png
+!aurora930_ros2_pcd_bridge/pcd/.gitkeep
+
+# 保留示例和文档图片
+!readme/*.png
+!readme/*.jpg
+!docs/**/*.png
+!docs/**/*.jpg
+!gpd_screenshots/*.png
+!gpd_screenshots/*.csv
+
+# 大模型文件（需要时从原仓库获取）
+*.caffemodel
+*.onnx
+*.pwf
+models/caffe/
+models/openvino/two_views_*.bin
+models/openvino/two_views_*.xml
+models/lenet/3channels/
+
+# 临时和日志
 *.log
 *.tmp
-*.temp
 *.bak
-
-# =========================
-# OS generated files
-# =========================
-.Trashes/
-Desktop.ini
-.opencode
