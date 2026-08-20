@@ -1,48 +1,72 @@
 import h5py
+import h5py_cache as h5c
 import numpy as np
-import torch.nn as nn
-import torch.nn.functional as F
-import torch.optim as optim
-import torch.utils.data as data
+import os
 import sys
 
-max_in_memory = 200000
+CHUNK_CACHE = 1024**2*4000
 
-with h5py.File(sys.argv[1], 'r') as h5_file:
-    labels = h5_file['labels']
-    images_shape = h5_file['images'].shape
-    labels_shape = h5_file['labels'].shape
-    n = len(labels)
+if len(sys.argv) < 4:
+    print('Error: not enough input arguments!')
+    print('Usage: python3 shuffle_h5_mem_2pass.py IN_H5 OUT_H5 STEPS')
+    exit(-1)
 
-# n = 300
-idx = np.arange(n)
-np.random.shuffle(idx)
+fin = sys.argv[1]
+fout = sys.argv[2]
+steps = int(sys.argv[3])
 
-subIdx = np.arange(0, n, max_in_memory)
-subIdx = list(subIdx) + [n]
-print('subIdx:', subIdx)
+with h5c.File(fin, 'r', chunk_cache_mem_size=CHUNK_CACHE) as f:
+    images_shape = f['images'].shape
+    labels_shape = f['labels'].shape
+    n = labels_shape[0]
+    max_in_memory = int(np.floor(n/steps))
+    blocks = list(np.arange(0, n, max_in_memory)) + [labels_shape[0]]
+    blocks = blocks[:-1]
+    blocks[-1] = n
+    m = len(blocks) - 1
+    print('n:', n, 'm:', m, 'blocks:', blocks)
+    chunk_shape = (1000,) + images_shape[1:]
+    db_idx = np.random.permutation(np.repeat(np.arange(m), max_in_memory))
+    print('db_idx:', len(db_idx))
+    offsets = [0]*m
 
-with h5py.File(sys.argv[2], 'w') as f:
-    images_dset = f.create_dataset("images", images_shape, dtype='uint8', compression="gzip", compression_opts=4)
-    labels_dset = f.create_dataset("labels", labels_shape, dtype='uint8', compression="gzip", compression_opts=4)
+    # 1st pass: Assign instances to randomly chosen bins.
+    print('1st pass: assign instances to randomly chosen bins ...')
+    with h5c.File('temp.h5', 'w', chunk_cache_mem_size=CHUNK_CACHE) as db:
+        for i in range(m):
+            db.create_dataset('images' + str(i), (max_in_memory,) + images_shape[1:], dtype='uint8', chunks=chunk_shape)
+            db.create_dataset('labels' + str(i), (max_in_memory,) + labels_shape[1:], dtype='uint8')
 
-    for i in range(len(subIdx) - 1):
-        print('Block %d/%d ...' % (i + 1, len(subIdx) - 1))
-        images = np.empty((0, images_shape[1], images_shape[2], images_shape[3]), np.uint8)
-        labels = np.empty((0, labels_shape[1]), np.uint8)
-        idx2 = idx[subIdx[i] : subIdx[i+1]]
+        for i in range(m):
+            print('%d/%d: %d to %d' % (i+1, m, blocks[i], blocks[i+1]))
+            images_in = f['images'][blocks[i] : blocks[i+1]]
+            labels_in = f['labels'][blocks[i] : blocks[i+1]]
+            idx = db_idx[blocks[i] : blocks[i+1]]
+            print('  %d indices in this block' % len(idx))
+            for j in range(m):
+                in_bin = np.where(idx == j)[0]
+                start = offsets[j]
+                end = offsets[j] + len(in_bin)
+                offsets[j] = end
+                print('    %d indices in bin %d' % (len(in_bin), j))
+                print('    start: %d, end: %d' % (start, end))
+                db['images' + str(j)][start:end] = np.array(images_in)[in_bin]
+                db['labels' + str(j)][start:end] = np.array(labels_in)[in_bin]
 
-        for j in range(len(subIdx) - 1):
-            print('  Loading images and labels from block %d/%d ...' % (j + 1, len(subIdx) - 1))
-            with h5py.File(sys.argv[1], 'r') as h5_file:
-                images_in = np.array(h5_file['images'][subIdx[j] : subIdx[j+1]])
-                labels_in = np.array(h5_file['labels'][subIdx[j] : subIdx[j+1]])
-            print('  Extracting images and labels at indices in this block ...')
-            indices = idx2[np.where(np.logical_and(idx2 >= subIdx[j], idx2 < subIdx[j+1]))[0]]
-            indices = indices - subIdx[j]
-            images = np.vstack((images, images_in[indices]))
-            labels = np.vstack((labels, labels_in[indices]))
-            print('  images, labels:', images.shape, labels.shape)
-        print('  Storing images and labels ...')
-        images_dset[subIdx[i] : subIdx[i+1]] = images
-        labels_dset[subIdx[i] : subIdx[i+1]] = labels
+    # 2nd pass: Shuffle each bin.
+    print('--------------------------------------------------------')
+    print('2nd pass: shuffle each bin ...')
+    with h5c.File(fout, 'w', chunk_cache_mem_size=CHUNK_CACHE) as fout:
+        images_out = fout.create_dataset('images', images_shape, dtype='uint8', chunks=chunk_shape, compression='lzf')
+        labels_out = fout.create_dataset('labels', labels_shape, dtype='uint8')
+
+        with h5c.File('temp.h5', 'r', chunk_cache_mem_size=CHUNK_CACHE) as fin:
+            for i in range(m):
+                images_in = np.array(fin['images' + str(i)])
+                labels_in = np.array(fin['labels' + str(i)])
+                p = np.random.permutation(len(labels_in))
+                k = len(p)
+                print('%d/%d: %d to %d. k: %d' % (i+1, m, blocks[i], blocks[i+1], k))
+                images_out[blocks[i] : blocks[i] + k] = images_in[p]
+                labels_out[blocks[i] : blocks[i] + k] = labels_in[p]
+

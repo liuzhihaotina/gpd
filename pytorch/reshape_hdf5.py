@@ -6,28 +6,32 @@ import torch.optim as optim
 import torch.utils.data as data
 import sys
 
-class H5Dataset(data.Dataset):
-    def __init__(self, file_path):
-        super(H5Dataset, self).__init__()
-        # with h5py.File(file_path, 'r') as h5_file:
-        h5_file = h5py.File(file_path, 'r')
-        self.data = h5_file.get('images')
-        self.target = h5_file.get('labels')
+h5_file = h5py.File(sys.argv[1], 'r')
+images = h5_file['images']
+labels = h5_file['labels']
 
-    def __getitem__(self, index):
-        return (torch.from_numpy(self.data[index,:,:,:]).float(),
-                torch.from_numpy(self.target[index,:,:,:]).float())
-
-    def __len__(self):
-        return self.data.shape[0]
-
-dset = H5Dataset(sys.argv[1])
 num = int(sys.argv[3])
 
+max_in_memory = 100000
+indices = np.arange(0, num, max_in_memory)
+indices = list(indices) + [num]
+iters = int(np.ceil(num / float(max_in_memory)))
+print('indices:', indices)
+print('iters:', iters)
+print(images.shape)
+print(labels.shape)
+print(images[0,0,0].shape)
+#exit(-1)
+
 with h5py.File(sys.argv[2]) as h5_file_out:
-    print ('Storing images ...')
-    dset_small = h5_file_out.create_dataset('images', data=dset.data[:num], compression="gzip", compression_opts=4)
-    print ('Storing labels ...')
-    dset_small = h5_file_out.create_dataset('labels', data=dset.target[:num], compression="gzip", compression_opts=4)
-    print(len(dset))
-    print(len(dset_small))
+    print ('Creating HDF5 datasets ...')
+    dset_images = h5_file_out.create_dataset('images', [num] + list(images.shape[1:]) + [images[0,0,0].shape[0]], compression="gzip", compression_opts=4)
+    dset_labels = h5_file_out.create_dataset('labels', [num] + list(labels.shape[1:]), compression="gzip", compression_opts=4)
+
+    for i in range(iters):
+        print ('i: %d' % i)
+        print ('Copying %d images ...' % (indices[i + 1] - indices[i]))
+        dset_images[indices[i] : indices[i + 1], :, :] = images[indices[i] : indices[i + 1], :, :]
+        print ('Copying %d labels ...' % (indices[i + 1] - indices[i]))
+        dset_labels[indices[i] : indices[i + 1], :] = labels[indices[i] : indices[i + 1], :]
+
