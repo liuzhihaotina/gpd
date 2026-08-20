@@ -1,69 +1,32 @@
-# USB Depth Camera PCD Bridge
+# USB 深度相机通用桥接模板
 
-这是一个给你的 USB 深度相机准备的小仓库，用来先把“相机取流 -> 点云 -> PCD 文件”这条链路打通。
+这是一个**通用的C++桥接项目模板**，用于将任意USB深度相机的点云保存为PCD文件。
 
-## 当前状态
+## 与Aurora930桥接的区别
 
-- 已提供一个可编译的最小工程骨架
-- 默认使用 `MockCameraAdapter` 生成一帧模拟点云
-- 可以把点云导出为 ASCII PCD
-- 后续你只需要把 `UsbCameraAdapterStub` 替换成你的相机 SDK 实现
+- `aurora930_ros2_pcd_bridge/` - **ROS2专用**，订阅ROS话题，实际使用
+- `usb_depth_camera_pcd_bridge/` - **通用模板**，最小依赖，供参考
 
-## 目录说明
+## 使用场景
 
-- `include/point_cloud.h`：最小点云结构
-- `include/camera_adapter.h`：相机适配器接口
-- `src/mock_camera_adapter.cpp`：模拟点云源，方便先跑通
-- `src/pcd_writer.cpp`：保存 PCD 文件
-- `src/main.cpp`：程序入口
-- `src/usb_camera_adapter_stub.cpp`：真实相机适配器占位文件
+当你需要接入**非ROS**相机或**自定义相机SDK**时，可以复用此模板：
 
-## 构建
+1. 替换 `src/UsbCameraAdapterStub.cpp` 中的Mock实现
+2. 接入你的相机SDK（OpenNI、RealSense SDK等）
+3. 编译并运行独立程序
+
+## 编译
 
 ```bash
-cd /ws/usb_depth_camera_pcd_bridge
-mkdir -p build
-cd build
+mkdir build && cd build
 cmake ..
-cmake --build . -j
+make
+./usb_depth_camera_pcd_bridge
 ```
 
-## 运行
+默认生成Mock点云，实际使用时需替换Adapter实现。
 
-生成一个模拟点云：
+## 推荐方案
 
-```bash
-./camera_capture output/mock_capture.pcd
-```
-
-如果不传参数，默认输出到：
-
-```text
-output/mock_capture.pcd
-```
-
-## 下一步你需要提供给我的信息
-
-为了把这个仓库改成真正接你的 USB 深度相机，请尽量告诉我：
-
-1. 相机品牌和型号
-2. SDK 名称或安装方式
-3. SDK 输出的是：
-   - 深度图
-   - 点云
-   - 还是 RGB-D 帧
-4. 点云坐标单位是毫米还是米
-5. 是否需要彩色对齐
-6. 运行平台：Ubuntu / Windows / 树莓派 / 其他
-7. 你希望最终输出：
-   - PCD 文件
-   - ROS topic
-   - 还是直接给 GPD 的内存点云
-
-## 推荐的使用流程
-
-1. 先用模拟点云验证工程可运行
-2. 再把你的相机 SDK 接进 `UsbCameraAdapterStub`
-3. 让程序输出真实 PCD
-4. 再把这个 PCD 喂给 GPD
-
+**如果相机有ROS2驱动**，优先使用 `aurora930_ros2_pcd_bridge/` 的方式（订阅话题）。
+本模板仅作为无ROS环境的备选方案。
