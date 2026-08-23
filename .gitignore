@@ -56,3 +56,4 @@ models/lenet/3channels/
 *.log
 *.tmp
 *.bak
+.opencode
