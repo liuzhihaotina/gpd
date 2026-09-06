@@ -149,8 +149,6 @@ add_executable(${PROJECT_NAME}_detect_grasps src/detect_grasps.cpp)
 add_executable(${PROJECT_NAME}_generate_candidates src/generate_candidates.cpp)
 add_executable(${PROJECT_NAME}_label_grasps src/label_grasps.cpp)
 add_executable(${PROJECT_NAME}_test_grasp_image src/tests/test_grasp_image.cpp)
-# add_executable(${PROJECT_NAME}_test_conv_layer src/tests/test_conv_layer.cpp)
-# add_executable(${PROJECT_NAME}_test_hdf5 src/tests/test_hdf5.cpp)
 
 
 ## Specify libraries to link a library or executable target against

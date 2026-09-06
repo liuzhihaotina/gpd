@@ -68,5 +68,6 @@ stderr）自动同步，别手动漏改。
 ## 约定
 
 - 提交信息：`type: 中文描述`（type 用 feat/fix/docs/refactor/chore）。
-- 嵌套 Git 仓库作为独立仓库分别处理，勿混入当前仓库提交。
+- 本仓库已无嵌套 Git 仓库：`deptrum_ws/src/deptrum-ros-driver` 原是内网 GitLab 的独立仓库，
+  现已去 git 化，作为普通目录由本仓库统一管理。
 - 更多规则见 `.clinerules`。

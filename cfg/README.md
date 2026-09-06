@@ -20,9 +20,8 @@
 - 教程示例
 
 ### ros_eigen_params.cfg / ros_vino_params.cfg
-**ROS1集成配置**
-
-本项目使用ROS2，这些配置供参考。
+**已删除** — 上游 GPD 的 ROS1 时代配置，本项目走 ROS2 路线，不使用。
+需要时可从上游仓库 [atenpas/gpd](https://github.com/atenpas/gpd) 取回。
 
 ## 几何配置
 

@@ -43,7 +43,7 @@ gpd/
 ├── src/gpd/              # 核心算法（抓取检测器）
 ├── models/               # 神经网络模型（OpenVINO/LeNet）
 ├── cfg/                  # 配置文件
-├── aurora930_ros2_pcd_bridge/  # ROS2相机桥接（主要使用）
+├── aurora930_ros2_pcd_bridge/  # ROS2相机桥接（实际在用）
 ├── deptrum_ws/           # ROS2工作区
 ├── docs/                 # 完整文档（按主题索引）
 ├── pytorch/              # 训练工具
@@ -64,9 +64,9 @@ Aurora930相机 → ROS2驱动(/aurora/points2) → 桥接节点 → PCD文件 �
 | [项目背景与架构](docs/项目背景与架构.md) | 🏗️ 整体架构说明 |
 | [从USB深度相机到树莓派机械臂部署](docs/从USB深度相机到树莓派机械臂部署步骤.md) | 🤖 完整部署流程 |
 | [单独看点云](docs/单独看点云.md) | 🔍 调试点云采集 |
-| [相机问题排查](docs/相机问题排查/) | 🔧 故障诊断 |
-| [D435i相机集成](docs/D435i/) | 📷 备用相机方案 |
-| [真机部署经验](docs/真机/) | 🦾 实际案例 |
+| [相机问题排查](docs/相机问题排查/README.md) | 🔧 故障诊断 |
+| [D435i相机集成](docs/D435i/README.md) | 📷 备用相机方案 |
+| [真机部署经验](docs/真机/README.md) | 🦾 实际案例 |
 
 完整索引: [docs/README.md](docs/README.md)
 
@@ -128,5 +128,5 @@ python torch_to_onnx.py model.pwf model.onnx 15
 
 ## 项目精简说明
 
-本仓库已优化：删除编译产物、IDE缓存、冗余模型（~617MB），保留核心功能。  
-详见 [CLEANUP_SUMMARY.md](CLEANUP_SUMMARY.md)
+本仓库已优化：删除编译产物、IDE缓存、冗余模型，保留核心功能。工作区 110MB（不含 .git）。  
+详见 [CLEANUP_SUMMARY.md](CLEANUP_SUMMARY.md) 和 [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)
