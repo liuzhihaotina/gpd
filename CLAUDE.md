@@ -7,9 +7,11 @@
 这是一个**多模块仓库**，围绕"USB 深度相机采集点云 → GPD 输出机械臂抓取位姿"这条链路：
 
 - **模块 A — GPD 抓取位姿算法（仓库主体）**：Grasp Pose Detection。输入点云（`.pcd` 或内存 `util::Cloud`），输出两指夹爪的 6-DOF 抓取位姿 + 分数。大脑是 `GraspDetector`（`include/gpd/grasp_detector.h`、`src/gpd/grasp_detector.cpp`）。它不是相机驱动，也不是机械臂控制系统。
-- **模块 B — USB 深度相机驱动 / 取流**：把相机数据取出（深度/RGB-D/点云）。目前涉及光鉴 **Aurora930**，其 ROS2 驱动默认发布 `/aurora/points2`（`sensor_msgs/msg/PointCloud2`）。
+- **模块 B — USB 深度相机驱动 / 取流**：把相机数据取出（深度/RGB-D/点云）。目前涉及光鉴 **Aurora930**。
+  存在**两套驱动**：厂商原生驱动发 `/aurora/points2`（代码默认值）；机械臂自带的
+  `peripherals depth_camera.launch.py` 发 `/depth_cam/depth_registered/points`，**真机实际用后者**。
 - **模块 C — 桥接项目（相机点云 → GPD 可用 `.pcd`）**，两个实现：
-  - `aurora930_ros2_pcd_bridge/`：ROS2 包，订阅 `/aurora/points2` 存 PCD。
+  - `aurora930_ros2_pcd_bridge/`：ROS2 包，订阅点云话题存 PCD（默认 `/aurora/points2`，真机需改传）。
   - `usb_depth_camera_pcd_bridge/`：通用 C++ 最小工程，默认 Mock 点云，接真实相机时替换 `UsbCameraAdapterStub`。
 
 数据流：`USB 深度相机 → 桥接生成 .pcd → GPD 输出 6-DOF 抓取位姿 → 机械臂执行（不在本仓库）`。
@@ -34,8 +36,10 @@ source /opt/ros/humble/setup.bash
 colcon build --packages-select aurora930_ros2_pcd_bridge
 source install/local_setup.bash
 
-# 2. 启动 Aurora930 相机驱动（单独一个终端，保持运行）
-#    默认 align_mode=true（RGB 与深度对齐），发布点云 /aurora/points2 和照片 /aurora/rgb/image_raw
+# 2. 启动相机驱动（单独一个终端，保持运行）
+#    开发容器用厂商原生驱动，发 /aurora/points2 和 /aurora/rgb/image_raw
+#    真机上用的是机械臂自带驱动: ros2 launch peripherals depth_camera.launch.py
+#    发 /depth_cam/depth_registered/points，桥接要显式传 topic_name 和 image_topic
 ros2 launch deptrum-ros-driver-aurora930 aurora930_launch.py
 
 # 3. 启动桥接节点：订阅点云存 PCD（save_image 默认 true，会同时存同名照片 .png）

@@ -2,7 +2,8 @@
 
 ## 项目大背景（务必先读）
 - 本仓库是**多模块仓库**：模块 A = GPD 点云抓取位姿算法（主体）；模块 B = USB 深度相机驱动/取流（如光鉴 Aurora930）；模块 C = 桥接项目（把相机点云转成 GPD 可用的 `.pcd`）。
-- 桥接有两个实现：`aurora930_ros2_pcd_bridge/`（ROS2 包，订阅 `/aurora/points2` 存 PCD）、`usb_depth_camera_pcd_bridge/`（通用 C++ 最小工程）。
+- 桥接有两个实现：`aurora930_ros2_pcd_bridge/`（ROS2 包，订阅点云话题存 PCD）、`usb_depth_camera_pcd_bridge/`（通用 C++ 最小工程）。
+- 相机驱动有两套：厂商原生发 `/aurora/points2`（代码默认值）；真机实际用机械臂自带驱动，发 `/depth_cam/depth_registered/points`。
 - 数据流：USB 深度相机 → 桥接生成 `.pcd` → GPD 输出 6-DOF 抓取位姿 → 机械臂执行（后者不在本仓库）。
 - **权威详情见 `docs/项目背景与架构.md`**，开始工作前请先阅读，无需用户在对话里重复解释。
 
