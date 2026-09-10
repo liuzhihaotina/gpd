@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "GPD 核心算法流程",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "views": [
+      { "id": "full-pipeline", "label": "完整检测链", "focus": ["load", "preprocess", "candidate", "filter", "descriptor", "classify", "select", "output"], "note": "从 PCD 加载到 Hand[] 输出。" },
+      { "id": "candidate-generation", "label": "候选生成", "focus": ["preprocess", "sample", "candidate", "filter"], "note": "查看点云预处理、局部坐标系和 HandSet 生成。" },
+      { "id": "evaluation", "label": "评估与选择", "focus": ["filter", "descriptor", "classify", "select", "output"], "note": "查看有效候选如何变成最终抓取。" }
+    ]
+  },
+  "lanes": [
+    { "id": "input", "label": "输入与预处理" },
+    { "id": "candidate", "label": "候选生成" },
+    { "id": "evaluation", "label": "评估与输出" },
+    { "id": "failure", "label": "失败出口", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "prepare", "label": "Prepare", "fromCol": 0, "toCol": 1 },
+    { "id": "generate", "label": "Generate", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "evaluate", "label": "Evaluate + select", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "groups": [
+    { "id": "preprocess-group", "label": "Cloud preprocessing", "lane": "input", "fromCol": 0, "toCol": 1, "variant": "default" },
+    { "id": "geometry-group", "label": "Geometry gate", "lane": "candidate", "fromCol": 2, "toCol": 3, "variant": "security" },
+    { "id": "score-group", "label": "Descriptor + score", "lane": "evaluation", "fromCol": 4, "toCol": 5, "variant": "emphasis" }
+  ],
+  "mainPath": ["load", "preprocess", "sample", "candidate", "filter", "descriptor", "classify", "select", "output"],
+  "semanticChecks": {
+    "allowedRoots": ["load"],
+    "allowedTerminals": ["output", "no-candidates", "no-result"],
+    "requiredEdges": [
+      { "from": "candidate", "to": "filter" },
+      { "from": "descriptor", "to": "classify" },
+      { "from": "select", "to": "output" }
+    ]
+  },
+  "nodes": [
+    { "id": "load", "lane": "input", "col": 0, "type": "database", "label": "Load PCD", "sublabel": "Cloud(pcd, view_points)", "width": 132 },
+    { "id": "preprocess", "lane": "input", "col": 1, "type": "backend", "label": "Preprocess Cloud", "sublabel": "finite cleanup / crop / normals", "width": 146 },
+    { "id": "sample", "lane": "candidate", "col": 2, "type": "backend", "label": "Samples + LocalFrame", "sublabel": "subsample + PCA frame", "width": 146 },
+    { "id": "candidate", "lane": "candidate", "col": 3, "type": "backend", "label": "Generate HandSet", "sublabel": "axes × angles × placements", "width": 146 },
+    { "id": "filter", "lane": "evaluation", "col": 3, "type": "security", "label": "Filter valid Hand", "sublabel": "geometry / workspace / aperture", "tag": "gate", "width": 146 },
+    { "id": "descriptor", "lane": "evaluation", "col": 4, "type": "backend", "label": "Create descriptors", "sublabel": "ImageGenerator + strategy", "width": 146 },
+    { "id": "classify", "lane": "evaluation", "col": 5, "type": "cloud", "label": "Classify images", "sublabel": "score written to Hand", "width": 146 },
+    { "id": "select", "lane": "evaluation", "col": 5, "type": "backend", "label": "Select + cluster", "sublabel": "num_selected / min_inliers", "width": 146, "yOffset": 78 },
+    { "id": "output", "lane": "evaluation", "col": 5, "type": "database", "label": "Hand[] output", "sublabel": "optional GPD_GRASP_CSV", "width": 146, "yOffset": 156 },
+        { "id": "no-candidates", "lane": "failure", "col": 0, "type": "security", "label": "No candidates", "sublabel": "return empty list", "width": 132 },
+    { "id": "no-result", "lane": "failure", "col": 2, "type": "security", "label": "No result", "sublabel": "filter / score empty", "width": 132 }
+  ],
+  "edges": [
+    { "id": "load-preprocess", "from": "load", "to": "preprocess", "role": "main" },
+    { "id": "preprocess-sample", "from": "preprocess", "to": "sample", "role": "main" },
+    { "id": "sample-candidate", "from": "sample", "to": "candidate", "role": "main", "variant": "emphasis" },
+    { "id": "filter-descriptor", "from": "filter", "to": "descriptor", "role": "main", "variant": "emphasis" },
+    { "id": "descriptor-classify", "from": "descriptor", "to": "classify", "role": "main", "variant": "security" },
+    { "id": "classify-select", "from": "classify", "to": "select", "role": "main" },
+    { "id": "select-output", "from": "select", "to": "output", "role": "main", "variant": "emphasis" },
+    { "id": "candidate-empty", "from": "candidate", "to": "no-candidates", "label": "empty", "role": "error", "variant": "security" },
+    { "id": "filter-empty", "from": "filter", "to": "no-result", "label": "empty", "role": "error", "variant": "security", "route": "drop" },
+    { "id": "candidate-filter", "from": "candidate", "to": "filter", "label": "valid Hand", "role": "main", "variant": "emphasis" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "数据对象", "items": ["Cloud 经过去无效点、workspace、voxel、normals、subsample", "HandSet 是一个 sample 的多组姿态；有效姿态变成 Hand", "Hand 携带位置、三轴、宽度和 score"] },
+    { "dot": "rose", "title": "两个可选点", "items": ["filter_approach_direction 可额外限制接近方向", "min_inliers > 0 才启用 Clustering", "只有 GPD_GRASP_CSV 非空时写 grasps.csv"] }
+  ]
+}

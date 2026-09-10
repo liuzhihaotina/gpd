@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "GPD 数据流：点云到抓取位姿",
+    "locale": "zh-CN",
+    "quality_profile": "showcase"
+  },
+  "stages": [
+    {
+      "label": "采集"
+    },
+    {
+      "label": "预处理"
+    },
+    {
+      "label": "候选与评分"
+    },
+    {
+      "label": "输出"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cloud-msg",
+      "type": "messagebus",
+      "label": "PointCloud2",
+      "sublabel": "/aurora/points2",
+      "stage": 0,
+      "row": 0
+    },
+    {
+      "id": "filtered-pcd",
+      "type": "database",
+      "label": "过滤后 PCD",
+      "sublabel": "二进制文件",
+      "stage": 0,
+      "row": 2
+    },
+    {
+      "id": "processed-cloud",
+      "type": "backend",
+      "label": "Processed Cloud",
+      "sublabel": "workspace / voxel / normals",
+      "stage": 1,
+      "row": 1
+    },
+    {
+      "id": "samples-frames",
+      "type": "backend",
+      "label": "Samples + Frames",
+      "sublabel": "点采样、局部坐标系",
+      "stage": 1,
+      "row": 3
+    },
+    {
+      "id": "hand-sets",
+      "type": "backend",
+      "label": "HandSet",
+      "sublabel": "每个 sample × axis × angle",
+      "stage": 2,
+      "row": 0
+    },
+    {
+      "id": "valid-hands",
+      "type": "backend",
+      "label": "有效 Hand",
+      "sublabel": "夹爪宽度 / workspace 过滤",
+      "stage": 2,
+      "row": 2
+    },
+    {
+      "id": "images-scores",
+      "type": "backend",
+      "label": "描述子 + score",
+      "sublabel": "15 通道图像 → classifier",
+      "stage": 2,
+      "row": 4
+    },
+    {
+      "id": "grasps",
+      "type": "database",
+      "label": "grasps.csv",
+      "sublabel": "位置、三轴、宽度、分数",
+      "stage": 3,
+      "row": 1
+    },
+    {
+      "id": "png",
+      "type": "backend",
+      "label": "抓取 PNG",
+      "sublabel": "离线可视化",
+      "stage": 3,
+      "row": 3
+    }
+  ],
+  "flows": [
+    {
+      "id": "msg-pcd",
+      "from": "cloud-msg",
+      "to": "filtered-pcd",
+      "label": "桥接 + PCL 过滤",
+      "variant": "emphasis",
+      "labelDy": 26
+    },
+    {
+      "id": "pcd-process",
+      "from": "filtered-pcd",
+      "to": "processed-cloud",
+      "label": "load + crop",
+      "variant": "emphasis"
+    },
+    {
+      "id": "process-frames",
+      "from": "processed-cloud",
+      "to": "samples-frames",
+      "label": "normal + subsample",
+      "labelDy": 26
+    },
+    {
+      "id": "frames-sets",
+      "from": "samples-frames",
+      "to": "hand-sets",
+      "label": "searchHands"
+    },
+    {
+      "id": "sets-valid",
+      "from": "hand-sets",
+      "to": "valid-hands",
+      "label": "Antipodal + aperture",
+      "labelDy": 26
+    },
+    {
+      "id": "valid-image",
+      "from": "valid-hands",
+      "to": "images-scores",
+      "label": "createImages → classifyImages",
+      "variant": "security",
+      "labelDy": 26
+    },
+    {
+      "id": "score-grasps",
+      "from": "images-scores",
+      "to": "grasps",
+      "label": "select + cluster + sort",
+      "variant": "emphasis",
+      "labelDy": -90
+    },
+    {
+      "id": "grasps-png",
+      "from": "grasps",
+      "to": "png",
+      "label": "读取 CSV + PCD",
+      "labelDy": 26
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "对象变化",
+      "items": [
+        "PointCloud2 → 过滤后 PCD → Processed Cloud",
+        "Processed Cloud → HandSet → valid Hand",
+        "Hand → CSV 行；PNG 只做检查"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "不要混淆",
+      "items": [
+        "HandSet 是候选集合；Hand 才是单个抓取位姿",
+        "Antipodal 先做几何可行性；Classifier 再做质量评分",
+        "15 通道实现为 3 个投影视角 × 5 个通道"
+      ]
+    }
+  ]
+}

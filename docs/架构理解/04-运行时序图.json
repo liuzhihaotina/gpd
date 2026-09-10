@@ -1,0 +1,270 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "detect_grasps 运行时序",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "column_fit": "spread"
+  },
+  "participants": [
+    {
+      "id": "main",
+      "type": "frontend",
+      "label": "main()",
+      "sublabel": "detect_grasps.cpp"
+    },
+    {
+      "id": "cloud",
+      "type": "backend",
+      "label": "Cloud",
+      "sublabel": "util/cloud.cpp"
+    },
+    {
+      "id": "detector",
+      "type": "backend",
+      "label": "GraspDetector",
+      "sublabel": "grasp_detector.cpp"
+    },
+    {
+      "id": "search",
+      "type": "backend",
+      "label": "HandSearch",
+      "sublabel": "candidate/"
+    },
+    {
+      "id": "images",
+      "type": "backend",
+      "label": "ImageGenerator",
+      "sublabel": "descriptor/"
+    },
+    {
+      "id": "classifier",
+      "type": "cloud",
+      "label": "Classifier",
+      "sublabel": "编译期选择后端"
+    },
+    {
+      "id": "cluster",
+      "type": "backend",
+      "label": "Clustering",
+      "sublabel": "聚类与排序"
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 290,
+      "label": "加载与预处理"
+    },
+    {
+      "from": 310,
+      "to": 600,
+      "label": "候选生成与评估"
+    },
+    {
+      "from": 620,
+      "to": 660,
+      "label": "选择与输出"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "main",
+      "to": "cloud",
+      "y": 160,
+      "label": "Cloud(pcd, view_points)",
+      "variant": "emphasis",
+      "note": "加载 PCD；空文件直接退出"
+    },
+    {
+      "id": "m2",
+      "from": "main",
+      "to": "detector",
+      "y": 192,
+      "label": "GraspDetector(cfg)",
+      "note": "读取 workspace、搜索、图像、分类参数"
+    },
+    {
+      "id": "m3",
+      "from": "main",
+      "to": "detector",
+      "y": 224,
+      "label": "preprocessPointCloud(cloud)",
+      "variant": "emphasis",
+      "note": "委托 CandidatesGenerator"
+    },
+    {
+      "id": "m4",
+      "from": "detector",
+      "to": "cloud",
+      "y": 256,
+      "label": "removeNans → crop → voxel → normals",
+      "note": "实际顺序由 candidates_generator.cpp 固定"
+    },
+    {
+      "id": "m5",
+      "from": "main",
+      "to": "detector",
+      "y": 288,
+      "label": "detectGrasps(cloud)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m6",
+      "from": "detector",
+      "to": "search",
+      "y": 320,
+      "label": "generateGraspCandidateSets",
+      "variant": "emphasis",
+      "note": "HandSearch 生成 HandSet"
+    },
+    {
+      "id": "m7",
+      "from": "search",
+      "to": "images",
+      "y": 352,
+      "label": "local frames + hand poses",
+      "variant": "dashed",
+      "note": "KdTree 邻域；旋转轴、角度、手指位置"
+    },
+    {
+      "id": "m8",
+      "from": "search",
+      "to": "detector",
+      "y": 384,
+      "label": "HandSet[]",
+      "variant": "return",
+      "note": "每组含有效标记 is_valid"
+    },
+    {
+      "id": "m9",
+      "from": "detector",
+      "to": "cluster",
+      "y": 416,
+      "label": "filter workspace / aperture",
+      "variant": "dashed",
+      "note": "可选 approach direction 过滤"
+    },
+    {
+      "id": "m10",
+      "from": "detector",
+      "to": "images",
+      "y": 448,
+      "label": "createImages",
+      "variant": "emphasis",
+      "note": "仅有效候选生成图像"
+    },
+    {
+      "id": "m11",
+      "from": "images",
+      "to": "detector",
+      "y": 480,
+      "label": "images + hands",
+      "variant": "return"
+    },
+    {
+      "id": "m12",
+      "from": "detector",
+      "to": "classifier",
+      "y": 512,
+      "label": "classifyImages(images)",
+      "variant": "security",
+      "note": "Classifier::create 在编译选项下选择实现"
+    },
+    {
+      "id": "m13",
+      "from": "classifier",
+      "to": "detector",
+      "y": 544,
+      "label": "scores[]",
+      "variant": "return",
+      "note": "写回 Hand.score"
+    },
+    {
+      "id": "m14",
+      "from": "detector",
+      "to": "cluster",
+      "y": 576,
+      "label": "findClusters / sort",
+      "variant": "emphasis",
+      "note": "min_inliers > 0 时聚类"
+    },
+    {
+      "id": "m15",
+      "from": "detector",
+      "to": "main",
+      "y": 608,
+      "label": "Hand[]",
+      "variant": "return"
+    },
+    {
+      "id": "m16",
+      "from": "main",
+      "to": "cloud",
+      "y": 640,
+      "label": "GPD_GRASP_CSV → grasps.csv",
+      "variant": "dashed",
+      "note": "环境变量为空时不写 CSV"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "detector",
+      "from": 216,
+      "to": 286,
+      "type": "backend"
+    },
+    {
+      "participant": "detector",
+      "from": 374,
+      "to": 806,
+      "type": "backend"
+    },
+    {
+      "participant": "search",
+      "from": 416,
+      "to": 520,
+      "type": "backend"
+    },
+    {
+      "participant": "images",
+      "from": 584,
+      "to": 646,
+      "type": "backend"
+    },
+    {
+      "participant": "classifier",
+      "from": 668,
+      "to": 730,
+      "type": "cloud"
+    },
+    {
+      "participant": "cluster",
+      "from": 752,
+      "to": 772,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "调用边界",
+      "items": [
+        "main 负责参数、文件、CSV；GraspDetector 负责算法编排",
+        "Cloud 预处理由 CandidatesGenerator 间接调用",
+        "HandSet → ImageGenerator → Classifier 是评分主链"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "条件分支",
+      "items": [
+        "没有候选或过滤后为空：直接返回空列表",
+        "没有 classifier 配置时，detectGrasps 仍会调用 classifier_，配置必须完整",
+        "CSV 只有设置 GPD_GRASP_CSV 才生成"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "GPD C++ 模块依赖",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "views": [
+      { "id": "main-call-chain", "label": "主调用链", "focus": ["entry", "detector", "candidates", "search", "images", "classifier", "cluster"], "note": "从应用入口到结果选择的实际调用顺序。" },
+      { "id": "candidate-detail", "label": "候选生成", "focus": ["candidates", "search", "geometry", "cloud", "config"], "note": "查看 HandSet、局部坐标系和几何判定的支撑模块。" },
+      { "id": "inference-detail", "label": "描述子与推理", "focus": ["images", "strategy", "classifier", "backends"], "note": "查看描述子生成和编译期分类器后端。" }
+    ]
+  },
+  "layout": { "mode": "grid", "origin": [70, 110], "cols": 7, "gapX": 20, "gapY": 90, "cellW": 130, "cellH": 70 },
+  "components": [
+    { "id": "entry", "type": "frontend", "label": "detect_grasps", "sublabel": "应用入口", "row": 0, "col": 0, "size": [120, 60] },
+    { "id": "detector", "type": "backend", "label": "GraspDetector", "sublabel": "算法编排", "row": 0, "col": 1, "size": [120, 60] },
+    { "id": "candidates", "type": "backend", "label": "CandidateGen", "sublabel": "生成 HandSet", "row": 0, "col": 2, "size": [120, 60] },
+    { "id": "search", "type": "backend", "label": "HandSearch", "sublabel": "搜索 HandSet", "row": 0, "col": 3, "size": [120, 60] },
+    { "id": "images", "type": "backend", "label": "ImageGenerator", "sublabel": "创建描述子", "row": 0, "col": 4, "size": [120, 60] },
+    { "id": "classifier", "type": "backend", "label": "Classifier", "sublabel": "图像评分", "row": 0, "col": 5, "size": [120, 60] },
+    { "id": "cluster", "type": "backend", "label": "Clustering", "sublabel": "选择与聚类", "row": 0, "col": 6, "size": [120, 60] },
+    { "id": "cloud", "type": "backend", "label": "Cloud", "sublabel": "点云预处理", "row": 1, "col": 1, "size": [120, 60] },
+    { "id": "config", "type": "backend", "label": "ConfigFile", "sublabel": "参数读取", "row": 1, "col": 2, "size": [120, 60] },
+    { "id": "geometry", "type": "backend", "label": "Geometry checks", "sublabel": "几何判定", "row": 1, "col": 3, "size": [120, 60] },
+    { "id": "strategy", "type": "backend", "label": "ImageStrategy", "sublabel": "15 通道策略", "row": 1, "col": 4, "size": [120, 60] },
+    { "id": "backends", "type": "cloud", "label": "Classifier backends", "sublabel": "编译期选择", "row": 1, "col": 5, "size": [120, 60] },
+    { "id": "output", "type": "database", "label": "Hand[] / CSV", "sublabel": "检测结果", "row": 1, "col": 6, "size": [120, 60] }
+  ],
+  "boundaries": [
+    { "label": "主调用链", "wraps": ["entry", "detector", "candidates", "search", "images", "classifier", "cluster"], "kind": "region" },
+    { "label": "直接支撑模块", "wraps": ["cloud", "config", "geometry", "strategy", "backends", "output"], "kind": "region" }
+  ],
+  "connections": [
+    { "id": "entry-detector", "from": "entry", "to": "detector", "label": "construct + detect", "variant": "emphasis", "labelDy": 78 },
+    { "id": "detector-candidates", "from": "detector", "to": "candidates", "variant": "emphasis" },
+    { "id": "candidates-search", "from": "candidates", "to": "search", "label": "search", "variant": "emphasis", "labelDy": 78 },
+    { "id": "search-images", "from": "search", "to": "images", "label": "valid Hand", "labelDy": 78 },
+    { "id": "images-classifier", "from": "images", "to": "classifier", "label": "classifyImages", "variant": "security", "labelDy": 78 },
+    { "id": "classifier-cluster", "from": "classifier", "to": "cluster", "label": "scores", "labelDy": 78 },
+    { "id": "detector-cloud", "from": "detector", "to": "cloud", "route": "straight", "fromSide": "bottom", "toSide": "top" },
+    { "id": "detector-config", "from": "detector", "to": "config" },
+    { "id": "search-geometry", "from": "search", "to": "geometry", "route": "straight", "fromSide": "bottom", "toSide": "top" },
+    { "id": "images-strategy", "from": "images", "to": "strategy", "route": "straight", "fromSide": "bottom", "toSide": "top" },
+    { "id": "classifier-backends", "from": "classifier", "to": "backends", "route": "straight", "fromSide": "bottom", "toSide": "top", "variant": "dashed" },
+    { "id": "cluster-output", "from": "cluster", "to": "output", "route": "straight", "fromSide": "bottom", "toSide": "top", "variant": "emphasis" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "主链事实", "items": ["detect_grasps 构造 GraspDetector 并调用 detectGrasps", "CandidatesGenerator 委托 HandSearch 生成 HandSet", "ImageGenerator、Classifier、Clustering 由 GraspDetector 编排"] },
+    { "dot": "rose", "title": "边界事实", "items": ["HandSet 是一个采样点的多组姿态；Hand 是单个抓取位姿", "Antipodal 属于几何可行性，不是神经网络评分", "Classifier 后端由 CMake 选择；PCL / Eigen / OpenCV 是外部依赖"] }
+  ]
+}

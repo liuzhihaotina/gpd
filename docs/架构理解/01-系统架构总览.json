@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "GPD + Aurora930 系统主链",
+    "locale": "zh-CN",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [
+      40,
+      110
+    ],
+    "cols": 9,
+    "gapX": 24,
+    "gapY": 70,
+    "cellW": 100,
+    "cellH": 64
+  },
+  "components": [
+    {
+      "id": "camera",
+      "type": "external",
+      "label": "Aurora930",
+      "sublabel": "深度相机",
+      "row": 0,
+      "col": 0,
+      "size": [
+        100,
+        58
+      ]
+    },
+    {
+      "id": "driver",
+      "type": "backend",
+      "label": "ROS2 driver",
+      "sublabel": "/aurora/points2",
+      "row": 0,
+      "col": 1,
+      "size": [
+        100,
+        58
+      ]
+    },
+    {
+      "id": "bridge",
+      "type": "backend",
+      "label": "PC2→PCD",
+      "sublabel": "订阅 + 过滤",
+      "row": 0,
+      "col": 2,
+      "size": [
+        100,
+        58
+      ]
+    },
+    {
+      "id": "pcd",
+      "type": "database",
+      "label": "PCD + PNG",
+      "sublabel": "+ 同名 PNG",
+      "row": 0,
+      "col": 3,
+      "size": [
+        100,
+        58
+      ]
+    },
+    {
+      "id": "segment",
+      "type": "backend",
+      "label": "分割",
+      "sublabel": "生成 workspace",
+      "row": 0,
+      "col": 4,
+      "size": [
+        100,
+        58
+      ]
+    },
+    {
+      "id": "detector",
+      "type": "backend",
+      "label": "GPD",
+      "sublabel": "GPD 核心编排",
+      "row": 0,
+      "col": 5,
+      "size": [
+        100,
+        58
+      ]
+    },
+    {
+      "id": "csv",
+      "type": "database",
+      "label": "grasps.csv",
+      "sublabel": "相机坐标系位姿",
+      "row": 0,
+      "col": 6,
+      "size": [
+        100,
+        58
+      ]
+    },
+    {
+      "id": "visualize",
+      "type": "backend",
+      "label": "PNG 验证",
+      "sublabel": "PNG 验证",
+      "row": 0,
+      "col": 7,
+      "size": [
+        100,
+        58
+      ]
+    },
+    {
+      "id": "robot",
+      "type": "external",
+      "label": "机械臂",
+      "sublabel": "坐标变换后执行",
+      "row": 0,
+      "col": 8,
+      "size": [
+        100,
+        58
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "label": "Aurora930 采集链",
+      "wraps": [
+        "camera",
+        "driver",
+        "bridge"
+      ],
+      "kind": "region"
+    },
+    {
+      "label": "GPD 处理链",
+      "wraps": [
+        "pcd",
+        "segment",
+        "detector",
+        "csv",
+        "visualize"
+      ],
+      "kind": "region"
+    }
+  ],
+  "connections": [
+    {
+      "id": "camera-driver",
+      "from": "camera",
+      "to": "driver",
+      "label": "点云",
+      "labelDy": 78
+    },
+    {
+      "id": "driver-bridge",
+      "from": "driver",
+      "to": "bridge",
+      "label": "ROS2 topic",
+      "variant": "emphasis",
+      "labelDy": 78
+    },
+    {
+      "id": "bridge-pcd",
+      "from": "bridge",
+      "to": "pcd",
+      "label": "落盘",
+      "variant": "emphasis",
+      "labelDy": 78
+    },
+    {
+      "id": "pcd-segment",
+      "from": "pcd",
+      "to": "segment",
+      "label": "读取",
+      "labelDy": 78
+    },
+    {
+      "id": "segment-detector",
+      "from": "segment",
+      "to": "detector",
+      "label": "workspace",
+      "variant": "emphasis",
+      "labelDy": 78
+    },
+    {
+      "id": "detector-csv",
+      "from": "detector",
+      "to": "csv",
+      "label": "GPD_GRASP_CSV",
+      "variant": "emphasis",
+      "labelDy": 78
+    },
+    {
+      "id": "csv-visualize",
+      "from": "csv",
+      "to": "visualize",
+      "label": "可视化",
+      "labelDy": 78
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "主事实",
+      "items": [
+        "ROS2 driver 发布 /aurora/points2；bridge 保存 PCD",
+        "segment_object.py 生成 workspace，不参与 GPD 推理",
+        "detect_grasps 通过 GPD_GRASP_CSV 输出 6-DOF 位姿"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "执行边界",
+      "items": [
+        "grasps.csv 位姿在相机坐标系",
+        "机械臂执行前必须经过 gpd_pose_to_arm.py 等手眼变换",
+        "visualize_grasps.py 只做离线验证，不控制机械臂"
+      ]
+    }
+  ]
+}

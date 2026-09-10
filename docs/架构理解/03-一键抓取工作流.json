@@ -1,0 +1,279 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "run_grasp.sh 一键抓取工作流",
+    "locale": "zh-CN",
+    "quality_profile": "showcase"
+  },
+  "lanes": [
+    {
+      "id": "operator",
+      "label": "操作者"
+    },
+    {
+      "id": "capture",
+      "label": "ROS2 采集"
+    },
+    {
+      "id": "pipeline",
+      "label": "分割与 GPD"
+    },
+    {
+      "id": "output",
+      "label": "输出"
+    },
+    {
+      "id": "failure",
+      "label": "失败出口",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "prepare",
+      "label": "准备",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "compute",
+      "label": "计算",
+      "fromCol": 2,
+      "toCol": 4,
+      "variant": "emphasis"
+    },
+    {
+      "id": "result",
+      "label": "交付",
+      "fromCol": 5,
+      "toCol": 5
+    }
+  ],
+  "groups": [],
+  "mainPath": [
+    "start",
+    "capture-choice",
+    "get-pcd",
+    "segment",
+    "sync-config",
+    "detect",
+    "visualize",
+    "done"
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "lane": "operator",
+      "col": 0,
+      "type": "frontend",
+      "label": "启动 run_grasp.sh",
+      "sublabel": "默认采集新帧",
+      "width": 130
+    },
+    {
+      "id": "capture-choice",
+      "lane": "capture",
+      "col": 1,
+      "type": "security",
+      "label": "采集模式？",
+      "sublabel": "默认 / --pcd / --no-capture",
+      "width": 130
+    },
+    {
+      "id": "capture",
+      "lane": "capture",
+      "col": 2,
+      "type": "backend",
+      "label": "launch bridge",
+      "sublabel": "保存首帧 PCD + PNG"
+    },
+    {
+      "id": "get-pcd",
+      "lane": "pipeline",
+      "col": 2,
+      "type": "database",
+      "label": "确定 PCD",
+      "sublabel": "指定或最新 PCD"
+    },
+    {
+      "id": "segment",
+      "lane": "pipeline",
+      "col": 3,
+      "type": "backend",
+      "label": "segment_object.py",
+      "sublabel": "RANSAC 平面 + voxel 连通体",
+      "width": 130
+    },
+    {
+      "id": "sync-config",
+      "lane": "pipeline",
+      "col": 4,
+      "type": "database",
+      "label": "同步 workspace",
+      "sublabel": "cfg 两行 + visualize 常量",
+      "width": 130
+    },
+    {
+      "id": "detect",
+      "lane": "pipeline",
+      "col": 5,
+      "type": "backend",
+      "label": "detect_grasps",
+      "sublabel": "PCD + cfg → Hand"
+    },
+    {
+      "id": "visualize",
+      "lane": "output",
+      "col": 5,
+      "type": "backend",
+      "label": "visualize_grasps.py",
+      "sublabel": "PNG，无 OpenGL",
+      "width": 130
+    },
+    {
+      "id": "done",
+      "lane": "operator",
+      "col": 5,
+      "type": "database",
+      "label": "完成",
+      "sublabel": "grasps.csv + grasp_best.png",
+      "width": 130
+    },
+    {
+      "id": "no-ros",
+      "lane": "failure",
+      "col": 1,
+      "type": "security",
+      "label": "缺少 ros2",
+      "sublabel": "先 source ROS2"
+    },
+    {
+      "id": "no-pcd",
+      "lane": "failure",
+      "col": 2,
+      "type": "security",
+      "label": "没有 PCD",
+      "sublabel": "检查采集或 --pcd"
+    },
+    {
+      "id": "no-object",
+      "lane": "failure",
+      "col": 3,
+      "type": "security",
+      "label": "没有目标簇",
+      "sublabel": "调整分割参数"
+    }
+  ],
+  "edges": [
+    {
+      "id": "start-choice",
+      "from": "start",
+      "to": "capture-choice",
+      "role": "main"
+    },
+    {
+      "id": "choice-capture",
+      "from": "capture-choice",
+      "to": "capture",
+      "label": "需要采集",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "choice-pcd",
+      "from": "capture-choice",
+      "to": "get-pcd",
+      "label": "跳过采集",
+      "role": "branch"
+    },
+    {
+      "id": "capture-get",
+      "from": "capture",
+      "to": "get-pcd",
+      "label": "保存成功",
+      "role": "main"
+    },
+    {
+      "id": "get-segment",
+      "from": "get-pcd",
+      "to": "segment",
+      "label": "文件可读",
+      "role": "main"
+    },
+    {
+      "id": "segment-sync",
+      "from": "segment",
+      "to": "sync-config",
+      "label": "workspace",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "sync-detect",
+      "from": "sync-config",
+      "to": "detect",
+      "label": "cfg 已更新",
+      "role": "main"
+    },
+    {
+      "id": "detect-vis",
+      "from": "detect",
+      "to": "visualize",
+      "label": "CSV 非空",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "vis-done",
+      "from": "visualize",
+      "to": "done",
+      "label": "PNG 已写入",
+      "role": "main"
+    },
+    {
+      "id": "choice-ros",
+      "from": "capture-choice",
+      "to": "no-ros",
+      "label": "ros2 不存在",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "get-no-pcd",
+      "from": "get-pcd",
+      "to": "no-pcd",
+      "label": "文件不存在",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "segment-no-object",
+      "from": "segment",
+      "to": "no-object",
+      "label": "无合格簇",
+      "role": "error",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "参数入口",
+      "items": [
+        "--pcd FILE：指定已有点云",
+        "--no-capture：使用目录最新 PCD",
+        "--num N：控制 PNG 展示抓取数"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "失败定位",
+      "items": [
+        "采集失败：ROS2 环境、驱动、topic",
+        "分割失败：高度、深度、连通体参数",
+        "检测为空：workspace、点云质量、抓取可行性"
+      ]
+    }
+  ]
+}
