@@ -39,13 +39,13 @@
 |---|---|---|
 | `GraspDetector`、成员变量 | `include/gpd/grasp_detector.h` | 当前类声明 |
 | `CandidatesGenerator` | `include/gpd/candidate/candidates_generator.h` | 点云预处理、候选生成 |
-| `HandGeometry` | `include/gpd/candidate/hand_geometry.h` | 夹爪尺寸 |
+| `HandGeometry` | `include/gpd/candidate/hand_geometry.h` | 夹爪尺寸；见 [hand_geometry.cfg 解读](./hand_geometry.cfg逐行解读.md) |
 | `HandSet`、`Hand` | `include/gpd/candidate/hand_set.h`、`hand.h` | 候选集合、单个抓取 |
 | `ImageGenerator`、`ImageGeometry` | `include/gpd/descriptor/image_generator.h`、`image_geometry.h` | 抓取描述图像 |
 | `Classifier` | `include/gpd/net/classifier.h` | 候选评分 |
 | `Clustering` | `include/gpd/clustering.h` | 抓取聚类 |
 | `Cloud` | `include/gpd/util/cloud.h` | 点云和法向数据 |
-| `ConfigFile` | `include/gpd/util/config_file.h` | 配置读取 |
+| `ConfigFile` | `include/gpd/util/config_file.h` | 配置读取；见 [头文件解读](./config_file.h逐行解读.md) 和 [实现解读](./config_file.cpp逐行解读.md) |
 | `Plot` | `include/gpd/util/plot.h` | 调试可视化 |
 | `Eigen` | Eigen 头文件 | 向量、矩阵、并行初始化 |
 | `cv::Mat` | OpenCV 头文件 | 抓取描述图像 |
@@ -115,6 +115,11 @@ GraspDetector::GraspDetector(const std::string &config_filename) {
 
 对应头文件：`include/gpd/util/config_file.h`。
 
+相关逐行解读：
+
+- [config_file.h 逐行解读](./config_file.h逐行解读.md)
+- [config_file.cpp 逐行解读](./config_file.cpp逐行解读.md)
+
 ### 4.3 第 12～19 行：读取夹爪几何
 
 ```cpp
@@ -139,6 +144,7 @@ GraspDetector::GraspDetector(const std::string &config_filename) {
 
 对应头文件：`include/gpd/candidate/hand_geometry.h`。
 对应实现：`src/gpd/candidate/hand_geometry.cpp`。
+配置说明：[hand_geometry.cfg 逐行解读](./hand_geometry.cfg逐行解读.md)。
 
 注意：如果路径为空，具体行为由 `HandGeometry` 和 `ConfigFile` 实现决定；这里没有显式的文件存在性检查。
 

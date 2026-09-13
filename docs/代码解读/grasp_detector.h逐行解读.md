@@ -84,15 +84,20 @@
 | Include | 主要类型 | 在 `GraspDetector` 中的用途 |
 |---|---|---|
 | `candidates_generator.h` | `CandidatesGenerator` | 预处理点云、生成候选 |
-| `hand_geometry.h` | `HandGeometry` | 读取和保存夹爪尺寸 |
+| `hand_geometry.h` | `HandGeometry` | 读取和保存夹爪尺寸；见 [hand_geometry.cfg 解读](./hand_geometry.cfg逐行解读.md) |
 | `hand_set.h` | `HandSet`、`Hand` 相关定义 | 保存局部候选集合 |
 | `clustering.h` | `Clustering` | 合并相近抓取 |
 | `image_generator.h` | `ImageGenerator`、`ImageGeometry` | 生成抓取描述图像 |
 | `classifier.h` | `Classifier` | 对描述图像评分 |
-| `config_file.h` | `ConfigFile` | 构造函数读取配置 |
+| `config_file.h` | `ConfigFile` | 构造函数读取配置；见 [头文件解读](./config_file.h逐行解读.md) 和 [实现解读](./config_file.cpp逐行解读.md) |
 | `plot.h` | `Plot` | 调试可视化 |
 
 由于 `GraspDetector` 的函数签名直接使用 `HandSet`、`Hand`、`Cloud` 和 `cv::Mat`，这些类型需要在声明时可见。
+
+`ConfigFile` 关联文档：
+
+- [config_file.h 逐行解读](./config_file.h逐行解读.md)
+- [config_file.cpp 逐行解读](./config_file.cpp逐行解读.md)
 
 ## 4. 命名空间（第 56～57 行）
 
