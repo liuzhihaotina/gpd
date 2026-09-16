@@ -44,7 +44,7 @@
 | `ImageGenerator`、`ImageGeometry` | `include/gpd/descriptor/image_generator.h`、`image_geometry.h` | 抓取描述图像 |
 | `Classifier` | `include/gpd/net/classifier.h` | 候选评分 |
 | `Clustering` | `include/gpd/clustering.h` | 抓取聚类 |
-| `Cloud` | `include/gpd/util/cloud.h` | 点云和法向数据 |
+| `Cloud` | `include/gpd/util/cloud.h` | 点云和法向数据；见 [头文件解读](./cloud.h逐行解读.md) 和 [实现解读](./cloud.cpp逐行解读.md) |
 | `ConfigFile` | `include/gpd/util/config_file.h` | 配置读取；见 [头文件解读](./config_file.h逐行解读.md) 和 [实现解读](./config_file.cpp逐行解读.md) |
 | `Plot` | `include/gpd/util/plot.h` | 调试可视化 |
 | `Eigen` | Eigen 头文件 | 向量、矩阵、并行初始化 |
@@ -286,6 +286,11 @@ GraspDetector::GraspDetector(const std::string &config_filename) {
 当前全部是注释，不会执行。它表明旧设计曾计划在此设置相机视点，但实际点云视点由 `util::Cloud` 携带。当前构造函数没有读取 `camera_position`，不能把这段注释当作已实现功能。
 
 相关数据结构：`include/gpd/util/cloud.h`。
+
+逐行解读：
+
+- [cloud.h 逐行解读](./cloud.h逐行解读.md)
+- [cloud.cpp 逐行解读](./cloud.cpp逐行解读.md)
 
 ### 4.9 第 120～127 行：读取抓取图像几何
 

@@ -94,6 +94,11 @@
 
 由于 `GraspDetector` 的函数签名直接使用 `HandSet`、`Hand`、`Cloud` 和 `cv::Mat`，这些类型需要在声明时可见。
 
+`Cloud` 关联文档：
+
+- [cloud.h 逐行解读](./cloud.h逐行解读.md)
+- [cloud.cpp 逐行解读](./cloud.cpp逐行解读.md)
+
 `ConfigFile` 关联文档：
 
 - [config_file.h 逐行解读](./config_file.h逐行解读.md)

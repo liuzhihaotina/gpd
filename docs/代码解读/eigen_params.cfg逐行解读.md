@@ -8,6 +8,8 @@
 - 解析器实现解读：[config_file.cpp 逐行解读](./config_file.cpp逐行解读.md)
 - 夹爪几何配置解读：[hand_geometry.cfg 逐行解读](./hand_geometry.cfg逐行解读.md)
 - 主流程解读：[grasp_detector.cpp 逐行解读](./grasp_detector.cpp逐行解读.md)
+- 点云容器头文件解读：[cloud.h 逐行解读](./cloud.h逐行解读.md)
+- 点云容器实现解读：[cloud.cpp 逐行解读](./cloud.cpp逐行解读.md)
 
 > 行号按当前 `cfg/eigen_params.cfg` 记录。配置文件后续调整后，优先按配置键定位。
 
@@ -463,18 +465,50 @@ num_threads = 4
 nn_radius = 0.01
 ```
 
-通常单位米，即 1 cm。`HandSearch` 在每个样本点附近搜索此半径内点，用于局部参考系和候选分析。
+通常单位米，即 1 cm。它不是目标物体的尺寸上限，也不表示只能抓半径 1 cm 的物体。它只控制每个采样点建立局部参考系（LRF）时观察多大的表面邻域。
 
-读取位置：`src/gpd/grasp_detector.cpp` 第 69～70 行。
-使用位置：`src/gpd/candidate/hand_search.cpp`。
+![nn_radius 局部邻域与夹爪候选搜索范围对比](../assets/nn_radius_local_neighborhood_gpt-image-2.png)
+
+读取位置：`src/gpd/grasp_detector.cpp` 第 69～70 行。配置值保存为 `HandSearch::Parameters::nn_radius_frames_`。
+
+使用链路：
+
+```text
+nn_radius = 0.01
+  -> nn_radius_frames_
+  -> FrameEstimator::calculateLocalFrames(...)
+  -> kdtree.radiusSearch(sample, 0.01, ...)
+  -> 收集该采样点 1 cm 内已有法向量
+  -> LocalFrame::findAverageNormalAxis(...)
+  -> 得到 normal、binormal、curvature_axis
+```
+
+算法会在整个物体表面选取多个采样点，每个采样点分别建立自己的 1 cm 局部邻域。因此物体整体可以远大于 1 cm；能否抓取主要取决于局部几何、夹爪开口、碰撞、接触和后续分类结果。
+
+候选碰撞与接触分析使用另一个成员 `HandSearch::nn_radius_`。它不是配置中的 `nn_radius`，而是按夹爪尺寸计算：
+
+```text
+nn_radius_ = max(hand_outer_diameter - finger_width,
+                 hand_depth,
+                 hand_height / 2)
+           = max(0.12 - 0.01, 0.06, 0.02 / 2)
+           = 0.11 m
+```
+
+所以当前源码中两个半径职责不同：
+
+| 半径 | 当前值 | 用途 |
+|---|---:|---|
+| `nn_radius_frames_` | `0.01 m` | 收集邻域法向量，估计采样点局部参考系 |
+| `nn_radius_` | `0.11 m` | 收集夹爪附近点，检查候选碰撞、接触和对向抓取 |
 
 影响：
 
-- 太小：邻域点不足，法向或局部参考系不稳定，候选减少。
-- 太大：混入物体其他表面或背景，局部几何被稀释。
-- 应和点云密度、体素尺寸、目标尺度一起调整。
+- 太小：邻域点不足，局部参考系容易受点云噪声影响，候选方向不稳定。
+- 太大：可能跨过物体边缘并混入其他表面或背景，局部方向被错误平均。
+- 应结合点云密度、`voxel_size`、表面曲率和目标局部细节尺度调整。
 
-注意：`nn_radius` 与 `normals_radius` 不同。前者用于候选局部参考系搜索；后者用于预处理阶段法向估计。
+注意：`nn_radius` 与 `normals_radius` 也不同。`normals_radius` 用于预处理阶段计算每个点自身的法向量；`nn_radius` 用于收集采样点附近已经算好的法向量，再建立局部参考系。
 
 ### 6.6 第 37 行：离散方向数量
 
@@ -511,15 +545,41 @@ num_finger_placements = 10
 hand_axes = 2
 ```
 
-该值被解析为整数向量。轴编号约定：
+`2` 不是“两根手指”或“两个夹爪”。该值被解析为整数向量 `{2}`，其中每个整数都是**旋转轴编号**。轴编号约定：
 
-| 值 | 手爪轴 | 含义 |
-|---:|---|---|
-| `0` | `approach` | 夹爪接近方向 |
-| `1` | `binormal` | 两指开合相关方向 |
-| `2` | `axis` | 手爪横向轴 |
+| 值 | 手爪轴 | 局部坐标轴 | 含义 |
+|---:|---|---|---|
+| `0` | `approach` | `X` | 夹爪接近、手指伸入方向 |
+| `1` | `binormal` | `Y` | 两指开合方向 |
+| `2` | `axis` | `Z` | 夹爪高度方向 |
 
-当前只包含 `2`，表示只围绕 `axis` 搜索离散旋转。
+当前配置只有一个元素 `2`，表示对每个采样点，只选择局部 `Z`/`axis` 作为旋转轴。旋转时 `axis` 保持不变，夹爪的 `approach` 和 `binormal` 围绕它改变方向。源码对应：
+
+```cpp
+const Eigen::Vector3d HandSet::AXES[3] = {
+    Eigen::Vector3d::UnitX(),
+    Eigen::Vector3d::UnitY(),
+    Eigen::Vector3d::UnitZ()};
+
+Eigen::Matrix3d rot =
+    Eigen::AngleAxisd(angles_(i), AXES[axis]).toRotationMatrix();
+```
+
+当前 `num_orientations = 8`，角度由 `[-π/2, π/2)` 均匀取 8 个值：
+
+```text
+-90°、-67.5°、-45°、-22.5°、0°、22.5°、45°、67.5°
+```
+
+几何过滤前，每个采样点、每个旋转轴产生的方向数量为：
+
+```text
+hand_axes.size() × num_orientations
+= 1 × 8
+= 8 个方向
+```
+
+这与物理夹爪有几根手指无关。当前夹爪确实是二指夹爪，但“二指”来自 `FingerHand` 的几何模型；`hand_axes = 2` 中的 `2` 只是数组下标。
 
 也可配置多个轴，例如：
 
@@ -527,7 +587,9 @@ hand_axes = 2
 hand_axes = 0 2
 ```
 
-这样候选数和计算量会增加。读取位置：`src/gpd/grasp_detector.cpp` 第 81～82 行。
+这会解析为 `{0, 2}`，表示同时绕 `approach/X` 和 `axis/Z` 搜索。当前方向数变为 `2 × 8 = 16` 个/采样点，不是把夹爪改成两根手指。随后每个方向还会尝试 `num_finger_placements = 10` 个手指放置位置，这是另一个参数。
+
+读取位置：`src/gpd/grasp_detector.cpp` 第 81～82 行。使用位置：`src/gpd/candidate/hand_set.cpp`。
 
 ### 6.9 第 40 行：向物体推进夹爪
 
