@@ -81,13 +81,8 @@ run_core_in_current_container() {
   exec /bin/zsh -lc "$command"
 }
 
-# 已经在 ArmPiUltra 容器内：跳过 SSH 和 docker exec。
-if [[ -f /.dockerenv || "${container:-}" == "docker" ]]; then
-  [[ -x /bin/zsh ]] || { echo "错误：容器内未找到 /bin/zsh" >&2; exit 1; }
-  [[ -d "$ROBOT_REPO/.git" ]] || {
-    echo "错误：容器内仓库不存在：$ROBOT_REPO" >&2
-    exit 1
-  }
+# 已经在 ArmPiUltra 容器内：仅当机械臂仓库和 zsh 都存在时跳过 SSH/docker exec。
+if [[ -d "$ROBOT_REPO/.git" && -x /bin/zsh ]]; then
   run_core_in_current_container
 fi
 
