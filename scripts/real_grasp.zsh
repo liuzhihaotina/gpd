@@ -125,17 +125,17 @@ command -v ros2 >/dev/null 2>&1 || die "找不到 ros2"
 command -v python3 >/dev/null 2>&1 || die "找不到 python3"
 
 cleanup() {
-  local status=$?
+  local rc=$?
   if (( KEEP_ROS == 0 )); then
     [[ -n "$CAMERA_PID" ]] && kill "$CAMERA_PID" 2>/dev/null || true
     [[ -n "$SDK_PID" ]] && kill "$SDK_PID" 2>/dev/null || true
     [[ -n "$CAMERA_PID" ]] && wait "$CAMERA_PID" 2>/dev/null || true
     [[ -n "$SDK_PID" ]] && wait "$SDK_PID" 2>/dev/null || true
   fi
-  if (( status != 0 )); then
+  if (( rc != 0 )); then
     red "流程失败。相机日志：$CAMERA_LOG；SDK 日志：$SDK_LOG"
   fi
-  exit "$status"
+  exit "$rc"
 }
 trap cleanup EXIT INT TERM
 
