@@ -28,6 +28,7 @@ set -e
 set -u
 set -o pipefail
 
+SCRIPT_PATH="${0:A}"
 REPO="${REPO:-/home/ubuntu/gpd}"
 BRIDGE="$REPO/aurora930_ros2_pcd_bridge"
 PCD_DIR="$BRIDGE/pcd"
@@ -59,7 +60,7 @@ step() { print -P "\n%F{cyan}==> $*%f"; }
 die() { red "错误：$*"; exit 1; }
 
 usage() {
-  sed -n '2,31p' "$0" | sed 's/^# \?//'
+  sed -n '2,32p' "$SCRIPT_PATH" | sed 's/^# \?//'
 }
 
 while (( $# > 0 )); do
