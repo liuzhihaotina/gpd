@@ -25,7 +25,6 @@
 #   --no-pull             跳过 git pull
 
 set -e
-set -u
 set -o pipefail
 
 SCRIPT_PATH="${0:A}"
@@ -120,6 +119,7 @@ if [[ ! -f "$REPO/deptrum_ws/install/local_setup.zsh" && ! -f "$REPO/deptrum_ws/
   (cd "$REPO" && ./scripts/setup_ws.sh)
 fi
 source_first "$REPO/deptrum_ws/install/local_setup"
+set -u
 
 command -v ros2 >/dev/null 2>&1 || die "找不到 ros2"
 command -v python3 >/dev/null 2>&1 || die "找不到 python3"
