@@ -111,6 +111,10 @@ source_first() {
 }
 
 export ROS_DOMAIN_ID=100
+# ArmPi 厂商 launch 依赖这些环境变量；非交互 zsh 不会自动加载 ~/.zshrc。
+export need_compile=False
+export CAMERA_TYPE=aurora
+export CHASSIS_TYPE=None
 source_first /opt/ros/humble/setup
 source_first /home/ubuntu/ros2_ws/install/setup
 
@@ -144,7 +148,7 @@ if (( STOP_ROS == 1 )) && [[ -x "$HOME/.stop_ros.sh" ]]; then
   "$HOME/.stop_ros.sh" || die "~/.stop_ros.sh 执行失败"
 fi
 
-if (( FORCE_BUILD == 1 || ! -x "$REPO/build/detect_grasps" )); then
+if (( FORCE_BUILD == 1 )) || [[ ! -x "$REPO/build/detect_grasps" ]]; then
   step "编译 GPD"
   mkdir -p "$REPO/build"
   (cd "$REPO/build" && cmake .. && make -j"$(nproc)")
