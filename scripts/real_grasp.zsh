@@ -145,7 +145,11 @@ trap cleanup EXIT INT TERM
 
 if (( STOP_ROS == 1 )) && [[ -x "$HOME/.stop_ros.sh" ]]; then
   step "停止自动启动 ROS"
-  "$HOME/.stop_ros.sh" || die "~/.stop_ros.sh 执行失败"
+  set +e
+  "$HOME/.stop_ros.sh"
+  stop_rc=$?
+  set -e
+  (( stop_rc == 0 || stop_rc == 137 )) || die "~/.stop_ros.sh 执行失败，退出码：$stop_rc"
 fi
 
 if (( FORCE_BUILD == 1 )) || [[ ! -x "$REPO/build/detect_grasps" ]]; then
