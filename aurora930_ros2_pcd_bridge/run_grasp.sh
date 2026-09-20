@@ -41,6 +41,10 @@ while [[ $# -gt 0 ]]; do
     --pcd)        PCD="$2"; DO_CAPTURE=0; shift 2 ;;
     --no-capture) DO_CAPTURE=0; shift ;;
     --num)        NUM_GRASPS="$2"; shift 2 ;;
+    --config)     CFG="$2"; shift 2 ;;
+    --visualizer) VIS_PY="$2"; shift 2 ;;
+    --csv)        CSV="$2"; shift 2 ;;
+    --out-png)    OUT_PNG="$2"; shift 2 ;;
     -h|--help)    grep '^#' "$0" | sed 's/^# \?//'; exit 0 ;;
     *) echo "未知参数: $1 (用 --help 看用法)"; exit 1 ;;
   esac
@@ -83,14 +87,12 @@ fi
 echo "锁定物体 workspace = $WS"
 read -r X0 X1 Y0 Y1 Z0 Z1 <<< "$WS"
 
-# ---- 3. 把 workspace 写进三处配置 ------------------------------------------
-step "3/5 更新配置 (cfg + 可视化脚本)"
-# 3a. GPD 配置: workspace 和 workspace_grasps 两行
-sed -i "s/^workspace = .*/workspace = $WS/"        "$CFG"
+# ---- 3. 把 workspace 写入本次运行配置 --------------------------------------
+step "3/5 更新本次运行配置"
+sed -i "s/^workspace = .*/workspace = $WS/" "$CFG"
 sed -i "s/^workspace_grasps = .*/workspace_grasps = $WS/" "$CFG"
-# 3b. 可视化脚本顶部的 WORKSPACE 元组
 sed -i "s/^WORKSPACE = .*/WORKSPACE = ($X0, $X1, $Y0, $Y1, $Z0, $Z1)/" "$VIS_PY"
-echo "已同步: $CFG (workspace, workspace_grasps), $VIS_PY (WORKSPACE)"
+echo "已同步临时配置: $CFG, $VIS_PY"
 
 # ---- 4. 跑 GPD, 导出抓取位姿 CSV -------------------------------------------
 step "4/5 GPD 抓取检测"

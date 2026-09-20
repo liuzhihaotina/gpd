@@ -36,6 +36,10 @@ CAMERA_INFO="/home/ubuntu/ros2_ws/src/peripherals/config/camera_info.yaml"
 CAMERA_LOG="/tmp/real_grasp_camera.log"
 SDK_LOG="/tmp/real_grasp_sdk.log"
 CAPTURE_LOG="/tmp/real_grasp_capture.log"
+TEMP_DIR=""
+TEMP_CFG=""
+TEMP_VIS=""
+RESULT_DIR=""
 
 DO_CAPTURE=1
 DRY_RUN=0
@@ -97,6 +101,8 @@ if (( DO_PULL == 1 )); then
 fi
 [[ -f /opt/ros/humble/setup.zsh || -f /opt/ros/humble/setup.bash ]] || die "未找到 ROS2 Humble"
 [[ -f "$CAMERA_INFO" ]] || die "未找到手眼标定文件：$CAMERA_INFO"
+[[ -f "$REPO/cfg/aurora930_params.cfg" ]] || die "未找到 GPD 配置：$REPO/cfg/aurora930_params.cfg"
+[[ -f "$BRIDGE/visualize_grasps.py" ]] || die "未找到可视化脚本：$BRIDGE/visualize_grasps.py"
 [[ -x "$BRIDGE/run_grasp.sh" ]] || die "run_grasp.sh 不可执行：$BRIDGE/run_grasp.sh"
 
 source_first() {
@@ -128,14 +134,22 @@ set -u
 command -v ros2 >/dev/null 2>&1 || die "找不到 ros2"
 command -v python3 >/dev/null 2>&1 || die "找不到 python3"
 
+stop_process_group() {
+  local pid="$1"
+  [[ -n "$pid" ]] || return 0
+  kill -TERM -- "-$pid" 2>/dev/null || true
+  sleep 1
+  kill -KILL -- "-$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+}
+
 cleanup() {
   local rc=$?
   if (( KEEP_ROS == 0 )); then
-    [[ -n "$CAMERA_PID" ]] && kill "$CAMERA_PID" 2>/dev/null || true
-    [[ -n "$SDK_PID" ]] && kill "$SDK_PID" 2>/dev/null || true
-    [[ -n "$CAMERA_PID" ]] && wait "$CAMERA_PID" 2>/dev/null || true
-    [[ -n "$SDK_PID" ]] && wait "$SDK_PID" 2>/dev/null || true
+    stop_process_group "$CAMERA_PID"
+    stop_process_group "$SDK_PID"
   fi
+  [[ -n "$TEMP_DIR" && -d "$TEMP_DIR" ]] && rm -rf "$TEMP_DIR"
   if (( rc != 0 )); then
     red "流程失败。相机日志：$CAMERA_LOG；SDK 日志：$SDK_LOG"
   fi
@@ -152,6 +166,20 @@ if (( STOP_ROS == 1 )) && [[ -x "$HOME/.stop_ros.sh" ]]; then
   (( stop_rc == 0 || stop_rc == 137 )) || die "~/.stop_ros.sh 执行失败，退出码：$stop_rc"
 fi
 
+TEMP_DIR=$(mktemp -d /tmp/real_grasp.XXXXXX)
+RESULT_DIR="/home/ubuntu/gpd-run-results/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$RESULT_DIR"
+TEMP_CFG="$TEMP_DIR/aurora930_params.cfg"
+TEMP_VIS="$TEMP_DIR/visualize_grasps.py"
+cp "$REPO/cfg/aurora930_params.cfg" "$TEMP_CFG"
+cp "$BRIDGE/visualize_grasps.py" "$TEMP_VIS"
+# GPD 从 build/ 运行；临时 cfg 使用绝对资源路径，避免 /tmp 相对路径失效。
+sed -i \
+  -e "s#^hand_geometry_filename = .*#hand_geometry_filename = $REPO/cfg/hand_geometry.cfg#" \
+  -e "s#^image_geometry_filename = .*#image_geometry_filename = $REPO/cfg/image_geometry_15channels.cfg#" \
+  -e "s#^weights_file = .*#weights_file = $REPO/models/lenet/15channels/params/#" \
+  "$TEMP_CFG"
+
 if (( FORCE_BUILD == 1 )) || [[ ! -x "$REPO/build/detect_grasps" ]]; then
   step "编译 GPD"
   mkdir -p "$REPO/build"
@@ -159,13 +187,31 @@ if (( FORCE_BUILD == 1 )) || [[ ! -x "$REPO/build/detect_grasps" ]]; then
 fi
 [[ -x "$REPO/build/detect_grasps" ]] || die "GPD 可执行文件不存在：$REPO/build/detect_grasps"
 
-step "启动深度相机和机械臂 SDK"
-: >| "$CAMERA_LOG"
-: >| "$SDK_LOG"
-ros2 launch peripherals depth_camera.launch.py >| "$CAMERA_LOG" 2>&1 &
-CAMERA_PID=$!
-ros2 launch sdk armpi_ultra.launch.py >| "$SDK_LOG" 2>&1 &
-SDK_PID=$!
+# 离线 dry-run 不启动 ROS，不占用相机或机械臂。
+if (( DRY_RUN == 1 && DO_CAPTURE == 0 )); then
+  yellow "dry-run + no-capture：离线模式，不启动 ROS"
+else
+  step "启动深度相机和机械臂 SDK"
+  : >| "$CAMERA_LOG"
+  : >| "$SDK_LOG"
+  setsid ros2 launch peripherals depth_camera.launch.py >| "$CAMERA_LOG" 2>&1 &
+  CAMERA_PID=$!
+  setsid ros2 launch sdk armpi_ultra.launch.py >| "$SDK_LOG" 2>&1 &
+  SDK_PID=$!
+fi
+
+wait_for_topic_message() {
+  local topic="$1"
+  local timeout="$2"
+  local start=$SECONDS
+  while (( SECONDS - start < timeout )); do
+    if timeout 5 ros2 topic echo "$topic" --once >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
 
 wait_for_topic() {
   local topic="$1"
@@ -193,10 +239,12 @@ wait_for_service() {
   return 1
 }
 
-wait_for_topic /depth_cam/depth_registered/points 30 || die "点云话题未出现，查看 $CAMERA_LOG"
-wait_for_topic /depth_cam/rgb/image_raw 30 || die "RGB 话题未出现，查看 $CAMERA_LOG"
-wait_for_topic /servo_controller 30 || die "舵机控制话题未出现，查看 $SDK_LOG"
-wait_for_service /kinematics/set_pose_target 30 || die "IK 服务未出现，查看 $SDK_LOG"
+if ! (( DRY_RUN == 1 && DO_CAPTURE == 0 )); then
+  wait_for_topic_message /depth_cam/depth_registered/points 30 || die "点云话题无数据，查看 $CAMERA_LOG"
+  wait_for_topic_message /depth_cam/rgb/image_raw 30 || die "RGB 话题无数据，查看 $CAMERA_LOG"
+  wait_for_topic /servo_controller 30 || die "舵机控制话题未出现，查看 $SDK_LOG"
+  wait_for_service /kinematics/set_pose_target 30 || die "IK 服务未出现，查看 $SDK_LOG"
+fi
 
 publish() {
   local message="$1"
@@ -248,11 +296,18 @@ PCD=$(cd "$(dirname "$PCD")" && pwd)/$(basename "$PCD")
 print "点云：$PCD"
 
 step "运行分割和 GPD"
-(cd "$REPO" && "$BRIDGE/run_grasp.sh" --pcd "$PCD" --num 5)
-[[ -s "$CSV" ]] || die "未生成抓取结果：$CSV"
+(cd "$REPO" && "$BRIDGE/run_grasp.sh" \
+  --pcd "$PCD" \
+  --num 5 \
+  --config "$TEMP_CFG" \
+  --visualizer "$TEMP_VIS" \
+  --csv "$RESULT_DIR/grasps.csv" \
+  --out-png "$RESULT_DIR/grasp_best.png")
+CSV="$RESULT_DIR/grasps.csv"
+[[ -f "$CSV" ]] || die "未生成抓取结果：$CSV"
 
 step "坐标变换、候选筛选和 IK"
-python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$DRY_RUN" "$AUTO_YES" <<'PY'
+python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$DRY_RUN" "$AUTO_YES" "$([[ $DRY_RUN -eq 1 && $DO_CAPTURE -eq 0 ]] && echo 1 || echo 0)" <<'PY'
 import math
 import os
 import re
@@ -270,6 +325,7 @@ grasp_index = int(sys.argv[4])
 object_width = float(sys.argv[5])
 dry_run = int(sys.argv[6])
 auto_yes = int(sys.argv[7])
+offline = int(sys.argv[8])
 bridge = repo / "aurora930_ros2_pcd_bridge"
 sys.path.insert(0, str(bridge))
 from gpd_pose_to_arm import (  # noqa: E402
@@ -357,10 +413,13 @@ for i in indices:
         print("  跳过：" + "；".join(reasons))
         continue
 
-    pulse, raw = call_ik(pos, pitch)
-    if pulse is None:
-        print("  跳过：IK 无解或 pulse 格式异常")
-        continue
+    if offline:
+        pulse = None
+    else:
+        pulse, raw = call_ik(pos, pitch)
+        if pulse is None:
+            print("  跳过：IK 无解或 pulse 格式异常")
+            continue
     selected = {
         "index": i,
         "position": [float(x) for x in pos],
@@ -379,7 +438,10 @@ print("\n选中候选：%d" % selected["index"])
 print("目标位置：x=%.4f y=%.4f z=%.4f" % tuple(selected["position"]))
 print("pitch=%.1f°, yaw=%.1f°, roll_lost=%.1f°" %
       (selected["pitch"], selected["yaw"], selected["roll"]))
-print("pulse 映射：servo6,5,4,3,2 = %s" % selected["pulse"])
+if selected["pulse"] is None:
+    print("offline：跳过 IK 和舵机动作")
+else:
+    print("pulse 映射：servo6,5,4,3,2 = %s" % selected["pulse"])
 
 if dry_run:
     print("dry-run：跳过真实机械臂动作")
