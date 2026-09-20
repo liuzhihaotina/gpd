@@ -229,13 +229,13 @@ if (( DO_CAPTURE == 1 )); then
   (( capture_status == 0 || capture_status == 124 )) || die "点云采集失败，查看 $CAPTURE_LOG"
 
   PCD=$(find "$PCD_DIR" -maxdepth 1 -type f -name '*.pcd' ! -name '*_raw.pcd' \
-    -newermt "@$capture_start" -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n1 | cut -d' ' -f2-)
+    -newermt "@$capture_start" -printf '%T@ %p\n' 2>/dev/null | sort -nr | sed -n '1p' | cut -d' ' -f2-)
   [[ -n "$PCD" && -f "$PCD" ]] || die "未找到新 PCD，查看 $CAPTURE_LOG"
 else
   step "跳过采集，使用已有点云"
   if [[ -z "$PCD" ]]; then
     PCD=$(find "$PCD_DIR" -maxdepth 1 -type f -name '*.pcd' ! -name '*_raw.pcd' \
-      -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -n1 | cut -d' ' -f2-)
+      -printf '%T@ %p\n' 2>/dev/null | sort -nr | sed -n '1p' | cut -d' ' -f2-)
   fi
   [[ -n "$PCD" && -f "$PCD" ]] || die "没有可用 PCD：$PCD_DIR"
 fi
