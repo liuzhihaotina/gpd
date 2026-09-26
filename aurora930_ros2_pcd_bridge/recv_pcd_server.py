@@ -8,7 +8,7 @@
     python3 recv_pcd_server.py [--dir DIR] [--port PORT]
 默认存到 /ws/aurora930_ros2_pcd_bridge/pcd，端口 8099。
 
-机械臂侧推送（把 <本机IP> 换成容器 IP，如 192.168.31.194）：
+机械臂侧推送（把 <本机IP> 换成容器 IP，如 192.168.1.45）：
     curl -T /home/ubuntu/gpd/aurora930_ros2_pcd_bridge/pcd/aurora930_XXX.pcd \
         http://<本机IP>:8099/aurora930_XXX.pcd
     curl -T /home/ubuntu/gpd/aurora930_ros2_pcd_bridge/pcd/aurora930_XXX.png \
