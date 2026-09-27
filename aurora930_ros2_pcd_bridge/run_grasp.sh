@@ -11,6 +11,15 @@
 #   ./run_grasp.sh --pcd FILE      # 跳过采集, 用指定的已有 PCD 跑后半程
 #   ./run_grasp.sh --no-capture    # 跳过采集, 用 pcd/ 目录里最新的一帧
 #   ./run_grasp.sh --num 3         # 可视化画前 3 个抓取 (默认 1 个最优)
+#   ./run_grasp.sh --relaxed        # 白布/低凸起物体：放宽分割阈值
+#   ./run_grasp.sh --obj-min-height 0.005 --min-pts 5
+#
+# 分割参数（单位：米；--relaxed 是快捷预设）：
+#   --obj-min-height M   物体高于桌面的最小高度，默认 0.008
+#   --obj-max-height M   物体高于桌面的最大高度，默认 0.080
+#   --max-object-size M  候选最大尺寸，默认 0.060
+#   --min-pts N          候选最少点数，默认 10
+#   --plane-thresh M     桌面 RANSAC 距离阈值，默认 0.006
 #
 # 依赖: ROS2 已 source、相机驱动已在另一个终端启动、GPD 已编译 (build/detect_grasps)
 # =============================================================================
@@ -36,11 +45,27 @@ CROP_Z_MAX=0.80
 PCD=""
 DO_CAPTURE=1
 NUM_GRASPS=1
+OBJ_MIN_HEIGHT=0.008
+OBJ_MAX_HEIGHT=0.080
+MAX_OBJECT_SIZE=0.060
+MIN_PTS=10
+PLANE_THRESH=0.006
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --pcd)        PCD="$2"; DO_CAPTURE=0; shift 2 ;;
     --no-capture) DO_CAPTURE=0; shift ;;
     --num)        NUM_GRASPS="$2"; shift 2 ;;
+    --relaxed)
+      OBJ_MIN_HEIGHT=0.005
+      OBJ_MAX_HEIGHT=0.120
+      MAX_OBJECT_SIZE=0.100
+      MIN_PTS=5
+      shift ;;
+    --obj-min-height)  OBJ_MIN_HEIGHT="$2"; shift 2 ;;
+    --obj-max-height)  OBJ_MAX_HEIGHT="$2"; shift 2 ;;
+    --max-object-size) MAX_OBJECT_SIZE="$2"; shift 2 ;;
+    --min-pts)         MIN_PTS="$2"; shift 2 ;;
+    --plane-thresh)    PLANE_THRESH="$2"; shift 2 ;;
     --config)     CFG="$2"; shift 2 ;;
     --visualizer) VIS_PY="$2"; shift 2 ;;
     --csv)        CSV="$2"; shift 2 ;;
@@ -68,21 +93,37 @@ else
   step "1/5 跳过采集"
 fi
 
-# 没指定 --pcd 就用目录里最新的一帧 (排除 *_raw.pcd)
+# 没指定 --pcd 就按文件修改时间找最新的一帧 (排除 *_raw.pcd)。
+# 使用 sed 而不是 head，避免 set -o pipefail 下上游收到 SIGPIPE。
 if [[ -z "$PCD" ]]; then
-  PCD=$(ls -t "$PCD_DIR"/*.pcd 2>/dev/null | grep -v '_raw\.pcd$' | head -n1) \
-    || die "$PCD_DIR 里没有 .pcd 文件"
+  PCD=$(
+    find "$PCD_DIR" \
+      -maxdepth 1 \
+      -type f \
+      -name '*.pcd' \
+      ! -name '*_raw.pcd' \
+      -printf '%T@\t%p\n' 2>/dev/null |
+    sort -nr |
+    sed -n '1p' |
+    cut -f2-
+  )
 fi
-[[ -f "$PCD" ]] || die "点云文件不存在: $PCD"
+[[ -n "$PCD" && -f "$PCD" ]] || die "$PCD_DIR 里没有可用 .pcd 文件"
 PCD=$(cd "$(dirname "$PCD")" && pwd)/$(basename "$PCD")  # 转绝对路径 (GPD 在 build/ 下跑)
 echo "使用点云: $PCD"
 
 # ---- 2. 分割定位物体, 拿到 workspace ---------------------------------------
 step "2/5 分割点云, 定位可抓取物体"
 # --emit-workspace: stdout 只吐 6 个数字, 其余日志走 stderr (直接透传给你看)
-if ! WS=$(python3 "$SEG_PY" "$PCD" --emit-workspace); then
-  die "分割没找到合适物体。手动放宽再试, 例如:
-       python3 $SEG_PY \"$PCD\" --obj-min-height 0.005 --max-object-size 0.10 --min-pts 5"
+if ! WS=$(python3 "$SEG_PY" "$PCD" \
+  --emit-workspace \
+  --obj-min-height "$OBJ_MIN_HEIGHT" \
+  --obj-max-height "$OBJ_MAX_HEIGHT" \
+  --max-object-size "$MAX_OBJECT_SIZE" \
+  --min-pts "$MIN_PTS" \
+  --plane-thresh "$PLANE_THRESH"); then
+  die "分割没找到合适物体。当前参数: obj-min-height=$OBJ_MIN_HEIGHT obj-max-height=$OBJ_MAX_HEIGHT max-object-size=$MAX_OBJECT_SIZE min-pts=$MIN_PTS plane-thresh=$PLANE_THRESH
+       可尝试加 --relaxed，或手动调整分割参数。"
 fi
 echo "锁定物体 workspace = $WS"
 read -r X0 X1 Y0 Y1 Z0 Z1 <<< "$WS"
