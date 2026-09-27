@@ -78,10 +78,15 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# 最终输出路径固定保留；auto workspace 的 trial CSV 只放临时目录。
+FINAL_CSV="$CSV"
+
 # ---- 本次运行使用临时副本，避免污染仓库配置 -------------------------------
 RUN_TMP=""
+FINAL_TMP=""
 cleanup() {
   [[ -n "$RUN_TMP" && -d "$RUN_TMP" ]] && rm -rf "$RUN_TMP"
+  [[ -n "$FINAL_TMP" && -f "$FINAL_TMP" ]] && rm -f "$FINAL_TMP"
 }
 trap cleanup EXIT
 RUN_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gpd-run.XXXXXX")
@@ -192,7 +197,7 @@ if (( AUTO_WORKSPACE == 1 )); then
     "$(awk -v x0="$BASE_X0" -v x1="$BASE_X1" -v y0="$BASE_Y0" -v y1="$BASE_Y1" -v z0="$BASE_Z0" -v z1="$BASE_Z1" 'BEGIN { printf "%.3f %.3f %.3f %.3f %.3f %.3f", x0,x1,y0-0.05,y1+0.05,z0-0.06,z1+0.15 }')"
   )
   selected_ws=""
-  selected_csv="$RUN_TMP/grasps.csv"
+  selected_csv=""
   index=0
   for candidate in "${workspace_candidates[@]}"; do
     index=$((index + 1))
@@ -205,23 +210,32 @@ if (( AUTO_WORKSPACE == 1 )); then
     echo "    grasp candidates=$trial_count"
     if (( trial_count > 0 )); then
       selected_ws="$candidate"
-      cp "$trial_csv" "$selected_csv"
+      selected_csv="$trial_csv"
       break
     fi
   done
   [[ -n "$selected_ws" ]] || die "自动 workspace 搜索未找到抓取候选。请检查 PCD。"
   WS="$selected_ws"
-  CSV="$selected_csv"
   write_workspace "$WS"
   echo "选中 workspace: $WS"
 else
   write_workspace "$WS"
-  run_gpd "$CFG" "$CSV" || true
+  selected_csv="$RUN_TMP/grasps-single.csv"
+  run_gpd "$CFG" "$selected_csv" || true
 fi
 
-[[ -s "$CSV" ]] || die "GPD 没输出抓取。多半是物体点太稀 / workspace 太紧。
+[[ -n "$selected_csv" && -s "$selected_csv" ]] || die "GPD 没输出抓取。多半是物体点太稀 / workspace 太紧。
        看上面 detect_grasps 的日志, 或重采一帧 (物体离相机近一点)。"
-N=$(($(wc -l < "$CSV") - 1))
+N=$(($(wc -l < "$selected_csv") - 1))
+(( N > 0 )) || die "GPD 输出中没有抓取记录；保留原有结果不覆盖。"
+
+# 成功后才原子替换最终 CSV；失败流程不会覆盖上一次有效结果。
+mkdir -p "$(dirname "$FINAL_CSV")"
+FINAL_TMP="${FINAL_CSV}.tmp.$$"
+cp "$selected_csv" "$FINAL_TMP"
+mv -f "$FINAL_TMP" "$FINAL_CSV"
+FINAL_TMP=""
+CSV="$FINAL_CSV"
 echo "检测到 $N 个抓取, 已存 $CSV"
 
 # ---- 5. 出可视化图 ----------------------------------------------------------
