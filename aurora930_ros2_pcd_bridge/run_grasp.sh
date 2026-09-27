@@ -75,6 +75,24 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# ---- 本次运行使用临时副本，避免污染仓库配置 -------------------------------
+RUN_TMP=""
+cleanup() {
+  [[ -n "$RUN_TMP" && -d "$RUN_TMP" ]] && rm -rf "$RUN_TMP"
+}
+trap cleanup EXIT
+RUN_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gpd-run.XXXXXX")
+cp "$CFG" "$RUN_TMP/aurora930_params.cfg"
+cp "$VIS_PY" "$RUN_TMP/visualize_grasps.py"
+# 临时 cfg 使用绝对资源路径；GPD 从 build/ 运行。
+sed -i \
+  -e "s#^hand_geometry_filename = .*#hand_geometry_filename = $REPO/cfg/hand_geometry.cfg#" \
+  -e "s#^image_geometry_filename = .*#image_geometry_filename = $REPO/cfg/image_geometry_15channels.cfg#" \
+  -e "s#^weights_file = .*#weights_file = $REPO/models/lenet/15channels/params/#" \
+  "$RUN_TMP/aurora930_params.cfg"
+CFG="$RUN_TMP/aurora930_params.cfg"
+VIS_PY="$RUN_TMP/visualize_grasps.py"
+
 step() { echo -e "\n\033[1;36m==> $*\033[0m"; }
 die()  { echo -e "\033[1;31m[错误] $*\033[0m" >&2; exit 1; }
 
@@ -133,7 +151,7 @@ step "3/5 更新本次运行配置"
 sed -i "s/^workspace = .*/workspace = $WS/" "$CFG"
 sed -i "s/^workspace_grasps = .*/workspace_grasps = $WS/" "$CFG"
 sed -i "s/^WORKSPACE = .*/WORKSPACE = ($X0, $X1, $Y0, $Y1, $Z0, $Z1)/" "$VIS_PY"
-echo "已同步临时配置: $CFG, $VIS_PY"
+echo "已写入临时配置: $CFG, $VIS_PY"
 
 # ---- 4. 跑 GPD, 导出抓取位姿 CSV -------------------------------------------
 step "4/5 GPD 抓取检测"
