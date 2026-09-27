@@ -12,6 +12,7 @@
 #   ./run_grasp.sh --no-capture    # 跳过采集, 用 pcd/ 目录里最新的一帧
 #   ./run_grasp.sh --num 3         # 可视化画前 3 个抓取 (默认 1 个最优)
 #   ./run_grasp.sh --relaxed        # 白布/低凸起物体：放宽分割阈值
+#   ./run_grasp.sh --auto-workspace # 自动扩大 workspace，选首个有抓取的范围
 #   ./run_grasp.sh --obj-min-height 0.005 --min-pts 5
 #
 # 分割参数（单位：米；--relaxed 是快捷预设）：
@@ -45,6 +46,7 @@ CROP_Z_MAX=0.80
 PCD=""
 DO_CAPTURE=1
 NUM_GRASPS=1
+AUTO_WORKSPACE=0
 OBJ_MIN_HEIGHT=0.008
 OBJ_MAX_HEIGHT=0.080
 MAX_OBJECT_SIZE=0.060
@@ -55,6 +57,7 @@ while [[ $# -gt 0 ]]; do
     --pcd)        PCD="$2"; DO_CAPTURE=0; shift 2 ;;
     --no-capture) DO_CAPTURE=0; shift ;;
     --num)        NUM_GRASPS="$2"; shift 2 ;;
+    --auto-workspace) AUTO_WORKSPACE=1; shift ;;
     --relaxed)
       OBJ_MIN_HEIGHT=0.005
       OBJ_MAX_HEIGHT=0.120
@@ -153,12 +156,69 @@ sed -i "s/^workspace_grasps = .*/workspace_grasps = $WS/" "$CFG"
 sed -i "s/^WORKSPACE = .*/WORKSPACE = ($X0, $X1, $Y0, $Y1, $Z0, $Z1)/" "$VIS_PY"
 echo "已写入临时配置: $CFG, $VIS_PY"
 
-# ---- 4. 跑 GPD, 导出抓取位姿 CSV -------------------------------------------
-step "4/5 GPD 抓取检测"
-[[ -x "$DETECT" ]] || die "GPD 未编译: $DETECT (先 cd build && cmake .. && make -j)"
-mkdir -p "$(dirname "$CSV")"
-# detect_grasps 用相对路径找 ../cfg 和 ../models, 所以在 build/ 下跑
-( cd "$REPO/build" && GPD_GRASP_CSV="$CSV" "$DETECT" "$CFG" "$PCD" )
+run_gpd() {
+  local cfg="$1"
+  local out_csv="$2"
+  rm -f "$out_csv"
+  set +e
+  ( cd "$REPO/build" && GPD_GRASP_CSV="$out_csv" "$DETECT" "$cfg" "$PCD" )
+  local rc=$?
+  set -e
+  [[ -f "$out_csv" ]] || : > "$out_csv"
+  return "$rc"
+}
+
+workspace_volume() {
+  awk -v x0="$1" -v x1="$2" -v y0="$3" -v y1="$4" -v z0="$5" -v z1="$6" \
+    'BEGIN { printf "%.9f", (x1-x0)*(y1-y0)*(z1-z0) }'
+}
+
+write_workspace() {
+  local ws="$1"
+  read -r WX0 WX1 WY0 WY1 WZ0 WZ1 <<< "$ws"
+  sed -i "s/^workspace = .*/workspace = $ws/" "$CFG"
+  sed -i "s/^workspace_grasps = .*/workspace_grasps = $ws/" "$CFG"
+  sed -i "s/^WORKSPACE = .*/WORKSPACE = ($WX0, $WX1, $WY0, $WY1, $WZ0, $WZ1)/" "$VIS_PY"
+}
+
+if (( AUTO_WORKSPACE == 1 )); then
+  step "4/5 自动搜索 workspace"
+  read -r BASE_X0 BASE_X1 BASE_Y0 BASE_Y1 BASE_Z0 BASE_Z1 <<< "$WS"
+  workspace_candidates=(
+    "$WS"
+    "$(awk -v x0="$BASE_X0" -v x1="$BASE_X1" -v y0="$BASE_Y0" -v y1="$BASE_Y1" -v z0="$BASE_Z0" -v z1="$BASE_Z1" 'BEGIN { printf "%.3f %.3f %.3f %.3f %.3f %.3f", x0,x1,y0,y1,z0-0.02,z1+0.05 }')"
+    "$(awk -v x0="$BASE_X0" -v x1="$BASE_X1" -v y0="$BASE_Y0" -v y1="$BASE_Y1" -v z0="$BASE_Z0" -v z1="$BASE_Z1" 'BEGIN { printf "%.3f %.3f %.3f %.3f %.3f %.3f", x0,x1,y0,y1,z0-0.04,z1+0.10 }')"
+    "$(awk -v x0="$BASE_X0" -v x1="$BASE_X1" -v y0="$BASE_Y0" -v y1="$BASE_Y1" -v z0="$BASE_Z0" -v z1="$BASE_Z1" 'BEGIN { printf "%.3f %.3f %.3f %.3f %.3f %.3f", x0,x1,y0,y1,z0-0.06,z1+0.15 }')"
+    "$(awk -v x0="$BASE_X0" -v x1="$BASE_X1" -v y0="$BASE_Y0" -v y1="$BASE_Y1" -v z0="$BASE_Z0" -v z1="$BASE_Z1" 'BEGIN { printf "%.3f %.3f %.3f %.3f %.3f %.3f", x0,x1,y0-0.05,y1+0.05,z0-0.06,z1+0.15 }')"
+  )
+  selected_ws=""
+  selected_csv="$RUN_TMP/grasps.csv"
+  index=0
+  for candidate in "${workspace_candidates[@]}"; do
+    index=$((index + 1))
+    write_workspace "$candidate"
+    trial_csv="$RUN_TMP/grasps-$index.csv"
+    echo "  [$index/${#workspace_candidates[@]}] workspace=$candidate"
+    run_gpd "$CFG" "$trial_csv" || true
+    trial_count=$(($(wc -l < "$trial_csv") - 1))
+    (( trial_count < 0 )) && trial_count=0
+    echo "    grasp candidates=$trial_count"
+    if (( trial_count > 0 )); then
+      selected_ws="$candidate"
+      cp "$trial_csv" "$selected_csv"
+      break
+    fi
+  done
+  [[ -n "$selected_ws" ]] || die "自动 workspace 搜索未找到抓取候选。请检查 PCD。"
+  WS="$selected_ws"
+  CSV="$selected_csv"
+  write_workspace "$WS"
+  echo "选中 workspace: $WS"
+else
+  write_workspace "$WS"
+  run_gpd "$CFG" "$CSV" || true
+fi
+
 [[ -s "$CSV" ]] || die "GPD 没输出抓取。多半是物体点太稀 / workspace 太紧。
        看上面 detect_grasps 的日志, 或重采一帧 (物体离相机近一点)。"
 N=$(($(wc -l < "$CSV") - 1))
