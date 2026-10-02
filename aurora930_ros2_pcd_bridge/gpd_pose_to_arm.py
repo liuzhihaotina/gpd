@@ -30,6 +30,7 @@
 依赖: numpy, pyyaml (纯离线, 不依赖 ROS)。
 """
 import argparse
+import json
 import math
 import sys
 
@@ -184,14 +185,40 @@ def main():
                          "与 --endpoint 二选一")
     ap.add_argument("--index", type=int, default=-1,
                     help="只转第几个抓取(默认 -1 = 全部)")
-    ap.add_argument("--object-width", type=float, default=0.037,
-                    help="目标物体宽度(m), 用于判断夹爪张宽是否够. 默认 0.037 = 3.7cm 木块")
+    ap.add_argument("--object-width", default="auto",
+                    help="目标物体宽度(m)；auto=从 --object-metadata 估计。默认 auto")
+    ap.add_argument("--object-metadata",
+                    help="segment_object.py 输出的 object.json，含 bbox size/estimated_width")
+    ap.add_argument("--width-margin", type=float, default=0.003,
+                    help="自动估计物体宽度的安全余量(m)，默认 0.003")
     ap.add_argument("--max-yaw", type=float, default=45.0,
                     help="2号舵机可达的 |yaw| 上限(deg)，指夹爪开口方向相对前方的偏转。"
                          "方形物体 90° 对称，折叠到 ±45° 后判断。默认 45°")
     ap.add_argument("--min-pitch", type=float, default=45.0,
                     help="最小接近俯仰(deg). 太小=侧向插入, 容易撞到物体或桌面")
     args = ap.parse_args()
+
+    object_width = None
+    width_source = "none"
+    if args.object_width.lower() != "auto":
+        try:
+            object_width = float(args.object_width)
+        except ValueError:
+            ap.error("--object-width 必须是米数值或 auto")
+        if object_width <= 0:
+            ap.error("--object-width 必须大于 0")
+        width_source = "manual"
+    elif args.object_metadata:
+        try:
+            with open(args.object_metadata) as f:
+                metadata = json.load(f)
+            estimated = float(metadata["estimated_width"])
+            if estimated <= 0:
+                raise ValueError("estimated_width <= 0")
+            object_width = estimated + args.width_margin
+            width_source = f"auto({estimated:.3f}m + margin {args.width_margin:.3f}m)"
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            ap.error(f"读取 --object-metadata 失败: {exc}")
 
     hand2cam = load_matrix_yaml(args.camera_info, key="hand2cam_tf_matrix")
 
@@ -214,7 +241,12 @@ def main():
         grasps = grasps[args.index:args.index + 1]
 
     print(f"变换链: T_{frame_name} = endpoint @ hand2cam @ T_cam_grasp")
-    print(f"手眼矩阵平移(相机相对末端): {hand2cam[:3, 3].round(4)}\n")
+    print(f"手眼矩阵平移(相机相对末端): {hand2cam[:3, 3].round(4)}")
+    if object_width is None:
+        print("物体宽度: auto 未提供 metadata，宽度检查降级为警告")
+    else:
+        print(f"物体宽度检查: {object_width * 1000:.1f} mm ({width_source})")
+    print()
 
     for i, g in enumerate(grasps):
         idx = int(g["index"]) if "index" in g.dtype.names else i
@@ -243,8 +275,10 @@ def main():
         #  3. pitch 太小 = 侧向插入, 容易先撞到物体侧面（实测 59.8° 撞, 70.6° 安全）
         width_mm = g["grasp_width"] * 1000
         reasons = []
-        if g["grasp_width"] < args.object_width:
-            reasons.append(f"width {width_mm:.1f}mm < 物体 {args.object_width*1000:.0f}mm(夹爪比物体窄, 会撞)")
+        if object_width is not None and g["grasp_width"] < object_width:
+            reasons.append(f"width {width_mm:.1f}mm < 物体 {object_width*1000:.0f}mm(夹爪比物体窄, 会撞)")
+        elif object_width is None:
+            print(f"  \033[1;33m[警告]\033[0m 未知物体宽度，跳过 width 硬拒绝：grasp width={width_mm:.1f}mm")
         if abs(r["yaw_deg"]) > args.max_yaw:
             reasons.append(f"|yaw| {abs(r['yaw_deg']):.0f}° > {args.max_yaw:.0f}°(2号舵机转不到)")
         if r["pitch_deg"] < args.min_pitch:

@@ -14,6 +14,7 @@
 #   ./run_grasp.sh --relaxed        # 白布/低凸起物体：放宽分割阈值
 #   ./run_grasp.sh --auto-workspace # 自动扩大 workspace，选首个有抓取的范围
 #   ./run_grasp.sh --obj-min-height 0.005 --min-pts 5
+#   ./run_grasp.sh --metadata FILE # 保存本次分割物体尺寸 metadata
 #
 # 分割参数（单位：米；--relaxed 是快捷预设）：
 #   --obj-min-height M   物体高于桌面的最小高度，默认 0.008
@@ -21,6 +22,7 @@
 #   --max-object-size M  候选最大尺寸，默认 0.060
 #   --min-pts N          候选最少点数，默认 10
 #   --plane-thresh M     桌面 RANSAC 距离阈值，默认 0.006
+#   --metadata FILE      保存本次物体 bbox/估计宽度 JSON
 #
 # 依赖: ROS2 已 source、相机驱动已在另一个终端启动、GPD 已编译 (build/detect_grasps)
 # =============================================================================
@@ -36,6 +38,7 @@ SEG_PY="$BRIDGE/segment_object.py"
 DETECT="$REPO/build/detect_grasps"
 CSV="$REPO/gpd_screenshots/grasps.csv"
 OUT_PNG="$REPO/gpd_screenshots/grasp_best.png"
+OBJECT_METADATA="$REPO/gpd_screenshots/object.json"
 
 # ---- 采集时的滤波参数 (稀疏点云友好: 细体素, 不剥平面, 分割脚本负责去桌面) ----
 VOXEL_LEAF=0.002
@@ -73,6 +76,7 @@ while [[ $# -gt 0 ]]; do
     --visualizer) VIS_PY="$2"; shift 2 ;;
     --csv)        CSV="$2"; shift 2 ;;
     --out-png)    OUT_PNG="$2"; shift 2 ;;
+    --metadata)   OBJECT_METADATA="$2"; shift 2 ;;
     -h|--help)    grep '^#' "$0" | sed 's/^# \?//'; exit 0 ;;
     *) echo "未知参数: $1 (用 --help 看用法)"; exit 1 ;;
   esac
@@ -137,6 +141,7 @@ fi
 [[ -n "$PCD" && -f "$PCD" ]] || die "$PCD_DIR 里没有可用 .pcd 文件"
 PCD=$(cd "$(dirname "$PCD")" && pwd)/$(basename "$PCD")  # 转绝对路径 (GPD 在 build/ 下跑)
 echo "使用点云: $PCD"
+mkdir -p "$(dirname "$OBJECT_METADATA")"
 
 # ---- 2. 分割定位物体, 拿到 workspace ---------------------------------------
 step "2/5 分割点云, 定位可抓取物体"
@@ -147,7 +152,8 @@ if ! WS=$(python3 "$SEG_PY" "$PCD" \
   --obj-max-height "$OBJ_MAX_HEIGHT" \
   --max-object-size "$MAX_OBJECT_SIZE" \
   --min-pts "$MIN_PTS" \
-  --plane-thresh "$PLANE_THRESH"); then
+  --plane-thresh "$PLANE_THRESH" \
+  --emit-metadata "$OBJECT_METADATA"); then
   die "分割没找到合适物体。当前参数: obj-min-height=$OBJ_MIN_HEIGHT obj-max-height=$OBJ_MAX_HEIGHT max-object-size=$MAX_OBJECT_SIZE min-pts=$MIN_PTS plane-thresh=$PLANE_THRESH
        可尝试加 --relaxed，或手动调整分割参数。"
 fi

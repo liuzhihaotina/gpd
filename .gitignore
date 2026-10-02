@@ -63,3 +63,4 @@ models/lenet/3channels/
 *.tmp
 *.bak
 .opencode
+docs/真机/tmp

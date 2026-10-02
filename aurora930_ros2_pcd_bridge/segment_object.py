@@ -16,6 +16,7 @@ Why plane-residual instead of Z-axis slicing:
   table surface, giving SNR ~18x for a 37 mm block.
 """
 import argparse
+import json
 import sys
 import numpy as np
 
@@ -48,6 +49,8 @@ P.add_argument("--depth-max", type=float, default=0.80,
 # ---- output ----
 P.add_argument("--emit-workspace", action="store_true",
                help="print ONLY the 6 workspace numbers to stdout (logs -> stderr)")
+P.add_argument("--emit-metadata", type=str,
+               help="write chosen object bbox/size metadata as JSON")
 ARGS = P.parse_args()
 PCD = ARGS.pcd
 
@@ -261,6 +264,23 @@ def main():
           f"{lo2[2]:.3f} {hi2[2]:.3f}")
     log("\nGPD workspace (with 5 cm padding):")
     log(f"workspace = {ws}")
+    if ARGS.emit_metadata:
+        metadata = {
+            "schema": "gpd-object-metadata-v1",
+            "points": int(n),
+            "center": [float(v) for v in center],
+            "bbox_min": [float(v) for v in lo],
+            "bbox_max": [float(v) for v in hi],
+            "size": [float(v) for v in size],
+            "workspace": [float(lo2[0]), float(hi2[0]), float(lo2[1]),
+                          float(hi2[1]), float(lo2[2]), float(hi2[2])],
+            "estimated_width": float(max(size[0], size[1])),
+        }
+        metadata_path = ARGS.emit_metadata
+        with open(metadata_path, "w") as f:
+            json.dump(metadata, f, indent=2)
+            f.write("\n")
+        log(f"object metadata = {metadata_path}")
     if ARGS.emit_workspace:
         print(ws)
 

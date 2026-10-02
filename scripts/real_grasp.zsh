@@ -49,7 +49,8 @@ STOP_ROS=1
 KEEP_ROS=0
 PCD=""
 GRASP_INDEX=-1
-OBJECT_WIDTH="0.037"
+OBJECT_WIDTH="auto"
+WIDTH_MARGIN="0.003"
 CAPTURE_TIMEOUT=45
 DO_PULL=1
 
@@ -81,8 +82,11 @@ while (( $# > 0 )); do
       (( $# >= 2 )) || die "--grasp-index 缺少编号"
       GRASP_INDEX="$2"; shift 2 ;;
     --object-width)
-      (( $# >= 2 )) || die "--object-width 缺少数值"
+      (( $# >= 2 )) || die "--object-width 缺少数值或 auto"
       OBJECT_WIDTH="$2"; shift 2 ;;
+    --width-margin)
+      (( $# >= 2 )) || die "--width-margin 缺少米数值"
+      WIDTH_MARGIN="$2"; shift 2 ;;
     --capture-timeout)
       (( $# >= 2 )) || die "--capture-timeout 缺少秒数"
       CAPTURE_TIMEOUT="$2"; shift 2 ;;
@@ -302,12 +306,13 @@ step "运行分割和 GPD"
   --config "$TEMP_CFG" \
   --visualizer "$TEMP_VIS" \
   --csv "$RESULT_DIR/grasps.csv" \
-  --out-png "$RESULT_DIR/grasp_best.png")
+  --out-png "$RESULT_DIR/grasp_best.png" \
+  --metadata "$RESULT_DIR/object.json")
 CSV="$RESULT_DIR/grasps.csv"
 [[ -f "$CSV" ]] || die "未生成抓取结果：$CSV"
 
 step "坐标变换、候选筛选和 IK"
-python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$DRY_RUN" "$AUTO_YES" "$([[ $DRY_RUN -eq 1 && $DO_CAPTURE -eq 0 ]] && echo 1 || echo 0)" <<'PY'
+python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$WIDTH_MARGIN" "$DRY_RUN" "$AUTO_YES" "$([[ $DRY_RUN -eq 1 && $DO_CAPTURE -eq 0 ]] && echo 1 || echo 0)" <<'PY'
 import math
 import os
 import re
@@ -322,10 +327,11 @@ repo = Path(sys.argv[1])
 csv_path = Path(sys.argv[2])
 camera_info = Path(sys.argv[3])
 grasp_index = int(sys.argv[4])
-object_width = float(sys.argv[5])
-dry_run = int(sys.argv[6])
-auto_yes = int(sys.argv[7])
-offline = int(sys.argv[8])
+object_width_arg = sys.argv[5]
+width_margin = float(sys.argv[6])
+dry_run = int(sys.argv[7])
+auto_yes = int(sys.argv[8])
+offline = int(sys.argv[9])
 bridge = repo / "aurora930_ros2_pcd_bridge"
 sys.path.insert(0, str(bridge))
 from gpd_pose_to_arm import (  # noqa: E402
@@ -335,6 +341,31 @@ from gpd_pose_to_arm import (  # noqa: E402
     load_matrix_yaml,
     quat_to_matrix,
 )
+
+
+def resolve_object_width():
+    if object_width_arg.lower() != "auto":
+        value = float(object_width_arg)
+        if value <= 0:
+            raise SystemExit("--object-width 必须大于 0")
+        return value, "manual"
+    metadata_path = repo / "gpd-run-results"
+    candidates = sorted(metadata_path.glob("*/object.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if not candidates:
+        print("警告：未找到 object.json，跳过物体宽度硬拒绝")
+        return None, "unknown"
+    try:
+        import json
+        data = json.loads(candidates[0].read_text())
+        estimated = float(data["estimated_width"])
+        return estimated + width_margin, f"auto {estimated:.3f}m + margin {width_margin:.3f}m"
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        print(f"警告：读取物体尺寸失败，跳过物体宽度硬拒绝：{exc}")
+        return None, "unknown"
+
+
+object_width, width_source = resolve_object_width()
+print("物体宽度：", "unknown（仅警告）" if object_width is None else f"{object_width * 1000:.1f}mm ({width_source})")
 
 endpoint = quat_to_matrix(
     0.13112335668766778,
@@ -395,8 +426,10 @@ for i in indices:
     reasons = []
     if not 0.08 <= float(pos[2]) <= 0.15:
         reasons.append("z 不在 0.08~0.15m")
-    if width < object_width:
-        reasons.append("抓取宽度小于物体宽度")
+    if object_width is not None and width < object_width:
+        reasons.append(f"抓取宽度 {width * 1000:.1f}mm < 所需 {object_width * 1000:.1f}mm")
+    elif object_width is None:
+        print(f"  警告：未知物体宽度，跳过 width 硬拒绝；grasp width={width * 1000:.1f}mm")
     if abs(yaw) > 45.0:
         reasons.append("yaw 超过 45 度")
     if pitch < 45.0:
