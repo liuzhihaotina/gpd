@@ -20,7 +20,12 @@
 #   --no-capture          使用 pcd 目录最新点云
 #   --pcd FILE            使用指定点云
 #   --grasp-index N       只使用指定抓取候选
-#   --object-width M      物体宽度，单位米，默认 0.037
+#   --object-width M      物体宽度，单位米，默认 auto
+#   --width-margin M      自动宽度安全余量，默认 0.003m
+#   --strict-pitch        严格拒绝 IK 实际 pitch 偏离请求值（默认开启）
+#   --no-strict-pitch     关闭严格 pitch 检查（不建议真机使用）
+#   --max-pitch-error D   允许 IK pitch 误差，默认 3°
+#   --arm-pitch D         覆盖 GPD pitch，使用 ArmPi 可达俯仰角
 #   --capture-timeout N   采集超时秒数，默认 45
 #   --no-pull             跳过 git pull
 
@@ -51,6 +56,9 @@ PCD=""
 GRASP_INDEX=-1
 OBJECT_WIDTH="auto"
 WIDTH_MARGIN="0.003"
+STRICT_PITCH=1
+MAX_PITCH_ERROR=3.0
+ARM_PITCH="auto"
 CAPTURE_TIMEOUT=45
 DO_PULL=1
 
@@ -87,6 +95,14 @@ while (( $# > 0 )); do
     --width-margin)
       (( $# >= 2 )) || die "--width-margin 缺少米数值"
       WIDTH_MARGIN="$2"; shift 2 ;;
+    --strict-pitch) STRICT_PITCH=1; shift ;;
+    --no-strict-pitch) STRICT_PITCH=0; shift ;;
+    --max-pitch-error)
+      (( $# >= 2 )) || die "--max-pitch-error 缺少角度"
+      MAX_PITCH_ERROR="$2"; shift 2 ;;
+    --arm-pitch)
+      (( $# >= 2 )) || die "--arm-pitch 缺少角度"
+      ARM_PITCH="$2"; shift 2 ;;
     --capture-timeout)
       (( $# >= 2 )) || die "--capture-timeout 缺少秒数"
       CAPTURE_TIMEOUT="$2"; shift 2 ;;
@@ -312,7 +328,7 @@ CSV="$RESULT_DIR/grasps.csv"
 [[ -f "$CSV" ]] || die "未生成抓取结果：$CSV"
 
 step "坐标变换、候选筛选和 IK"
-python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$WIDTH_MARGIN" "$DRY_RUN" "$AUTO_YES" "$([[ $DRY_RUN -eq 1 && $DO_CAPTURE -eq 0 ]] && echo 1 || echo 0)" <<'PY'
+python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$WIDTH_MARGIN" "$STRICT_PITCH" "$MAX_PITCH_ERROR" "$ARM_PITCH" "$DRY_RUN" "$AUTO_YES" "$([[ $DRY_RUN -eq 1 && $DO_CAPTURE -eq 0 ]] && echo 1 || echo 0)" <<'PY'
 import math
 import os
 import re
@@ -329,9 +345,12 @@ camera_info = Path(sys.argv[3])
 grasp_index = int(sys.argv[4])
 object_width_arg = sys.argv[5]
 width_margin = float(sys.argv[6])
-dry_run = int(sys.argv[7])
-auto_yes = int(sys.argv[8])
-offline = int(sys.argv[9])
+strict_pitch = int(sys.argv[7])
+max_pitch_error = float(sys.argv[8])
+arm_pitch_arg = sys.argv[9]
+dry_run = int(sys.argv[10])
+auto_yes = int(sys.argv[11])
+offline = int(sys.argv[12])
 bridge = repo / "aurora930_ros2_pcd_bridge"
 sys.path.insert(0, str(bridge))
 from gpd_pose_to_arm import (  # noqa: E402
@@ -386,10 +405,11 @@ else:
 
 
 def call_ik(position, pitch):
+    # 精确请求一个 pitch；禁止 IK 在宽范围内静默替换成其他俯仰角。
     request = (
         "{position: [%0.8f, %0.8f, %0.8f], pitch: %0.8f, "
-        "pitch_range: [-90.0, 90.0], resolution: 1.0, duration: 2.0}"
-        % (position[0], position[1], position[2], pitch)
+        "pitch_range: [%0.8f, %0.8f], resolution: 0.5, duration: 2.0}"
+        % (position[0], position[1], position[2], pitch, pitch, pitch)
     )
     result = subprocess.run(
         ["ros2", "service", "call", "/kinematics/set_pose_target",
@@ -423,6 +443,7 @@ for i in indices:
     yaw = float(converted["yaw_deg"])
     roll = float(converted["roll_lost_deg"])
     width = float(grasp["grasp_width"])
+    requested_pitch = pitch if arm_pitch_arg.lower() == "auto" else float(arm_pitch_arg)
     reasons = []
     if not 0.08 <= float(pos[2]) <= 0.15:
         reasons.append("z 不在 0.08~0.15m")
@@ -449,18 +470,40 @@ for i in indices:
     if offline:
         pulse = None
     else:
-        pulse, raw = call_ik(pos, pitch)
+        pulse, raw = call_ik(pos, requested_pitch)
         if pulse is None:
             print("  跳过：IK 无解或 pulse 格式异常")
             continue
+        # IK 服务可能在宽 pitch_range 下返回替代姿态；严格模式拒绝静默降级。
+        # call_ik 当前只返回 pulse/raw，重新从响应 rpy 解析实际 pitch。
+        actual_pitch = None
+        match = re.search(r"rpy\s*=\s*\[([^\]]*)\]", raw)
+        if match:
+            try:
+                rpy = [float(x.strip()) for x in match.group(1).split(",")]
+                if len(rpy) >= 2:
+                    actual_pitch = rpy[1]
+            except ValueError:
+                actual_pitch = None
+        if strict_pitch:
+            if actual_pitch is None:
+                print("  跳过：严格 pitch 模式无法解析 IK 实际 rpy")
+                continue
+            pitch_error = abs(actual_pitch - requested_pitch)
+            print(f"  IK 实际 pitch={actual_pitch:.1f}°，请求={requested_pitch:.1f}°，误差={pitch_error:.1f}°")
+            if pitch_error > max_pitch_error:
+                print(f"  跳过：IK pitch 误差超过 {max_pitch_error:.1f}°")
+                continue
     selected = {
         "index": i,
         "position": [float(x) for x in pos],
-        "pitch": pitch,
+        "pitch": requested_pitch,
+        "gpd_pitch": pitch,
         "yaw": yaw,
         "roll": roll,
         "width": width,
         "pulse": pulse,
+        "actual_pitch": actual_pitch if not offline else None,
     }
     break
 
@@ -471,6 +514,9 @@ print("\n选中候选：%d" % selected["index"])
 print("目标位置：x=%.4f y=%.4f z=%.4f" % tuple(selected["position"]))
 print("pitch=%.1f°, yaw=%.1f°, roll_lost=%.1f°" %
       (selected["pitch"], selected["yaw"], selected["roll"]))
+if selected["actual_pitch"] is not None:
+    print("IK 实际 pitch=%.1f°，请求误差=%.1f°" %
+          (selected["actual_pitch"], abs(selected["actual_pitch"] - selected["pitch"])))
 if selected["pulse"] is None:
     print("offline：跳过 IK 和舵机动作")
 else:

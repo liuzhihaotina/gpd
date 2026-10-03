@@ -5,9 +5,10 @@
 
 背景 / 为什么需要降维:
   - GPD 输出【完整 6-DOF】位姿: 位置 + 3x3 朝向(approach|binormal|axis 三列)。
-  - ArmPi Ultra 是【5 关节】手臂, IK 服务 set_pose_target 只吃
-    (position[x,y,z], pitch 单个俯仰角); yaw 由 2 号舵机单独转。
-    => 物理上只能做 4-DOF 抓取(xyz + pitch + yaw), 无法实现任意侧扭。
+  - ArmPi Ultra 整机有 6 个舵机：ID 2~6 是 5 个机械臂关节，ID 1 是夹爪开合。
+    IK 服务 set_pose_target 只吃 (position[x,y,z], pitch 单个俯仰角)；
+    yaw 需由 2 号舵机另行处理。
+    => 当前流程可执行的是 xyz + pitch，并计划单独处理 yaw；roll 未接入控制链，不能直接复现任意完整 6D 姿态。
   - 所以这里把 GPD 的完整朝向【投影/降维】成 (pitch, yaw), 会丢失 binormal
     绕 approach 轴的自由度。丢失量在输出里打印出来, 供判断该抓取是否可执行。
 
@@ -269,7 +270,7 @@ def main():
             flag = "" if r["roll_lost_deg"] < 25 else "  \033[1;31m<-- 偏大, 该抓取可能不适合 5-DOF 臂\033[0m"
             print(f"  丢失自由度(绕approach滚转) = {r['roll_lost_deg']:.1f} deg{flag}")
         # ---- 可执行性检查（真机踩坑总结）----------------------------------
-        # 三条硬约束，任一不满足就别执行，换下一个 grasp：
+        # 几何初筛约束；通过不等于 IK 或真机安全，仍需严格 IK 和人工确认：
         #  1. width 必须 >= 物体宽度, 否则夹爪比物体还窄, 一定撞上去（实测 23.7mm vs 37mm 木块 -> 撞歪）
         #  2. |yaw| 超过 2号舵机行程 -> 转不到, 夹爪开口方向和物体不平行
         #  3. pitch 太小 = 侧向插入, 容易先撞到物体侧面（实测 59.8° 撞, 70.6° 安全）
@@ -287,7 +288,8 @@ def main():
         if reasons:
             print("  \033[1;31m[不可执行]\033[0m " + "; ".join(reasons))
         else:
-            print("  \033[1;32m[可执行]\033[0m width/yaw/pitch 三项检查通过")
+            print("  \033[1;36m[几何初筛通过]\033[0m width/yaw/pitch 三项检查通过")
+            print("  注意：此脚本未调用 IK；需单独确认 pulse 非空且实际 pitch 与目标一致后，才可考虑真机")
 
         if have_endpoint:
             print(f"  => set_pose_target([{pos[0]:.4f}, {pos[1]:.4f}, {pos[2]:.4f}], "
