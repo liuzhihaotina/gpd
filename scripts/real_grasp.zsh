@@ -26,6 +26,8 @@
 #   --no-strict-pitch     关闭严格 pitch 检查（不建议真机使用）
 #   --max-pitch-error D   允许 IK pitch 误差，默认 3°
 #   --arm-pitch D         覆盖 GPD pitch，使用 ArmPi 可达俯仰角
+#   --object-height M     已知物理物体高度，写入 object.json（米）
+#   --gripper-close-pulse P 夹爪闭合脉冲，默认550（本次木块实测）
 #   --capture-timeout N   采集超时秒数，默认 45
 #   --no-pull             跳过 git pull
 
@@ -59,6 +61,8 @@ WIDTH_MARGIN="0.003"
 STRICT_PITCH=1
 MAX_PITCH_ERROR=3.0
 ARM_PITCH="auto"
+OBJECT_HEIGHT=""
+GRIPPER_CLOSE_PULSE=550
 CAPTURE_TIMEOUT=45
 DO_PULL=1
 
@@ -103,6 +107,12 @@ while (( $# > 0 )); do
     --arm-pitch)
       (( $# >= 2 )) || die "--arm-pitch 缺少角度"
       ARM_PITCH="$2"; shift 2 ;;
+    --object-height)
+      (( $# >= 2 )) || die "--object-height 缺少米数值"
+      OBJECT_HEIGHT="$2"; shift 2 ;;
+    --gripper-close-pulse)
+      (( $# >= 2 )) || die "--gripper-close-pulse 缺少脉冲值"
+      GRIPPER_CLOSE_PULSE="$2"; shift 2 ;;
     --capture-timeout)
       (( $# >= 2 )) || die "--capture-timeout 缺少秒数"
       CAPTURE_TIMEOUT="$2"; shift 2 ;;
@@ -316,19 +326,24 @@ PCD=$(cd "$(dirname "$PCD")" && pwd)/$(basename "$PCD")
 print "点云：$PCD"
 
 step "运行分割和 GPD"
-(cd "$REPO" && "$BRIDGE/run_grasp.sh" \
-  --pcd "$PCD" \
-  --num 5 \
-  --config "$TEMP_CFG" \
-  --visualizer "$TEMP_VIS" \
-  --csv "$RESULT_DIR/grasps.csv" \
-  --out-png "$RESULT_DIR/grasp_best.png" \
-  --metadata "$RESULT_DIR/object.json")
+RUN_GRASP_ARGS=(
+  --pcd "$PCD"
+  --num 5
+  --config "$TEMP_CFG"
+  --visualizer "$TEMP_VIS"
+  --csv "$RESULT_DIR/grasps.csv"
+  --out-png "$RESULT_DIR/grasp_best.png"
+  --metadata "$RESULT_DIR/object.json"
+)
+if [[ -n "$OBJECT_HEIGHT" ]]; then
+  RUN_GRASP_ARGS+=(--object-height "$OBJECT_HEIGHT")
+fi
+(cd "$REPO" && "$BRIDGE/run_grasp.sh" "${RUN_GRASP_ARGS[@]}")
 CSV="$RESULT_DIR/grasps.csv"
 [[ -f "$CSV" ]] || die "未生成抓取结果：$CSV"
 
 step "坐标变换、候选筛选和 IK"
-python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$WIDTH_MARGIN" "$STRICT_PITCH" "$MAX_PITCH_ERROR" "$ARM_PITCH" "$DRY_RUN" "$AUTO_YES" "$([[ $DRY_RUN -eq 1 && $DO_CAPTURE -eq 0 ]] && echo 1 || echo 0)" <<'PY'
+python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$WIDTH_MARGIN" "$STRICT_PITCH" "$MAX_PITCH_ERROR" "$ARM_PITCH" "$DRY_RUN" "$AUTO_YES" "$([[ $DRY_RUN -eq 1 && $DO_CAPTURE -eq 0 ]] && echo 1 || echo 0)" "$GRIPPER_CLOSE_PULSE" <<'PY'
 import math
 import os
 import re
@@ -351,6 +366,7 @@ arm_pitch_arg = sys.argv[9]
 dry_run = int(sys.argv[10])
 auto_yes = int(sys.argv[11])
 offline = int(sys.argv[12])
+close_pulse = int(sys.argv[13])
 bridge = repo / "aurora930_ros2_pcd_bridge"
 sys.path.insert(0, str(bridge))
 from gpd_pose_to_arm import (  # noqa: E402
@@ -556,7 +572,7 @@ print("移动到抓取位置")
 publish(move)
 time.sleep(2.5)
 print("闭合夹爪")
-publish("{duration: 1.0, position_unit: pulse, position: [{id: 1, position: 500}]}")
+publish("{duration: 1.0, position_unit: pulse, position: [{id: 1, position: %d}]}" % close_pulse)
 time.sleep(1.5)
 print("抬升")
 publish(

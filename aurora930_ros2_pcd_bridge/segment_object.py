@@ -51,7 +51,11 @@ P.add_argument("--emit-workspace", action="store_true",
                help="print ONLY the 6 workspace numbers to stdout (logs -> stderr)")
 P.add_argument("--emit-metadata", type=str,
                help="write chosen object bbox/size metadata as JSON")
+P.add_argument("--object-height", type=float, default=None,
+               help="known physical object height in meters; stored separately from observed cloud bbox")
 ARGS = P.parse_args()
+if ARGS.object_height is not None and not 0.001 <= ARGS.object_height <= 0.300:
+    P.error("--object-height 必须在 0.001~0.300 m")
 PCD = ARGS.pcd
 
 
@@ -265,13 +269,19 @@ def main():
     log("\nGPD workspace (with 5 cm padding):")
     log(f"workspace = {ws}")
     if ARGS.emit_metadata:
+        # `size`/observed_cloud_size are camera-axis extents of segmented points,
+        # not guaranteed physical dimensions (occlusion/filtering/camera tilt).
         metadata = {
-            "schema": "gpd-object-metadata-v1",
+            "schema": "gpd-object-metadata-v2",
             "points": int(n),
             "center": [float(v) for v in center],
             "bbox_min": [float(v) for v in lo],
             "bbox_max": [float(v) for v in hi],
             "size": [float(v) for v in size],
+            "observed_cloud_size": [float(v) for v in size],
+            "observed_height_axis": "cloud_z",
+            "measured_object_height": ARGS.object_height,
+            "height_source": "manual" if ARGS.object_height is not None else "unknown",
             "workspace": [float(lo2[0]), float(hi2[0]), float(lo2[1]),
                           float(hi2[1]), float(lo2[2]), float(hi2[2])],
             "estimated_width": float(max(size[0], size[1])),

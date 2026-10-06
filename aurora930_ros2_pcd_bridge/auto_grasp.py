@@ -268,7 +268,7 @@ def transform_and_ik(grasps_csv, grasp_index, camera_info_yaml,
     return {'position': base_pos, 'pitch': pitch, 'yaw': yaw, 'pulse': pulse}
 
 
-def execute_grasp(ik_result, dry_run=False):
+def execute_grasp(ik_result, dry_run=False, gripper_close_pulse=550):
     """发送脉冲控制手臂 + 闭合夹爪"""
     pulse = ik_result['pulse']
     
@@ -300,7 +300,7 @@ def execute_grasp(ik_result, dry_run=False):
     run_cmd(
         "ros2 topic pub --once /servo_controller "
         "servo_controller_msgs/msg/ServosPosition "
-        "\"{duration: 1.0, position_unit: pulse, position: [{id: 1, position: 500}]}\"",
+        f"\"{{duration: 1.0, position_unit: pulse, position: [{{id: 1, position: {int(gripper_close_pulse)}}}]}}\"",
         timeout=5
     )
     
@@ -349,6 +349,8 @@ def main():
     ap.add_argument("--endpoint-pose", nargs=7, type=float,
                    default=[0.131, 0.0, 0.102, 0.876, 0.0, 0.482, 0.0],
                    help="末端姿态 (x y z qw qx qy qz)")
+    ap.add_argument("--gripper-close-pulse", type=int, default=550,
+                    help="夹爪闭合 pulse；默认550（本次木块真机实测）")
     args = ap.parse_args()
     
     gpd_base = Path(args.gpd_base).expanduser()
@@ -412,7 +414,7 @@ def main():
             return
     
     # 6. 执行
-    execute_grasp(ik_result, args.dry_run)
+    execute_grasp(ik_result, args.dry_run, args.gripper_close_pulse)
 
 
 if __name__ == '__main__':

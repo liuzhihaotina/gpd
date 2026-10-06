@@ -15,6 +15,7 @@
 #   ./run_grasp.sh --auto-workspace # 自动扩大 workspace，选首个有抓取的范围
 #   ./run_grasp.sh --obj-min-height 0.005 --min-pts 5
 #   ./run_grasp.sh --metadata FILE # 保存本次分割物体尺寸 metadata
+#   ./run_grasp.sh --object-height M # 已知物理高度写入 metadata，例如28mm写0.028
 #
 # 分割参数（单位：米；--relaxed 是快捷预设）：
 #   --obj-min-height M   物体高于桌面的最小高度，默认 0.008
@@ -39,6 +40,7 @@ DETECT="$REPO/build/detect_grasps"
 CSV="$REPO/gpd_screenshots/grasps.csv"
 OUT_PNG="$REPO/gpd_screenshots/grasp_best.png"
 OBJECT_METADATA="$REPO/gpd_screenshots/object.json"
+OBJECT_HEIGHT=""
 
 # ---- 采集时的滤波参数 (稀疏点云友好: 细体素, 不剥平面, 分割脚本负责去桌面) ----
 VOXEL_LEAF=0.002
@@ -77,6 +79,7 @@ while [[ $# -gt 0 ]]; do
     --csv)        CSV="$2"; shift 2 ;;
     --out-png)    OUT_PNG="$2"; shift 2 ;;
     --metadata)   OBJECT_METADATA="$2"; shift 2 ;;
+    --object-height) OBJECT_HEIGHT="$2"; shift 2 ;;
     -h|--help)    grep '^#' "$0" | sed 's/^# \?//'; exit 0 ;;
     *) echo "未知参数: $1 (用 --help 看用法)"; exit 1 ;;
   esac
@@ -107,6 +110,20 @@ VIS_PY="$RUN_TMP/visualize_grasps.py"
 
 step() { echo -e "\n\033[1;36m==> $*\033[0m"; }
 die()  { echo -e "\033[1;31m[错误] $*\033[0m" >&2; exit 1; }
+
+if [[ -n "$OBJECT_HEIGHT" ]]; then
+  if ! python3 - "$OBJECT_HEIGHT" <<'PY'
+import sys
+try:
+    height = float(sys.argv[1])
+except ValueError:
+    raise SystemExit(1)
+raise SystemExit(0 if 0.001 <= height <= 0.300 else 1)
+PY
+  then
+    die "--object-height 必须是 0.001~0.300 米之间的数值"
+  fi
+fi
 
 # ---- 1. 采集一帧新点云 ------------------------------------------------------
 if [[ "$DO_CAPTURE" -eq 1 ]]; then
@@ -146,6 +163,10 @@ mkdir -p "$(dirname "$OBJECT_METADATA")"
 # ---- 2. 分割定位物体, 拿到 workspace ---------------------------------------
 step "2/5 分割点云, 定位可抓取物体"
 # --emit-workspace: stdout 只吐 6 个数字, 其余日志走 stderr (直接透传给你看)
+SEGMENT_EXTRA=()
+if [[ -n "$OBJECT_HEIGHT" ]]; then
+  SEGMENT_EXTRA+=(--object-height "$OBJECT_HEIGHT")
+fi
 if ! WS=$(python3 "$SEG_PY" "$PCD" \
   --emit-workspace \
   --obj-min-height "$OBJ_MIN_HEIGHT" \
@@ -153,7 +174,8 @@ if ! WS=$(python3 "$SEG_PY" "$PCD" \
   --max-object-size "$MAX_OBJECT_SIZE" \
   --min-pts "$MIN_PTS" \
   --plane-thresh "$PLANE_THRESH" \
-  --emit-metadata "$OBJECT_METADATA"); then
+  --emit-metadata "$OBJECT_METADATA" \
+  "${SEGMENT_EXTRA[@]}"); then
   die "分割没找到合适物体。当前参数: obj-min-height=$OBJ_MIN_HEIGHT obj-max-height=$OBJ_MAX_HEIGHT max-object-size=$MAX_OBJECT_SIZE min-pts=$MIN_PTS plane-thresh=$PLANE_THRESH
        可尝试加 --relaxed，或手动调整分割参数。"
 fi
