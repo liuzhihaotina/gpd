@@ -26,6 +26,8 @@
 #   --no-strict-pitch     关闭严格 pitch 检查（不建议真机使用）
 #   --max-pitch-error D   允许 IK pitch 误差，默认 3°
 #   --arm-pitch D         覆盖 GPD pitch，使用 ArmPi 可达俯仰角
+#   --relaxed             使用放宽分割参数
+#   --auto-workspace      运行 run_grasp.sh 自动扩展 workspace
 #   --object-height M     已知物理物体高度，写入 object.json（米）
 #   --gripper-close-pulse P 夹爪闭合脉冲，默认550（本次木块实测）
 #   --capture-timeout N   采集超时秒数，默认 45
@@ -61,7 +63,9 @@ WIDTH_MARGIN="0.003"
 STRICT_PITCH=1
 MAX_PITCH_ERROR=3.0
 ARM_PITCH="auto"
+AUTO_WORKSPACE=0
 OBJECT_HEIGHT=""
+RELAXED=0
 GRIPPER_CLOSE_PULSE=550
 CAPTURE_TIMEOUT=45
 DO_PULL=1
@@ -110,6 +114,8 @@ while (( $# > 0 )); do
     --object-height)
       (( $# >= 2 )) || die "--object-height 缺少米数值"
       OBJECT_HEIGHT="$2"; shift 2 ;;
+    --relaxed) RELAXED=1; shift ;;
+    --auto-workspace) AUTO_WORKSPACE=1; shift ;;
     --gripper-close-pulse)
       (( $# >= 2 )) || die "--gripper-close-pulse 缺少脉冲值"
       GRIPPER_CLOSE_PULSE="$2"; shift 2 ;;
@@ -335,8 +341,14 @@ RUN_GRASP_ARGS=(
   --out-png "$RESULT_DIR/grasp_best.png"
   --metadata "$RESULT_DIR/object.json"
 )
+if (( RELAXED == 1 )); then
+  RUN_GRASP_ARGS+=(--relaxed)
+fi
 if [[ -n "$OBJECT_HEIGHT" ]]; then
   RUN_GRASP_ARGS+=(--object-height "$OBJECT_HEIGHT")
+fi
+if (( AUTO_WORKSPACE == 1 )); then
+  RUN_GRASP_ARGS+=(--auto-workspace)
 fi
 (cd "$REPO" && "$BRIDGE/run_grasp.sh" "${RUN_GRASP_ARGS[@]}")
 CSV="$RESULT_DIR/grasps.csv"

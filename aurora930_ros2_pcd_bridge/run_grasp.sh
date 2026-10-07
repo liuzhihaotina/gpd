@@ -94,6 +94,7 @@ FINAL_TMP=""
 cleanup() {
   [[ -n "$RUN_TMP" && -d "$RUN_TMP" ]] && rm -rf "$RUN_TMP"
   [[ -n "$FINAL_TMP" && -f "$FINAL_TMP" ]] && rm -f "$FINAL_TMP"
+  return 0
 }
 trap cleanup EXIT
 RUN_TMP=$(mktemp -d "${TMPDIR:-/tmp}/gpd-run.XXXXXX")
@@ -268,12 +269,22 @@ echo "检测到 $N 个抓取, 已存 $CSV"
 
 # ---- 5. 出可视化图 ----------------------------------------------------------
 step "5/5 渲染抓取图 (无需 OpenGL)"
-python3 "$VIS_PY" "$PCD" "$CSV" "$OUT_PNG" "$NUM_GRASPS"
+if python3 "$VIS_PY" "$PCD" "$CSV" "$OUT_PNG" "$NUM_GRASPS"; then
+  VIS_STATUS="ok"
+else
+  VIS_STATUS="failed"
+  echo "[警告] GPD/metadata/CSV 已成功；可视化失败，通常是 matplotlib 与 NumPy ABI 不兼容。" >&2
+  echo "[警告] 未覆盖旧 grasp_best.png；先修复 Python 可视化环境。" >&2
+fi
 
 echo -e "\n\033[1;32m完成 ✓\033[0m"
 echo "  点云:     $PCD"
 echo "  抓取位姿: $CSV   (相机坐标系, 单位 m)"
-echo "  可视化:   $OUT_PNG   (红=夹爪, 绿=接近方向)"
+if [[ "$VIS_STATUS" == "ok" ]]; then
+  echo "  可视化:   $OUT_PNG   (红=夹爪, 绿=接近方向)"
+else
+  echo "  可视化:   失败（不影响 CSV/metadata）"
+fi
 echo ""
 echo "最优抓取 (CSV 第一行 index 0) 就是分数最高的。"
-echo "注意: 位姿在【相机坐标系】下, 接机械臂前还要做手眼标定+坐标变换。"
+echo "注意: 位姿在【相机坐标系】下, 接机械臂前还要做手眼标定+坐标变换."
