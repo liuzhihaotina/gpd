@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""Plan a staged ArmPi grasp from a manually measured table-grid center.
+
+Read-only planner for the current 28 mm red block and its calibrated reference
+orientation. It computes wrist ID2, an empirical ID2-dependent TCP correction,
+pitch candidates, high/near/grasp poses, and optionally checks strict IK on the
+robot. It never publishes /servo_controller.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+# Grid fixed point in base XY, fitted from poses 1,2,3,4,6.
+FIXED_POINT_BASE_XY_M = np.array([0.04542548833, 0.03617133410])
+# SDK FK endpoint -> physical gripper center, endpoint coordinates. XY fit only;
+# Tz is observable because endpoint orientation changed among calibration poses.
+END_TCP_M = np.array([-0.04073632180, 0.00908331415, -0.03106667297])
+
+# Same block orientation anchors from successful positions A and B.
+YAW_A_DEG = -12.23992379
+ID2_A = 500.0
+YAW_B_DEG = 22.80001039
+ID2_B = 655.0
+
+# Difference between nominal TCP-model FK XY and final successful FK XY.
+CORRECTION_A_M = np.array([-0.00103700, -0.00155400])
+CORRECTION_B_M = np.array([-0.00007351, -0.00583578])
+
+# Empirical grasp FK-z anchors for this 28 mm block. E succeeded at pitch 45
+# with a higher FK origin because FK origin is not the fingertip center.
+PITCH_Z_ANCHORS = ((45.0, 0.026820), (55.2, 0.011592))
+DEFAULT_PITCHES = (55.2, 50.0, 45.0, 40.0, 35.0)
+HOME_PULSES = [500, 600, 825, 110, 500]
+GRIPPER_OPENING_WIDTH_M = 0.062
+ID2_ZERO_PULSE = 500.0
+ID2_PULSES_PER_DEG = 5.4
+CORE_ID2_RANGE = (500, 655)
+OBSERVED_SUCCESS_ID2_RANGE = (452, 698)
+MAX_AUTO_FINGER_HEIGHT_DIFFERENCE_MM = 12.0
+
+
+def rotation_matrix(pitch_deg: float, yaw_deg: float) -> np.ndarray:
+    pitch = math.radians(pitch_deg)
+    yaw = math.radians(yaw_deg)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    # Rz(yaw) @ Ry(pitch), matching observed SDK FK roll~=0 convention.
+    return np.array([
+        [cy * cp, -sy, cy * sp],
+        [sy * cp, cy, sy * sp],
+        [-sp, 0.0, cp],
+    ])
+
+
+def solve_nominal_fk_xy(center_base_xy: np.ndarray, pitch_deg: float) -> tuple[np.ndarray, float]:
+    endpoint_xy = center_base_xy.copy()
+    for _ in range(100):
+        yaw_deg = math.degrees(math.atan2(endpoint_xy[1], endpoint_xy[0]))
+        next_xy = center_base_xy - (rotation_matrix(pitch_deg, yaw_deg) @ END_TCP_M)[:2]
+        if np.linalg.norm(next_xy - endpoint_xy) < 1e-12:
+            endpoint_xy = next_xy
+            break
+        endpoint_xy = next_xy
+    yaw_deg = math.degrees(math.atan2(endpoint_xy[1], endpoint_xy[0]))
+    return endpoint_xy, yaw_deg
+
+
+def id2_from_yaw(yaw_deg: float, object_direction_offset_deg: float) -> float:
+    # Sign for arbitrary object rotation has not yet been physically validated.
+    # Offset=0 is the fully tested reference orientation used by A-E.
+    effective_yaw = yaw_deg - object_direction_offset_deg
+    slope = (ID2_B - ID2_A) / (YAW_B_DEG - YAW_A_DEG)
+    return ID2_A + slope * (effective_yaw - YAW_A_DEG)
+
+
+def tcp_correction(id2: float) -> tuple[np.ndarray, float]:
+    fraction = (id2 - ID2_A) / (ID2_B - ID2_A)
+    correction = CORRECTION_A_M + fraction * (CORRECTION_B_M - CORRECTION_A_M)
+    return correction, fraction
+
+
+def predicted_finger_height_difference_mm(id2: float, pitch_deg: float) -> float:
+    """Estimate tip-height split caused by wrist roll around an inclined tool axis.
+
+    Geometry is approximate but matches the D-point observation closely. It is
+    used as a safety gate, not as a precision correction.
+    """
+    wrist_deg = (id2 - ID2_ZERO_PULSE) / ID2_PULSES_PER_DEG
+    return (
+        GRIPPER_OPENING_WIDTH_M
+        * abs(math.sin(math.radians(wrist_deg)))
+        * abs(math.cos(math.radians(pitch_deg)))
+        * 1000.0
+    )
+
+
+def grasp_z_for_pitch(pitch_deg: float, object_height_mm: float) -> float:
+    (p0, z0), (p1, z1) = PITCH_Z_ANCHORS
+    slope = (z1 - z0) / (p1 - p0)
+    # Object-height adjustment is provisional: raise fingertip target by half
+    # the height difference relative to the calibrated 28 mm block.
+    return z0 + slope * (pitch_deg - p0) + (object_height_mm - 28.0) / 2000.0
+
+
+def stage_zs(pitch_deg: float, object_height_mm: float) -> dict[str, float]:
+    grasp = grasp_z_for_pitch(pitch_deg, object_height_mm)
+    # Preserve proven staging values where possible; for low pitch, keep near
+    # above grasp and high at least 20 mm above near.
+    near = max(0.031592, grasp + 0.005)
+    high = max(0.062779, near + 0.020)
+    return {"high": high, "near": near, "grasp": grasp, "lift": grasp + 0.020}
+
+
+def remote_ik(position: list[float], pitch: float) -> dict:
+    from command_config import ARM_SSH_PASSWORD, ROBOT_SSH_TARGET
+
+    request = (
+        "{position: [%0.8f, %0.8f, %0.8f], pitch: %0.8f, "
+        "pitch_range: [%0.8f, %0.8f], resolution: 0.1, duration: 7.0}"
+        % (*position, pitch, pitch, pitch)
+    )
+    remote = f"""export ROS_DOMAIN_ID=100
+source /opt/ros/humble/setup.zsh
+source /home/ubuntu/ros2_ws/install/setup.zsh
+timeout 20 ros2 service call /kinematics/set_pose_target kinematics_msgs/srv/SetRobotPose '{request}'
+"""
+    environment = os.environ.copy()
+    environment["SSHPASS"] = ARM_SSH_PASSWORD
+    command = [
+        "sshpass", "-e", "ssh", "-T", "-o", "StrictHostKeyChecking=no",
+        "-o", "ConnectTimeout=10", ROBOT_SSH_TARGET,
+        "docker exec -i -u ubuntu ArmPiUltra /bin/zsh -lc " + shlex.quote(remote),
+    ]
+    result = subprocess.run(command, env=environment, capture_output=True,
+                            text=True, timeout=45, check=False)
+    output = result.stdout + "\n" + result.stderr
+    pulse_match = re.search(r"pulse=\[([^\]]*)\]", output)
+    rpy_match = re.search(r"rpy=\[([^\]]*)\]", output)
+    pulse = ([int(float(value.strip())) for value in pulse_match.group(1).split(",") if value.strip()]
+             if pulse_match else [])
+    rpy = ([float(value.strip()) for value in rpy_match.group(1).split(",") if value.strip()]
+           if rpy_match else [])
+    strict_ok = (
+        result.returncode == 0 and len(pulse) == 5 and len(rpy) >= 2
+        and abs(rpy[1] - pitch) <= 0.2
+    )
+    return {
+        "strict_ok": strict_ok,
+        "raw_pulse_id6_to_id2": pulse,
+        "rpy_deg": rpy,
+        "returncode": result.returncode,
+        "error_tail": "" if strict_ok else output[-1000:],
+    }
+
+
+def pulse_margin(pulses: list[int]) -> int:
+    return min(min(value, 1000 - value) for value in pulses)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    input_mode = parser.add_mutually_exclusive_group(required=True)
+    input_mode.add_argument("--forward-mm", type=float,
+                            help="fixed point to block center: forward is positive")
+    input_mode.add_argument("--base-x-m", type=float,
+                            help="object center x directly in robot base frame")
+    lateral = parser.add_mutually_exclusive_group()
+    lateral.add_argument("--left-mm", type=float, help="left is positive base y")
+    lateral.add_argument("--right-mm", type=float, help="right distance; converted to negative base y")
+    parser.add_argument("--base-y-m", type=float,
+                        help="object center y directly in robot base frame; requires --base-x-m")
+    parser.add_argument("--object-height-mm", type=float, default=28.0)
+    parser.add_argument("--object-direction-offset-deg", type=float, default=0.0,
+                        help="experimental; 0 is calibrated A-E block orientation")
+    parser.add_argument("--pitches", type=float, nargs="+", default=list(DEFAULT_PITCHES))
+    parser.add_argument("--no-ik", action="store_true", help="skip remote strict IK calls")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+
+    if not 1.0 <= args.object_height_mm <= 100.0:
+        parser.error("--object-height-mm must be in 1..100")
+    if args.base_x_m is not None:
+        if args.base_y_m is None:
+            parser.error("--base-x-m requires --base-y-m")
+        if args.left_mm is not None or args.right_mm is not None:
+            parser.error("base input cannot be combined with --left-mm/--right-mm")
+        left_mm = None
+        grid_xy_m = None
+        center_base_xy = np.array([args.base_x_m, args.base_y_m], dtype=float)
+        input_description = {
+            "mode": "base_xy",
+            "center_base_m": center_base_xy.tolist(),
+        }
+    else:
+        if args.base_y_m is not None:
+            parser.error("--base-y-m requires --base-x-m")
+        if args.left_mm is None and args.right_mm is None:
+            parser.error("grid input requires --left-mm or --right-mm")
+        left_mm = args.left_mm if args.left_mm is not None else -args.right_mm
+        grid_xy_m = np.array([args.forward_mm, left_mm]) / 1000.0
+        center_base_xy = FIXED_POINT_BASE_XY_M + grid_xy_m
+        input_description = {
+            "mode": "grid",
+            "grid_center_mm": [args.forward_mm, left_mm],
+            "center_base_m": center_base_xy.tolist(),
+        }
+
+    candidates = []
+    for pitch in args.pitches:
+        nominal_xy, radial_yaw = solve_nominal_fk_xy(center_base_xy, pitch)
+        id2_float = id2_from_yaw(radial_yaw, args.object_direction_offset_deg)
+        id2 = int(round(id2_float))
+        correction, fraction = tcp_correction(id2_float)
+        command_xy = nominal_xy + correction
+        zs = stage_zs(pitch, args.object_height_mm)
+        predicted_height_difference = predicted_finger_height_difference_mm(id2_float, pitch)
+        confidence_reasons = []
+        if not CORE_ID2_RANGE[0] <= id2 <= CORE_ID2_RANGE[1]:
+            confidence_reasons.append("ID2/TCP correction outside calibrated core 500..655")
+        if not OBSERVED_SUCCESS_ID2_RANGE[0] <= id2 <= OBSERVED_SUCCESS_ID2_RANGE[1]:
+            confidence_reasons.append("ID2 outside observed success range 452..698")
+        if not 45.0 <= pitch <= 55.2:
+            confidence_reasons.append("grasp-height extrapolation outside pitch 45..55.2")
+        if args.object_direction_offset_deg != 0:
+            confidence_reasons.append("nonzero object direction sign/model not physically validated")
+        if not 0 <= id2 <= 1000:
+            confidence_reasons.append("ID2 outside servo pulse range")
+
+        automatic_safety_reasons = []
+        if not 45.0 <= pitch <= 55.2:
+            automatic_safety_reasons.append("grasp-height model outside calibrated pitch 45..55.2")
+        if predicted_height_difference > MAX_AUTO_FINGER_HEIGHT_DIFFERENCE_MM:
+            automatic_safety_reasons.append(
+                f"predicted finger height difference {predicted_height_difference:.1f}mm "
+                f"> {MAX_AUTO_FINGER_HEIGHT_DIFFERENCE_MM:.1f}mm"
+            )
+        if not OBSERVED_SUCCESS_ID2_RANGE[0] <= id2 <= OBSERVED_SUCCESS_ID2_RANGE[1]:
+            automatic_safety_reasons.append("ID2 outside observed success range")
+        if args.object_direction_offset_deg != 0:
+            automatic_safety_reasons.append("object direction model not physically validated")
+
+        stages = {}
+        all_ok = True
+        margins = []
+        previous = HOME_PULSES
+        max_step = 0
+        for name in ("high", "near", "grasp", "lift"):
+            position = [float(command_xy[0]), float(command_xy[1]), float(zs[name])]
+            stage = {"target_fk_m": position, "pitch_deg": pitch}
+            if not args.no_ik:
+                ik = remote_ik(position, pitch)
+                stage["ik"] = ik
+                if ik["strict_ok"]:
+                    execute = ik["raw_pulse_id6_to_id2"][:4] + [id2]
+                    stage["execute_pulse_id6_to_id2"] = execute
+                    stage["joint_margin_pulse"] = pulse_margin(execute)
+                    stage["max_step_from_previous_pulse"] = max(
+                        abs(value - old) for value, old in zip(execute, previous)
+                    )
+                    margins.append(stage["joint_margin_pulse"])
+                    max_step = max(max_step, stage["max_step_from_previous_pulse"])
+                    previous = execute
+                else:
+                    all_ok = False
+            stages[name] = stage
+
+        automatic_execution_allowed = all_ok and not automatic_safety_reasons
+        score = None
+        if args.no_ik:
+            all_ok = False
+            automatic_execution_allowed = False
+        elif all_ok:
+            min_margin = min(margins)
+            # Prefer joint margin, low finger-height split, then successful pitch anchors.
+            pitch_penalty = min(abs(pitch - 55.2), abs(pitch - 45.0))
+            extrapolation_penalty = 10 * len(confidence_reasons)
+            score = (
+                min_margin
+                - predicted_height_difference
+                - 0.5 * pitch_penalty
+                - extrapolation_penalty
+            )
+
+        candidates.append({
+            "pitch_deg": pitch,
+            "radial_yaw_deg": radial_yaw,
+            "id2_float": id2_float,
+            "id2_pulse": id2,
+            "id2_anchor_fraction": fraction,
+            "tcp_correction_m": correction.tolist(),
+            "nominal_fk_xy_m": nominal_xy.tolist(),
+            "command_fk_xy_m": command_xy.tolist(),
+            "height_profile": zs,
+            "predicted_finger_height_difference_mm": predicted_height_difference,
+            "automatic_execution_allowed": automatic_execution_allowed,
+            "automatic_safety_reasons": automatic_safety_reasons,
+            "confidence": (
+                "calibrated_core"
+                if CORE_ID2_RANGE[0] <= id2 <= CORE_ID2_RANGE[1] and not confidence_reasons
+                else "observed_extension"
+                if OBSERVED_SUCCESS_ID2_RANGE[0] <= id2 <= OBSERVED_SUCCESS_ID2_RANGE[1]
+                else "unvalidated_extrapolation"
+            ),
+            "confidence_reasons": confidence_reasons,
+            "all_stages_strict_ik_ok": all_ok,
+            "score": score,
+            "max_path_step_pulse": max_step if all_ok else None,
+            "stages": stages,
+        })
+
+    feasible = [candidate for candidate in candidates if candidate["all_stages_strict_ik_ok"]]
+    valid = [candidate for candidate in feasible if candidate["automatic_execution_allowed"]]
+    best = max(valid, key=lambda item: item["score"]) if valid else None
+    best_feasible = max(feasible, key=lambda item: item["score"]) if feasible else None
+    report = {
+        "planner": "grid_grasp_v1",
+        "scope": "28mm red block; reference orientation calibrated by A-E",
+        "input": {
+            **input_description,
+            "object_height_mm": args.object_height_mm,
+            "object_direction_offset_deg": args.object_direction_offset_deg,
+        },
+        "model": {
+            "fixed_point_base_xy_m": FIXED_POINT_BASE_XY_M.tolist(),
+            "end_tcp_m": END_TCP_M.tolist(),
+            "id2_anchor_range": [ID2_A, ID2_B],
+            "pitch_height_anchor_range_deg": [45.0, 55.2],
+        },
+        "candidates": candidates,
+        "best": best,
+        "best_feasible_but_not_necessarily_safe": best_feasible,
+        "servo_command_sent": False,
+    }
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    print(text)
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(text + "\n", encoding="utf-8")
+    if best:
+        print(
+            f"BEST pitch={best['pitch_deg']:.1f} ID2={best['id2_pulse']} "
+            f"confidence={best['confidence']} score={best['score']:.1f}",
+            file=sys.stderr,
+        )
+        return 0
+    if args.no_ik:
+        print("OFFLINE candidates generated; strict IK not checked", file=sys.stderr)
+        return 0
+    if best_feasible:
+        print(
+            "STRICT IK plans exist, but automatic safety gates rejected all; "
+            "inspect best_feasible_but_not_necessarily_safe",
+            file=sys.stderr,
+        )
+        return 3
+    print("NO complete strict-IK staged plan", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

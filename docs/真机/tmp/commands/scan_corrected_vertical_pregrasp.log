@@ -1,0 +1,24 @@
+READ-ONLY vertical pregrasp scan
+No /servo_controller message will be published.
+z_lift=00mm z=0.083694 pitch=40 IK_OK pulse=[540, 411, 775, 322, 502] rpy=[0.5, 40.0, 9.748429861303713]
+z_lift=00mm z=0.083694 pitch=45 IK_OK pulse=[540, 379, 703, 261, 502] rpy=[0.5, 45.0, 9.748429861303713]
+z_lift=00mm z=0.083694 pitch=50 NO_IK_OR_ERROR
+z_lift=10mm z=0.093694 pitch=40 IK_OK pulse=[540, 409, 748, 297, 502] rpy=[0.5, 40.0, 9.748429861303713]
+z_lift=10mm z=0.093694 pitch=45 IK_OK pulse=[540, 370, 664, 231, 502] rpy=[0.5, 45.0, 9.748429861303713]
+z_lift=10mm z=0.093694 pitch=50 IK_REJECT pulse=[] rpy=[]
+z_lift=20mm z=0.103694 pitch=40 IK_OK pulse=[540, 403, 715, 270, 502] rpy=[0.5, 40.0, 9.748429861303713]
+z_lift=20mm z=0.103694 pitch=45 IK_OK pulse=[540, 353, 610, 195, 502] rpy=[0.5, 45.0, 9.748429861303713]
+z_lift=20mm z=0.103694 pitch=50 IK_REJECT pulse=[] rpy=[]
+z_lift=30mm z=0.113694 pitch=40 IK_OK pulse=[540, 393, 675, 240, 502] rpy=[0.5, 40.0, 9.748429861303713]
+z_lift=30mm z=0.113694 pitch=45 IK_REJECT pulse=[] rpy=[]
+z_lift=30mm z=0.113694 pitch=50 IK_REJECT pulse=[] rpy=[]
+z_lift=40mm z=0.123694 pitch=40 IK_OK pulse=[540, 374, 620, 204, 502] rpy=[0.5, 40.0, 9.748429861303713]
+z_lift=40mm z=0.123694 pitch=45 IK_REJECT pulse=[] rpy=[]
+z_lift=40mm z=0.123694 pitch=50 IK_REJECT pulse=[] rpy=[]
+z_lift=50mm z=0.133694 pitch=40 IK_REJECT pulse=[] rpy=[]
+z_lift=50mm z=0.133694 pitch=45 IK_REJECT pulse=[] rpy=[]
+z_lift=50mm z=0.133694 pitch=50 IK_REJECT pulse=[] rpy=[]
+z_lift=60mm z=0.143694 pitch=40 IK_REJECT pulse=[] rpy=[]
+z_lift=60mm z=0.143694 pitch=45 IK_REJECT pulse=[] rpy=[]
+z_lift=60mm z=0.143694 pitch=50 IK_REJECT pulse=[] rpy=[]
+Safety: no servo command was sent.

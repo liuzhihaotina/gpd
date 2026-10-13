@@ -1,0 +1,5 @@
+READ-ONLY moved object plan IK
+No /servo_controller message will be published.
+pregrasp_m [0.228038, -0.00729, 0.114079] IK_OK pulse= [492, 495, 801, 264, 502] rpy= [0.5, 40.0, -1.8310282997980858]
+grasp_m [0.228307, -0.009505, 0.013312] IK_OK pulse= [490, 437, 994, 515, 502] rpy= [0.5, 40.0, -2.383992024801363]
+Safety: no servo command was sent.

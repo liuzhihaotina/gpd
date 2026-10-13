@@ -1,0 +1,27 @@
+相机PGID=4367；机械臂SDK PGID=2539（不触碰）
+=== B: depth_correction=false ===
+depth_correction expected=False actual=False
+{"frame": 1, "red_pixels": 6568, "same_pixel_valid": 532, "same_pixel_fraction": 0.08099878197320341, "device_tf_unique_pixels": 214, "device_tf_fraction": 0.03258221680876979, "receipt_gap_s": 0.006508055000040258}
+{"frame": 2, "red_pixels": 6543, "same_pixel_valid": 573, "same_pixel_fraction": 0.08757450710683173, "device_tf_unique_pixels": 242, "device_tf_fraction": 0.036986092006724744, "receipt_gap_s": 0.00048265500004163187}
+{"frame": 3, "red_pixels": 6462, "same_pixel_valid": 599, "same_pixel_fraction": 0.09269575982667905, "device_tf_unique_pixels": 224, "device_tf_fraction": 0.03466419065304859, "receipt_gap_s": 0.0005761259999417234}
+{"frame": 4, "red_pixels": 6448, "same_pixel_valid": 596, "same_pixel_fraction": 0.0924317617866005, "device_tf_unique_pixels": 246, "device_tf_fraction": 0.03815136476426799, "receipt_gap_s": 0.0006325760000436276}
+{"frame": 5, "red_pixels": 6553, "same_pixel_valid": 581, "same_pixel_fraction": 0.08866168167251641, "device_tf_unique_pixels": 245, "device_tf_fraction": 0.03738745612696475, "receipt_gap_s": 0.0005052120000073046}
+{"frame": 6, "red_pixels": 6525, "same_pixel_valid": 572, "same_pixel_fraction": 0.08766283524904214, "device_tf_unique_pixels": 242, "device_tf_fraction": 0.03708812260536398, "receipt_gap_s": 0.0005639949999931559}
+{"frame": 7, "red_pixels": 6556, "same_pixel_valid": 579, "same_pixel_fraction": 0.08831604636973764, "device_tf_unique_pixels": 233, "device_tf_fraction": 0.035539963392312385, "receipt_gap_s": 0.0005364740000004531}
+{"frame": 8, "red_pixels": 6511, "same_pixel_valid": 592, "same_pixel_fraction": 0.09092305329442482, "device_tf_unique_pixels": 231, "device_tf_fraction": 0.03547842113346644, "receipt_gap_s": 0.0006386690001818351}
+{"frame": 9, "red_pixels": 6591, "same_pixel_valid": 566, "same_pixel_fraction": 0.08587467759065393, "device_tf_unique_pixels": 213, "device_tf_fraction": 0.0323167956304051, "receipt_gap_s": 0.0008880059999682999}
+{"frame": 10, "red_pixels": 6590, "same_pixel_valid": 575, "same_pixel_fraction": 0.08725341426403642, "device_tf_unique_pixels": 227, "device_tf_fraction": 0.034446130500758725, "receipt_gap_s": 0.0007741619999706018}
+{"frame": 11, "red_pixels": 6610, "same_pixel_valid": 598, "same_pixel_fraction": 0.09046898638426626, "device_tf_unique_pixels": 257, "device_tf_fraction": 0.038880484114977305, "receipt_gap_s": 0.0012537990000964783}
+{"frame": 12, "red_pixels": 6551, "same_pixel_valid": 560, "same_pixel_fraction": 0.08548313234620669, "device_tf_unique_pixels": 249, "device_tf_fraction": 0.03800946420393833, "receipt_gap_s": 0.0005541799998809438}
+SUMMARY {"label": "depth_correction_false", "frames": 12, "same_pixel_fraction_mean": 0.08819538648868325, "same_pixel_fraction_std": 0.003124249124676528, "device_tf_fraction_mean": 0.035960891828416504, "device_tf_fraction_std": 0.002060671137330187, "servo_command_sent": false}
+=== restore depth_correction=true threshold=110 ===
+depth_correction expected=True actual=True
+标准相机已恢复：depth_correction=True align=True threshold=110 pid=4749
+{"frame": 1, "red_pixels": 6542, "same_pixel_valid": 564, "same_pixel_fraction": 0.08621216753286456, "device_tf_unique_pixels": 230, "device_tf_fraction": 0.035157444206664626, "receipt_gap_s": 0.008656058000042322}
+{"frame": 2, "red_pixels": 6620, "same_pixel_valid": 577, "same_pixel_fraction": 0.08716012084592145, "device_tf_unique_pixels": 232, "device_tf_fraction": 0.035045317220543805, "receipt_gap_s": 0.0009526579999601381}
+{"frame": 3, "red_pixels": 6624, "same_pixel_valid": 558, "same_pixel_fraction": 0.08423913043478261, "device_tf_unique_pixels": 238, "device_tf_fraction": 0.035929951690821256, "receipt_gap_s": 0.00048548700010542234}
+{"frame": 4, "red_pixels": 6596, "same_pixel_valid": 620, "same_pixel_fraction": 0.0939963614311704, "device_tf_unique_pixels": 242, "device_tf_fraction": 0.03668890236506974, "receipt_gap_s": 0.0005126000000927888}
+{"frame": 5, "red_pixels": 6556, "same_pixel_valid": 544, "same_pixel_fraction": 0.08297742525930446, "device_tf_unique_pixels": 220, "device_tf_fraction": 0.03355704697986577, "receipt_gap_s": 0.0005164710000826744}
+{"frame": 6, "red_pixels": 6497, "same_pixel_valid": 634, "same_pixel_fraction": 0.0975835000769586, "device_tf_unique_pixels": 253, "device_tf_fraction": 0.038941049715253195, "receipt_gap_s": 0.0006664469999577705}
+SUMMARY {"label": "depth_correction_true_restored", "frames": 6, "same_pixel_fraction_mean": 0.08869478426350035, "same_pixel_fraction_std": 0.005294267527837659, "device_tf_fraction_mean": 0.035886618696369735, "device_tf_fraction_std": 0.0016654065406874455, "servo_command_sent": false}
+完成：标准相机已恢复；机械臂SDK未重启；未发舵机命令。

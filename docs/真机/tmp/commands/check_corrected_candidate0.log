@@ -1,0 +1,10 @@
+READ-ONLY corrected candidate 0 IK check
+现场修正：+X=+20mm（前），+Y=+30mm（左），Z不变
+建议ID2=440；只打印，不发送
+corrected_pregrasp: target=[0.254309, 0.04785, 0.112423]
+  IK_REJECT pulse(ID6,5,4,3,2)=[] rpy=[]
+  final ID2 override suggestion=440 (not sent)
+corrected_grasp: target=[0.262498, 0.045098, 0.083694]
+  IK_OK pulse(ID6,5,4,3,2)=[540, 322, 585, 179, 502] rpy=[0.5, 50.0, 9.748429861303713]
+  final ID2 override suggestion=440 (not sent)
+Safety: no servo command was sent.

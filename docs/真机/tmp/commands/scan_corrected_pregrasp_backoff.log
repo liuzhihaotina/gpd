@@ -1,0 +1,10 @@
+READ-ONLY corrected pregrasp backoff scan
+No /servo_controller message will be published.
+backoff=00mm pos=[0.262498, 0.045098, 0.083694] IK_OK pulse=[540, 322, 585, 179, 502] rpy=[0.5, 50.0, 9.748429861303713]
+backoff=05mm pos=[0.261133, 0.045557, 0.088482] IK_OK pulse=[541, 312, 554, 158, 502] rpy=[0.5, 50.0, 9.89610023444891]
+backoff=10mm pos=[0.259769, 0.046015, 0.09327] IK_REJECT pulse=[] rpy=[]
+backoff=15mm pos=[0.258404, 0.046474, 0.098059] IK_REJECT pulse=[] rpy=[]
+backoff=20mm pos=[0.257039, 0.046933, 0.102847] IK_REJECT pulse=[] rpy=[]
+backoff=25mm pos=[0.255674, 0.047392, 0.107635] IK_REJECT pulse=[] rpy=[]
+backoff=30mm pos=[0.25431, 0.04785, 0.112423] IK_REJECT pulse=[] rpy=[]
+Safety: no servo command was sent.

@@ -1,0 +1,4 @@
+READ-ONLY low observation IK
+target= [0.228307, -0.009505, 0.043312]
+IK_OK pulse= [490, 481, 960, 437, 502] rpy= [0.5, 40.0, -2.383992024801363]
+Safety: no servo command was sent.

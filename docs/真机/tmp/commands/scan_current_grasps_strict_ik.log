@@ -1,0 +1,34 @@
+READ-ONLY current strict IK scan
+No /servo_controller message will be published.
+Coordinate chain: home endpoint @ hand2cam @ camera grasp
+candidate=0 base_pos=(0.2584,0.0348,0.0473) gpd_pitch=72.3 yaw=30.3 roll_lost=53.0
+  pitch=40 IK_OK pulse=[531, 413, 865, 410, 502] rpy=[0.5, 40.0, 7.665528814134976]
+  pitch=45 IK_OK pulse=[531, 396, 815, 356, 502] rpy=[0.5, 45.0, 7.665528814134976]
+  pitch=50 IK_OK pulse=[531, 371, 754, 299, 502] rpy=[0.5, 50.0, 7.665528814134976]
+  pitch=54 IK_OK pulse=[531, 343, 692, 249, 502] rpy=[0.5, 54.0, 7.665528814134976]
+  pitch=57 IK_OK pulse=[531, 312, 628, 203, 502] rpy=[0.5, 57.0, 7.665528814134976]
+candidate=1 base_pos=(0.2522,0.0329,0.0186) gpd_pitch=54.0 yaw=34.8 roll_lost=110.5
+  pitch=40 IK_OK pulse=[530, 395, 917, 480, 502] rpy=[0.5, 40.0, 7.43096263239119]
+  pitch=45 IK_OK pulse=[530, 388, 876, 425, 502] rpy=[0.5, 45.0, 7.43096263239119]
+  pitch=50 IK_OK pulse=[530, 374, 828, 371, 502] rpy=[0.5, 50.0, 7.43096263239119]
+  pitch=54 IK_OK pulse=[530, 356, 783, 326, 502] rpy=[0.5, 54.0, 7.43096263239119]
+  pitch=57 IK_OK pulse=[530, 339, 743, 291, 502] rpy=[0.5, 57.0, 7.43096263239119]
+candidate=2 base_pos=(0.2626,0.0334,0.0480) gpd_pitch=73.3 yaw=17.2 roll_lost=37.0
+  pitch=40 IK_OK pulse=[530, 404, 852, 405, 502] rpy=[0.5, 40.0, 7.241978540613174]
+  pitch=45 IK_OK pulse=[530, 386, 799, 350, 502] rpy=[0.5, 45.0, 7.241978540613174]
+  pitch=50 IK_OK pulse=[530, 360, 735, 291, 502] rpy=[0.5, 50.0, 7.241978540613174]
+  pitch=54 IK_OK pulse=[530, 328, 667, 238, 502] rpy=[0.5, 54.0, 7.241978540613174]
+  pitch=57 IK_OK pulse=[530, 290, 587, 184, 502] rpy=[0.5, 57.0, 7.241978540613174]
+candidate=3 base_pos=(0.2647,0.0368,0.0496) gpd_pitch=73.2 yaw=17.3 roll_lost=37.3
+  pitch=40 IK_OK pulse=[532, 399, 841, 399, 502] rpy=[0.5, 40.0, 7.908869629743128]
+  pitch=45 IK_OK pulse=[532, 381, 787, 343, 502] rpy=[0.5, 45.0, 7.908869629743128]
+  pitch=50 IK_OK pulse=[532, 352, 720, 283, 502] rpy=[0.5, 50.0, 7.908869629743128]
+  pitch=54 IK_OK pulse=[532, 318, 645, 227, 502] rpy=[0.5, 54.0, 7.908869629743128]
+  pitch=57 IK_OK pulse=[532, 261, 529, 155, 502] rpy=[0.5, 57.0, 7.908869629743128]
+candidate=4 base_pos=(0.2545,0.0359,0.0202) gpd_pitch=54.3 yaw=36.5 roll_lost=111.1
+  pitch=40 IK_OK pulse=[533, 392, 908, 474, 502] rpy=[0.5, 40.0, 8.019774113636274]
+  pitch=45 IK_OK pulse=[533, 384, 866, 419, 502] rpy=[0.5, 45.0, 8.019774113636274]
+  pitch=50 IK_OK pulse=[533, 369, 816, 364, 502] rpy=[0.5, 50.0, 8.019774113636274]
+  pitch=54 IK_OK pulse=[533, 350, 769, 319, 502] rpy=[0.5, 54.0, 8.019774113636274]
+  pitch=57 IK_OK pulse=[533, 332, 728, 283, 502] rpy=[0.5, 57.0, 8.019774113636274]
+Safety: no servo command was sent.

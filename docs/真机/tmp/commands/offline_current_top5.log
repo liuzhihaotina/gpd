@@ -1,0 +1,53 @@
+变换链: T_base(基座系) = endpoint @ hand2cam @ T_cam_grasp
+手眼矩阵平移(相机相对末端): [-0.1056  0.0073  0.035 ]
+物体宽度检查: 30.3 mm (auto(0.027m + margin 0.003m))
+
+=== grasp 0  (score=57.2) ===
+  base(基座系) 位置 (m): x=0.2584 y=0.0348 z=0.0473
+  接近俯仰 pitch = 72.3 deg  (负=向下抓, 0=水平, 正=向上)
+  方位 yaw       = 30.3 deg
+  夹爪张宽 width = 30.5 mm  (-> utils.set_gripper_size 求舵机角)
+  丢失自由度(绕approach滚转) = 53.0 deg  [1;31m<-- 偏大, 该抓取可能不适合 5-DOF 臂[0m
+  [1;36m[几何初筛通过][0m width/yaw/pitch 三项检查通过
+  注意：此脚本未调用 IK；需单独确认 pulse 非空且实际 pitch 与目标一致后，才可考虑真机
+  => set_pose_target([0.2584, 0.0348, 0.0473], pitch=72.3)  然后 2号舵机转 yaw
+
+=== grasp 1  (score=-354.7) ===
+  base(基座系) 位置 (m): x=0.2522 y=0.0329 z=0.0186
+  接近俯仰 pitch = 54.0 deg  (负=向下抓, 0=水平, 正=向上)
+  方位 yaw       = 34.8 deg
+  夹爪张宽 width = 55.8 mm  (-> utils.set_gripper_size 求舵机角)
+  丢失自由度(绕approach滚转) = 110.5 deg  [1;31m<-- 偏大, 该抓取可能不适合 5-DOF 臂[0m
+  [1;36m[几何初筛通过][0m width/yaw/pitch 三项检查通过
+  注意：此脚本未调用 IK；需单独确认 pulse 非空且实际 pitch 与目标一致后，才可考虑真机
+  => set_pose_target([0.2522, 0.0329, 0.0186], pitch=54.0)  然后 2号舵机转 yaw
+
+=== grasp 2  (score=-354.7) ===
+  base(基座系) 位置 (m): x=0.2626 y=0.0334 z=0.0480
+  接近俯仰 pitch = 73.3 deg  (负=向下抓, 0=水平, 正=向上)
+  方位 yaw       = 17.2 deg
+  夹爪张宽 width = 28.0 mm  (-> utils.set_gripper_size 求舵机角)
+  丢失自由度(绕approach滚转) = 37.0 deg  [1;31m<-- 偏大, 该抓取可能不适合 5-DOF 臂[0m
+  [1;31m[不可执行][0m width 28.0mm < 物体 30mm(夹爪比物体窄, 会撞)
+  => set_pose_target([0.2626, 0.0334, 0.0480], pitch=73.3)  然后 2号舵机转 yaw
+
+=== grasp 3  (score=-354.7) ===
+  base(基座系) 位置 (m): x=0.2647 y=0.0368 z=0.0496
+  接近俯仰 pitch = 73.2 deg  (负=向下抓, 0=水平, 正=向上)
+  方位 yaw       = 17.3 deg
+  夹爪张宽 width = 27.4 mm  (-> utils.set_gripper_size 求舵机角)
+  丢失自由度(绕approach滚转) = 37.3 deg  [1;31m<-- 偏大, 该抓取可能不适合 5-DOF 臂[0m
+  [1;31m[不可执行][0m width 27.4mm < 物体 30mm(夹爪比物体窄, 会撞)
+  => set_pose_target([0.2647, 0.0368, 0.0496], pitch=73.2)  然后 2号舵机转 yaw
+
+=== grasp 4  (score=-868.3) ===
+  base(基座系) 位置 (m): x=0.2545 y=0.0359 z=0.0202
+  接近俯仰 pitch = 54.3 deg  (负=向下抓, 0=水平, 正=向上)
+  方位 yaw       = 36.5 deg
+  夹爪张宽 width = 56.5 mm  (-> utils.set_gripper_size 求舵机角)
+  丢失自由度(绕approach滚转) = 111.1 deg  [1;31m<-- 偏大, 该抓取可能不适合 5-DOF 臂[0m
+  [1;36m[几何初筛通过][0m width/yaw/pitch 三项检查通过
+  注意：此脚本未调用 IK；需单独确认 pulse 非空且实际 pitch 与目标一致后，才可考虑真机
+  => set_pose_target([0.2545, 0.0359, 0.0202], pitch=54.3)  然后 2号舵机转 yaw
+
+[1;33m注意: pitch/yaw 的符号约定依赖 IK(.so 内部), 首次真机执行请在低速/可急停下验证方向, 确认无误再提速。[0m

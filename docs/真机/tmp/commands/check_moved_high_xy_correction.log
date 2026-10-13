@@ -1,0 +1,4 @@
+READ-ONLY moved high XY correction IK
+target= [0.215166, -0.019761, 0.106003]
+IK_OK pulse= [478, 528, 853, 283, 502] rpy= [0.5, 40.0, -5.24736523810053]
+Safety: no servo command was sent.

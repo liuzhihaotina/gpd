@@ -1,0 +1,12 @@
+当前相机PGID=2465；机械臂SDK PGID=2539（不触碰）
+=== A: current threshold=110 ===
+{"frame": 1, "red_pixels": 6620, "valid_pixels": 1132, "valid_fraction": 0.17099697885196374, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.008226382999964699}
+{"frame": 2, "red_pixels": 6576, "valid_pixels": 1152, "valid_fraction": 0.17518248175182483, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.004045012000005954}
+{"frame": 3, "red_pixels": 6522, "valid_pixels": 1116, "valid_fraction": 0.17111315547378106, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.007993911999960801}
+{"frame": 4, "red_pixels": 6607, "valid_pixels": 1166, "valid_fraction": 0.17647949144846375, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.004291744999932234}
+{"frame": 5, "red_pixels": 6592, "valid_pixels": 1156, "valid_fraction": 0.17536407766990292, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.07892975700008265}
+{"frame": 6, "red_pixels": 6495, "valid_pixels": 1165, "valid_fraction": 0.17936874518860663, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.05143186699990565}
+{"frame": 7, "red_pixels": 6573, "valid_pixels": 1191, "valid_fraction": 0.1811958010041077, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.021392762999994375}
+{"frame": 8, "red_pixels": 6485, "valid_pixels": 1132, "valid_fraction": 0.17455666923670007, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.05321690200003104}
+SUMMARY {"label": "threshold_110", "frames": 8, "mean_valid_fraction": 0.17553217507816882, "std_valid_fraction": 0.0033333772294165797, "min_valid_fraction": 0.17099697885196374, "max_valid_fraction": 0.1811958010041077, "servo_command_sent": false}
+=== B: temporary threshold=30 ===

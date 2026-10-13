@@ -1,0 +1,17 @@
+READ-ONLY two-stage IK check
+No /servo_controller message will be published.
+candidate=0
+raw_base: [0.252647, 0.024376, 0.117025]
+approach_base: [0.272942, -0.091747, -0.957645]
+grasp target = raw + 30mm*approach - 20mm*axis: [0.242498, 0.015098, 0.083694]
+pregrasp target = grasp target - 30mm*approach: [0.234309, 0.01785, 0.112423]
+requested pitch=50.0°; suggested ID2 after orientation matching=440
+pregrasp: IK_OK
+  pulse ID6,5,4,3,2 = [518, 391, 619, 144, 502]
+  actual_pitch=50.0 rpy=[0.5, 50.0, 4.3565482041988695]
+  suggested final ID2 override=440 (not sent)
+grasp: IK_OK
+  pulse ID6,5,4,3,2 = [514, 409, 722, 229, 502]
+  actual_pitch=50.0 rpy=[0.5, 50.0, 3.562656563946762]
+  suggested final ID2 override=440 (not sent)
+Safety: no servo command was sent.

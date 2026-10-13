@@ -1,0 +1,21 @@
+相机PGID=3558；机械臂SDK PGID=2539（不触碰）
+=== B: threshold_size=30 ===
+threshold expected=30 actual=30
+{"frame": 1, "red_pixels": 6504, "valid_pixels": 780, "valid_fraction": 0.11992619926199262, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.011336807000134286}
+{"frame": 2, "red_pixels": 6456, "valid_pixels": 662, "valid_fraction": 0.10254027261462206, "depth_mm_p10_p50_p90": [176.0, 177.0, 178.0], "receipt_gap_s": 0.002819759000203703}
+{"frame": 3, "red_pixels": 6610, "valid_pixels": 662, "valid_fraction": 0.10015128593040847, "depth_mm_p10_p50_p90": [176.0, 177.0, 178.0], "receipt_gap_s": 0.04239176999999472}
+{"frame": 4, "red_pixels": 6483, "valid_pixels": 698, "valid_fraction": 0.10766620391793923, "depth_mm_p10_p50_p90": [176.0, 177.0, 178.0], "receipt_gap_s": 0.07672249400002329}
+{"frame": 5, "red_pixels": 6532, "valid_pixels": 797, "valid_fraction": 0.12201469687691366, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.007451489000004585}
+{"frame": 6, "red_pixels": 6519, "valid_pixels": 797, "valid_fraction": 0.12225801503298052, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.0788355119998414}
+{"frame": 7, "red_pixels": 6569, "valid_pixels": 608, "valid_fraction": 0.09255594458821738, "depth_mm_p10_p50_p90": [176.0, 177.0, 178.0], "receipt_gap_s": 0.05843738399994436}
+{"frame": 8, "red_pixels": 6593, "valid_pixels": 735, "valid_fraction": 0.11148187471560746, "depth_mm_p10_p50_p90": [176.0, 177.0, 178.0], "receipt_gap_s": 0.007911124999964159}
+SUMMARY {"label": "threshold_30", "frames": 8, "mean_valid_fraction": 0.10982431161733516, "std_valid_fraction": 0.010352998971570508, "min_valid_fraction": 0.09255594458821738, "max_valid_fraction": 0.12225801503298052, "servo_command_sent": false}
+=== restore threshold_size=110 ===
+threshold expected=110 actual=110
+标准相机已恢复 pid=3907
+{"frame": 1, "red_pixels": 6565, "valid_pixels": 757, "valid_fraction": 0.11530845392231531, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.007272470000089015}
+{"frame": 2, "red_pixels": 6553, "valid_pixels": 792, "valid_fraction": 0.1208606745002289, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.00262516499992671}
+{"frame": 3, "red_pixels": 6473, "valid_pixels": 869, "valid_fraction": 0.13424996137803183, "depth_mm_p10_p50_p90": [169.0, 177.0, 178.0], "receipt_gap_s": 0.002651423000088471}
+{"frame": 4, "red_pixels": 6479, "valid_pixels": 626, "valid_fraction": 0.09661984874208983, "depth_mm_p10_p50_p90": [176.0, 177.0, 178.0], "receipt_gap_s": 0.002681793999954607}
+SUMMARY {"label": "threshold_110_restored", "frames": 4, "mean_valid_fraction": 0.11675973463566647, "std_valid_fraction": 0.01351339112498545, "min_valid_fraction": 0.09661984874208983, "max_valid_fraction": 0.13424996137803183, "servo_command_sent": false}
+完成：相机恢复110并保持运行；机械臂SDK未重启；未发舵机命令。

@@ -1,0 +1,9 @@
+READ-ONLY final approach IK scan
+No /servo_controller message will be published.
+down=5mm z=0.034543 pitch=40 IK_OK pulse=[548, 387, 861, 432, 502] rpy=[0.5, 40.0, 11.52009269120944]
+down=5mm z=0.034543 pitch=45 IK_OK pulse=[548, 373, 812, 376, 502] rpy=[0.5, 45.0, 11.52009269120944]
+down=3mm z=0.036543 pitch=40 IK_OK pulse=[548, 389, 858, 427, 502] rpy=[0.5, 40.0, 11.52009269120944]
+down=3mm z=0.036543 pitch=45 IK_OK pulse=[548, 374, 809, 372, 502] rpy=[0.5, 45.0, 11.52009269120944]
+down=2mm z=0.037543 pitch=40 IK_OK pulse=[548, 389, 857, 425, 502] rpy=[0.5, 40.0, 11.52009269120944]
+down=2mm z=0.037543 pitch=45 IK_OK pulse=[548, 375, 807, 370, 502] rpy=[0.5, 45.0, 11.52009269120944]
+Safety: no servo command was sent.
