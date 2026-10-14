@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Bridge a base-frame perception report into the read-only grasp planner.
 
-V1 accepts only the already-validated block orientation. It validates the
-perceived yaw modulo 180 degrees but passes direction offset 0 to the planner.
+V1 automates position only. Object orientation must be physically constrained to
+the already-validated reference orientation. Perceived PCA yaw is diagnostic
+because the nearly square silhouette may swap axes by about 90 degrees.
 No servo command is published.
 """
 from __future__ import annotations
@@ -26,9 +27,10 @@ def main() -> int:
     parser.add_argument("--planner", type=Path,
                         default=Path(__file__).with_name("plan_grid_grasp.py"))
     parser.add_argument("--object-height-mm", type=float, default=28.0)
-    parser.add_argument("--reference-yaw-deg", type=float, required=True,
-                        help="base-frame axis from a physically verified reference image")
-    parser.add_argument("--max-axis-error-deg", type=float, default=8.0)
+    parser.add_argument("--reference-orientation-confirmed", action="store_true",
+                        help="operator/fixture confirms the calibrated A-E block orientation")
+    parser.add_argument("--diagnostic-reference-yaw-deg", type=float,
+                        help="optional: report visual axis error, never drives ID2")
     parser.add_argument("--no-ik", action="store_true")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -36,16 +38,23 @@ def main() -> int:
     perception = json.loads(args.base_report.read_text(encoding="utf-8"))
     if perception.get("unverified", True):
         raise SystemExit("reject: perception base report is unverified")
-    center = perception.get("center_base_m")
-    if not isinstance(center, list) or len(center) != 3:
-        raise SystemExit("reject: invalid center_base_m")
-    yaw = float(perception["object_yaw_base_deg"])
-    axis_error = axis_difference_deg(yaw, args.reference_yaw_deg)
-    if axis_error > args.max_axis_error_deg:
+    corrected_center = perception.get("center_base_corrected_m")
+    correction = perception.get("plane_correction")
+    if not isinstance(corrected_center, list) or len(corrected_center) != 3:
+        raise SystemExit("reject: no validated center_base_corrected_m")
+    if not correction or not correction.get("validation_accepted", False):
+        raise SystemExit("reject: perception plane correction missing or unvalidated")
+    center = corrected_center
+    if not args.reference_orientation_confirmed:
         raise SystemExit(
-            f"reject: object axis error {axis_error:.2f}deg > "
-            f"{args.max_axis_error_deg:.2f}deg; V1 supports reference orientation only"
+            "reject: V1 direction is not automated; require "
+            "--reference-orientation-confirmed"
         )
+    yaw = float(perception["object_yaw_base_deg"])
+    axis_error = (
+        axis_difference_deg(yaw, args.diagnostic_reference_yaw_deg)
+        if args.diagnostic_reference_yaw_deg is not None else None
+    )
 
     command = [
         sys.executable, str(args.planner),
@@ -65,12 +74,16 @@ def main() -> int:
         "schema": "perception-grasp-plan-v1",
         "perception": perception,
         "direction_gate": {
-            "reference_yaw_base_deg": args.reference_yaw_deg,
-            "perceived_yaw_base_deg": yaw,
-            "axis_error_deg": axis_error,
+            "direction_automated": False,
+            "reference_orientation_confirmed": True,
+            "perceived_yaw_base_deg_diagnostic_only": yaw,
+            "diagnostic_reference_yaw_deg": args.diagnostic_reference_yaw_deg,
+            "diagnostic_axis_error_deg": axis_error,
             "accepted": True,
-            "reference_source": "explicit physically verified input",
+            "reference_source": "operator or fixture confirms calibrated A-E orientation",
             "planner_direction_offset_deg": 0.0,
+            "center_source": "center_base_corrected_m",
+            "plane_correction": correction,
         },
         "plan": planner_report,
         "planner_returncode": result.returncode,

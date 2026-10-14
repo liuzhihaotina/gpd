@@ -40,13 +40,62 @@ def quaternion_matrix(x: float, y: float, z: float, w: float) -> np.ndarray:
     return result
 
 
+def apply_plane_correction(raw_xy: np.ndarray, path: Path):
+    config = json.loads(path.read_text(encoding="utf-8"))
+    if config.get("schema") != "perception-plane-correction-v1":
+        raise ValueError(f"unsupported correction schema: {config.get('schema')}")
+    if not config.get("validation_accepted", False):
+        raise ValueError("plane correction validation_accepted is false")
+    scale = float(config["scale"])
+    rotation = np.asarray(config["rotation"], dtype=float)
+    translation = np.asarray(config["translation_m"], dtype=float)
+    if rotation.shape != (2, 2) or translation.shape != (2,):
+        raise ValueError("invalid plane correction dimensions")
+    corrected = scale * rotation @ raw_xy + translation
+    return corrected, config
+
+
+def validate_correction_endpoint(endpoint: np.ndarray, config: dict):
+    expected = np.asarray(
+        config.get("scope", {}).get("endpoint_pose_xyz_quaternion_wxyz", []),
+        dtype=float,
+    )
+    if expected.shape != (7,):
+        raise ValueError("plane correction has no endpoint binding")
+    position_error = float(np.linalg.norm(endpoint[:3, 3] - expected[:3]))
+    expected_matrix = quaternion_matrix(
+        expected[4], expected[5], expected[6], expected[3]
+    )
+    relative = expected_matrix[:3, :3].T @ endpoint[:3, :3]
+    cosine = float(np.clip((np.trace(relative) - 1.0) / 2.0, -1.0, 1.0))
+    orientation_error_deg = math.degrees(math.acos(cosine))
+    position_limit = float(config.get("scope", {}).get("endpoint_position_tolerance_m", 0.0005))
+    orientation_limit = float(config.get("scope", {}).get("endpoint_orientation_tolerance_deg", 0.5))
+    if position_error > position_limit or orientation_error_deg > orientation_limit:
+        raise ValueError(
+            "plane correction endpoint mismatch: "
+            f"position={position_error:.6f}m (limit {position_limit:.6f}), "
+            f"orientation={orientation_error_deg:.3f}deg (limit {orientation_limit:.3f})"
+        )
+    return {
+        "position_error_m": position_error,
+        "orientation_error_deg": orientation_error_deg,
+        "position_limit_m": position_limit,
+        "orientation_limit_deg": orientation_limit,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--report", required=True, type=Path)
     ap.add_argument("--camera-info", required=True, type=Path,
                     help="YAML containing hand2cam_tf_matrix: camera -> end")
-    ap.add_argument("--endpoint-pose", required=True, nargs=7, type=float,
-                    metavar=("x", "y", "z", "qw", "qx", "qy", "qz"))
+    endpoint_input = ap.add_mutually_exclusive_group(required=True)
+    endpoint_input.add_argument("--endpoint-pose", nargs=7, type=float,
+                                metavar=("x", "y", "z", "qw", "qx", "qy", "qz"),
+                                help="explicit endpoint; historical/offline analysis only")
+    endpoint_input.add_argument("--endpoint-from-report", action="store_true",
+                                help="use FK captured with required stable home arm state")
     ap.add_argument("--expected-camera-frame", default="depth_camera_link")
     ap.add_argument("--allow-frame-mismatch", action="store_true")
     ap.add_argument("--min-top-points", type=int, default=30)
@@ -54,6 +103,8 @@ def main() -> int:
     ap.add_argument("--max-position-rejection", action="store_true",
                     help="also reject report quality.position_accepted=false")
     ap.add_argument("--output", type=Path)
+    ap.add_argument("--plane-correction", type=Path,
+                    help="validated perception-plane-correction-v1 JSON")
     args = ap.parse_args()
 
     report = json.loads(args.report.read_text(encoding="utf-8"))
@@ -77,15 +128,33 @@ def main() -> int:
         samples = report.get("samples", [])
         top_points = int(np.median([s.get("top_points", 0) for s in samples])) if samples else 0
         depth_fraction = float(np.median([s.get("depth_fraction", 0.0) for s in samples])) if samples else 0.0
-    if top_points < args.min_top_points:
+    known_height_fallback = (
+        report.get("height_validation", {}).get("mode") == "known_object_height_only"
+        and report.get("known_height_fallback_enabled") is True
+        and report.get("quality", {}).get("accepted") is True
+    )
+    if top_points < args.min_top_points and not known_height_fallback:
         raise SystemExit("quality reject: too few top points")
-    if depth_fraction < args.min_depth_fraction:
+    if depth_fraction < args.min_depth_fraction and not known_height_fallback:
         raise SystemExit("quality reject: red depth fraction too low")
     if args.max_position_rejection and not quality.get("accepted", quality.get("position_accepted", False)):
         raise SystemExit("quality reject: report position gate failed")
 
     hand2cam = load_matrix(args.camera_info, "hand2cam_tf_matrix")
-    x, y, z, qw, qx, qy, qz = args.endpoint_pose
+    if args.endpoint_from_report:
+        arm_state = report.get("arm_state", {})
+        if arm_state.get("required_home") is not True:
+            raise SystemExit("report endpoint reject: home arm state was not required")
+        if arm_state.get("stable_at_required_home") is not True:
+            raise SystemExit("report endpoint reject: arm was not stable at required home")
+        endpoint_values = arm_state.get("endpoint_pose_xyz_quaternion_wxyz")
+        if not isinstance(endpoint_values, list) or len(endpoint_values) != 7:
+            raise SystemExit("report endpoint reject: captured FK missing")
+        endpoint_source = "input_report.arm_state captured FK"
+    else:
+        endpoint_values = args.endpoint_pose
+        endpoint_source = "explicit command line; offline/historical analysis only"
+    x, y, z, qw, qx, qy, qz = endpoint_values
     endpoint = quaternion_matrix(qx, qy, qz, qw)
     endpoint[:3, 3] = [x, y, z]
     center_camera = np.asarray(pose["center_m"], dtype=float)
@@ -101,6 +170,19 @@ def main() -> int:
     axis_base /= max(np.linalg.norm(axis_base), 1e-12)
     yaw_base = math.degrees(math.atan2(axis_base[1], axis_base[0]))
 
+    center_base_raw = center_base[:3].copy()
+    center_base_corrected = None
+    correction_config = None
+    correction_endpoint_check = None
+    if args.plane_correction:
+        correction_config = json.loads(args.plane_correction.read_text(encoding="utf-8"))
+        correction_endpoint_check = validate_correction_endpoint(endpoint, correction_config)
+        corrected_xy, correction_config = apply_plane_correction(
+            center_base_raw[:2], args.plane_correction
+        )
+        center_base_corrected = center_base_raw.copy()
+        center_base_corrected[:2] = corrected_xy
+
     result = {
         "schema": "red-object-base-pose-v1",
         "input_report": str(args.report),
@@ -108,15 +190,35 @@ def main() -> int:
         "expected_camera_frame": args.expected_camera_frame,
         "frame_verified": frame_ok,
         "unverified": unverified,
-        "center_base_m": center_base[:3].tolist(),
+        "endpoint_pose_xyz_quaternion_wxyz": [
+            float(value) for value in endpoint_values
+        ],
+        "endpoint_source": endpoint_source,
+        "endpoint_captured_with_stable_home": bool(args.endpoint_from_report),
+        "center_base_m": center_base_raw.tolist(),
+        "center_base_raw_m": center_base_raw.tolist(),
+        "center_base_corrected_m": (
+            center_base_corrected.tolist() if center_base_corrected is not None else None
+        ),
+        "plane_correction": ({
+            "path": str(args.plane_correction),
+            "schema": correction_config["schema"],
+            "validation_accepted": correction_config["validation_accepted"],
+            "validation_max_mm": correction_config["validation_stats"]["max_mm"],
+            "overwrites_hand_eye": False,
+            "endpoint_check": correction_endpoint_check,
+        } if correction_config is not None else None),
         "axis_base": axis_base.tolist(),
         "object_yaw_base_deg": yaw_base,
         "quality": {
             **quality,
             "top_points_median": top_points,
             "red_depth_fraction_median": depth_fraction,
+            "height_validation": report.get("height_validation"),
+            "known_height_fallback_used": known_height_fallback,
             "temporal": temporal,
         },
+        "height_validation": report.get("height_validation"),
         "source": report.get("source", "rgb_silhouette+registered_sparse_top_depth"),
         "servo_command_sent": False,
     }

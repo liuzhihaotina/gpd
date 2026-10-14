@@ -7,8 +7,10 @@ from pathlib import Path
 
 PLANNER = Path(__file__).with_name("plan_grid_grasp.py")
 CASES = [
-    ("C", ["--forward-mm", "130", "--right-mm", "20"], 0, True),
-    ("D", ["--forward-mm", "120", "--left-mm", "80"], 3, False),
+    ("A", ["--forward-mm", "160", "--right-mm", "70"], 0, True),
+    ("C-R20", ["--forward-mm", "130", "--right-mm", "20"], 0, True),
+    ("L20", ["--forward-mm", "130", "--left-mm", "20"], 0, True),
+    ("D", ["--forward-mm", "120", "--left-mm", "80"], 0, True),
     ("E", ["--forward-mm", "175", "--right-mm", "120"], 0, True),
 ]
 for name, args, expected_rc, expected_best in CASES:

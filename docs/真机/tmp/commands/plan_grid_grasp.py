@@ -51,6 +51,12 @@ ID2_PULSES_PER_DEG = 5.4
 CORE_ID2_RANGE = (500, 655)
 OBSERVED_SUCCESS_ID2_RANGE = (452, 698)
 MAX_AUTO_FINGER_HEIGHT_DIFFERENCE_MM = 12.0
+# Successful pitch=55.2 grasp-height anchors. C-R20 used the standard target;
+# D succeeded with a raised close target to tolerate wrist-induced tip split.
+ADAPTIVE_HEIGHT_C_ID2 = 564.3679149601926
+ADAPTIVE_HEIGHT_C_Z_M = 0.011592
+ADAPTIVE_HEIGHT_D_ID2 = 697.9226298851092
+ADAPTIVE_HEIGHT_D_Z_M = 0.025134
 
 
 def rotation_matrix(pitch_deg: float, yaw_deg: float) -> np.ndarray:
@@ -116,13 +122,45 @@ def grasp_z_for_pitch(pitch_deg: float, object_height_mm: float) -> float:
     return z0 + slope * (pitch_deg - p0) + (object_height_mm - 28.0) / 2000.0
 
 
-def stage_zs(pitch_deg: float, object_height_mm: float) -> dict[str, float]:
+def stage_zs(pitch_deg: float, object_height_mm: float, id2: float) -> tuple[dict[str, float], dict]:
     grasp = grasp_z_for_pitch(pitch_deg, object_height_mm)
-    # Preserve proven staging values where possible; for low pitch, keep near
-    # above grasp and high at least 20 mm above near.
+    strategy = {
+        "name": "standard_height",
+        "evidence": "height model interpolates successful C-R20/E pitch anchors",
+        "physically_validated_at_requested_configuration": (
+            (abs(pitch_deg - 55.2) <= 0.2 and abs(id2 - ADAPTIVE_HEIGHT_C_ID2) <= 2.0)
+            or (abs(pitch_deg - 45.0) <= 0.2 and abs(id2 - 452.2725035290583) <= 2.0)
+        ),
+        "height_offset_m": 0.0,
+    }
+    # At pitch 55.2, interpolate only inside two successful physical anchors.
+    # This replaces a blanket tip-height rejection with a strategy backed by
+    # C-R20 and D. Interior values remain interpolation, not direct validation.
+    if (abs(pitch_deg - 55.2) <= 0.2
+            and ADAPTIVE_HEIGHT_C_ID2 < id2 <= ADAPTIVE_HEIGHT_D_ID2):
+        fraction = ((id2 - ADAPTIVE_HEIGHT_C_ID2)
+                    / (ADAPTIVE_HEIGHT_D_ID2 - ADAPTIVE_HEIGHT_C_ID2))
+        adaptive_z = (ADAPTIVE_HEIGHT_C_Z_M
+                      + fraction * (ADAPTIVE_HEIGHT_D_Z_M - ADAPTIVE_HEIGHT_C_Z_M))
+        offset = max(0.0, adaptive_z - grasp)
+        grasp += offset
+        strategy = {
+            "name": "c_d_interpolated_raised_close",
+            "evidence": "interpolation between successful C-R20 and D close-height anchors",
+            "physically_validated_at_requested_configuration": (
+                abs(id2 - ADAPTIVE_HEIGHT_D_ID2) <= 1.0
+                and abs(pitch_deg - 55.2) <= 0.2
+            ),
+            "anchor_id2": [ADAPTIVE_HEIGHT_C_ID2, ADAPTIVE_HEIGHT_D_ID2],
+            "anchor_grasp_z_m": [ADAPTIVE_HEIGHT_C_Z_M, ADAPTIVE_HEIGHT_D_Z_M],
+            "fraction": fraction,
+            "height_offset_m": offset,
+        }
+    # Keep near above the raised close target and transfer at least 20 mm above.
     near = max(0.031592, grasp + 0.005)
     high = max(0.062779, near + 0.020)
-    return {"high": high, "near": near, "grasp": grasp, "lift": grasp + 0.020}
+    return ({"high": high, "near": near, "grasp": grasp, "lift": grasp + 0.020},
+            strategy)
 
 
 def remote_ik(position: list[float], pitch: float) -> dict:
@@ -145,9 +183,20 @@ timeout 20 ros2 service call /kinematics/set_pose_target kinematics_msgs/srv/Set
         "-o", "ConnectTimeout=10", ROBOT_SSH_TARGET,
         "docker exec -i -u ubuntu ArmPiUltra /bin/zsh -lc " + shlex.quote(remote),
     ]
-    result = subprocess.run(command, env=environment, capture_output=True,
-                            text=True, timeout=45, check=False)
-    output = result.stdout + "\n" + result.stderr
+    try:
+        result = subprocess.run(command, env=environment, capture_output=True,
+                                text=True, timeout=30, check=False)
+        output = result.stdout + "\n" + result.stderr
+    except subprocess.TimeoutExpired as exc:
+        output = (str(exc.stdout or "") + "\n" + str(exc.stderr or "")
+                  + "\nstrict IK service timeout after 30s")
+        return {
+            "strict_ok": False,
+            "raw_pulse_id6_to_id2": [],
+            "rpy_deg": [],
+            "returncode": 124,
+            "error_tail": output[-1000:],
+        }
     pulse_match = re.search(r"pulse=\[([^\]]*)\]", output)
     rpy_match = re.search(r"rpy=\[([^\]]*)\]", output)
     pulse = ([int(float(value.strip())) for value in pulse_match.group(1).split(",") if value.strip()]
@@ -226,7 +275,9 @@ def main() -> int:
         id2 = int(round(id2_float))
         correction, fraction = tcp_correction(id2_float)
         command_xy = nominal_xy + correction
-        zs = stage_zs(pitch, args.object_height_mm)
+        zs, grasp_height_strategy = stage_zs(
+            pitch, args.object_height_mm, id2_float
+        )
         predicted_height_difference = predicted_finger_height_difference_mm(id2_float, pitch)
         confidence_reasons = []
         if not CORE_ID2_RANGE[0] <= id2 <= CORE_ID2_RANGE[1]:
@@ -244,10 +295,11 @@ def main() -> int:
         if not 45.0 <= pitch <= 55.2:
             automatic_safety_reasons.append("grasp-height model outside calibrated pitch 45..55.2")
         if predicted_height_difference > MAX_AUTO_FINGER_HEIGHT_DIFFERENCE_MM:
-            automatic_safety_reasons.append(
-                f"predicted finger height difference {predicted_height_difference:.1f}mm "
-                f"> {MAX_AUTO_FINGER_HEIGHT_DIFFERENCE_MM:.1f}mm"
-            )
+            if grasp_height_strategy["name"] == "standard_height":
+                automatic_safety_reasons.append(
+                    f"predicted finger height difference {predicted_height_difference:.1f}mm "
+                    "has no validated/adaptive close-height strategy"
+                )
         if not OBSERVED_SUCCESS_ID2_RANGE[0] <= id2 <= OBSERVED_SUCCESS_ID2_RANGE[1]:
             automatic_safety_reasons.append("ID2 outside observed success range")
         if args.object_direction_offset_deg != 0:
@@ -261,10 +313,27 @@ def main() -> int:
         for name in ("high", "near", "grasp", "lift"):
             position = [float(command_xy[0]), float(command_xy[1]), float(zs[name])]
             stage = {"target_fk_m": position, "pitch_deg": pitch}
+            print(
+                f"IK_CHECK pitch={pitch:.1f} stage={name}",
+                file=sys.stderr, flush=True,
+            )
             if not args.no_ik:
                 ik = remote_ik(position, pitch)
+                ik["attempts"] = 1
+                if ik["returncode"] == 124:
+                    print(
+                        f"IK_RETRY pitch={pitch:.1f} stage={name} after timeout",
+                        file=sys.stderr, flush=True,
+                    )
+                    ik = remote_ik(position, pitch)
+                    ik["attempts"] = 2
                 stage["ik"] = ik
                 if ik["strict_ok"]:
+                    print(
+                        f"IK_OK pitch={pitch:.1f} stage={name} "
+                        f"pulse={ik['raw_pulse_id6_to_id2']}",
+                        file=sys.stderr, flush=True,
+                    )
                     execute = ik["raw_pulse_id6_to_id2"][:4] + [id2]
                     stage["execute_pulse_id6_to_id2"] = execute
                     stage["joint_margin_pulse"] = pulse_margin(execute)
@@ -305,6 +374,7 @@ def main() -> int:
             "nominal_fk_xy_m": nominal_xy.tolist(),
             "command_fk_xy_m": command_xy.tolist(),
             "height_profile": zs,
+            "grasp_height_strategy": grasp_height_strategy,
             "predicted_finger_height_difference_mm": predicted_height_difference,
             "automatic_execution_allowed": automatic_execution_allowed,
             "automatic_safety_reasons": automatic_safety_reasons,
