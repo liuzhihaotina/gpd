@@ -43,7 +43,14 @@ CORRECTION_B_M = np.array([-0.00007351, -0.00583578])
 # Empirical grasp FK-z anchors for this 28 mm block. E succeeded at pitch 45
 # with a higher FK origin because FK origin is not the fingertip center.
 PITCH_Z_ANCHORS = ((45.0, 0.026820), (55.2, 0.011592))
-DEFAULT_PITCHES = (55.2, 50.0, 45.0, 40.0, 35.0)
+DEFAULT_PITCHES = (55.2, 50.0, 45.0, 40.0, 35.0, 66.0)
+# One physical grasp at trial 13. This is not a global pitch/height calibration.
+NEAR_BASE_CENTER_M = np.array([0.12395905098139764, -0.002954741115236706])
+NEAR_BASE_RADIUS_M = 0.005  # diagnostic neighborhood, not validated grasp area
+NEAR_BASE_VERIFIED_RADIUS_M = 0.001
+NEAR_BASE_PITCH_DEG = 66.0
+NEAR_BASE_HEIGHT_MM = 28.0
+NEAR_BASE_ZS = {"high": 0.080, "near": 0.040, "grasp": 0.020, "lift": 0.040}
 HOME_PULSES = [500, 600, 825, 110, 500]
 GRIPPER_OPENING_WIDTH_M = 0.062
 ID2_ZERO_PULSE = 500.0
@@ -269,22 +276,48 @@ def main() -> int:
         }
 
     candidates = []
+    near_base_distance_m = float(np.linalg.norm(center_base_xy - NEAR_BASE_CENTER_M))
+    near_base_scope = (
+        near_base_distance_m <= NEAR_BASE_RADIUS_M
+        and abs(args.object_height_mm - NEAR_BASE_HEIGHT_MM) < 1e-6
+        and args.object_direction_offset_deg == 0
+    )
     for pitch in args.pitches:
+        if abs(pitch - NEAR_BASE_PITCH_DEG) < 1e-6 and not near_base_scope:
+            continue
+        near_base = abs(pitch - NEAR_BASE_PITCH_DEG) < 1e-6 and near_base_scope
         nominal_xy, radial_yaw = solve_nominal_fk_xy(center_base_xy, pitch)
         id2_float = id2_from_yaw(radial_yaw, args.object_direction_offset_deg)
         id2 = int(round(id2_float))
         correction, fraction = tcp_correction(id2_float)
         command_xy = nominal_xy + correction
-        zs, grasp_height_strategy = stage_zs(
-            pitch, args.object_height_mm, id2_float
-        )
+        if near_base:
+            zs = NEAR_BASE_ZS.copy()
+            grasp_height_strategy = {
+                "name": "trial13_near_base_pitch66",
+                "evidence": "one successful 28mm red-block lift and replacement at trial 13",
+                "physically_validated_at_requested_configuration": False,
+                "reference_position_match": (
+                    near_base_distance_m <= NEAR_BASE_VERIFIED_RADIUS_M
+                ),
+                "reference_center_base_xy_m": NEAR_BASE_CENTER_M.tolist(),
+                "distance_from_reference_mm": near_base_distance_m * 1000,
+                "diagnostic_radius_mm": NEAR_BASE_RADIUS_M * 1000,
+                "single_sample_reference_radius_mm": NEAR_BASE_VERIFIED_RADIUS_M * 1000,
+                "finger_clearance_at_grasp_mm_observed": 23.0,
+                "height_offset_m": None,
+            }
+        else:
+            zs, grasp_height_strategy = stage_zs(
+                pitch, args.object_height_mm, id2_float
+            )
         predicted_height_difference = predicted_finger_height_difference_mm(id2_float, pitch)
         confidence_reasons = []
         if not CORE_ID2_RANGE[0] <= id2 <= CORE_ID2_RANGE[1]:
             confidence_reasons.append("ID2/TCP correction outside calibrated core 500..655")
         if not OBSERVED_SUCCESS_ID2_RANGE[0] <= id2 <= OBSERVED_SUCCESS_ID2_RANGE[1]:
             confidence_reasons.append("ID2 outside observed success range 452..698")
-        if not 45.0 <= pitch <= 55.2:
+        if not 45.0 <= pitch <= 55.2 and not near_base:
             confidence_reasons.append("grasp-height extrapolation outside pitch 45..55.2")
         if args.object_direction_offset_deg != 0:
             confidence_reasons.append("nonzero object direction sign/model not physically validated")
@@ -292,7 +325,7 @@ def main() -> int:
             confidence_reasons.append("ID2 outside servo pulse range")
 
         automatic_safety_reasons = []
-        if not 45.0 <= pitch <= 55.2:
+        if not 45.0 <= pitch <= 55.2 and not near_base:
             automatic_safety_reasons.append("grasp-height model outside calibrated pitch 45..55.2")
         if predicted_height_difference > MAX_AUTO_FINGER_HEIGHT_DIFFERENCE_MM:
             if grasp_height_strategy["name"] == "standard_height":
@@ -304,6 +337,10 @@ def main() -> int:
             automatic_safety_reasons.append("ID2 outside observed success range")
         if args.object_direction_offset_deg != 0:
             automatic_safety_reasons.append("object direction model not physically validated")
+        if near_base:
+            automatic_safety_reasons.append(
+                "pitch66 near-base grasp requires supervised confirmation"
+            )
 
         stages = {}
         all_ok = True
@@ -375,6 +412,7 @@ def main() -> int:
             "command_fk_xy_m": command_xy.tolist(),
             "height_profile": zs,
             "grasp_height_strategy": grasp_height_strategy,
+            "local_strategy": near_base,
             "predicted_finger_height_difference_mm": predicted_height_difference,
             "automatic_execution_allowed": automatic_execution_allowed,
             "automatic_safety_reasons": automatic_safety_reasons,
@@ -398,7 +436,7 @@ def main() -> int:
     best_feasible = max(feasible, key=lambda item: item["score"]) if feasible else None
     report = {
         "planner": "grid_grasp_v1",
-        "scope": "28mm red block; reference orientation calibrated by A-E",
+        "scope": "28mm red block; reference orientation calibrated by A-E; pitch66 only near trial13",
         "input": {
             **input_description,
             "object_height_mm": args.object_height_mm,

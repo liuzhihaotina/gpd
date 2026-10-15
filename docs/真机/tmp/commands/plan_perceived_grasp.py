@@ -32,6 +32,8 @@ def main() -> int:
     parser.add_argument("--diagnostic-reference-yaw-deg", type=float,
                         help="optional: report visual axis error, never drives ID2")
     parser.add_argument("--no-ik", action="store_true")
+    parser.add_argument("--pitches", type=float, nargs="+",
+                        help="explicit pitch candidates for a diagnostic plan")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
@@ -65,6 +67,8 @@ def main() -> int:
     ]
     if args.no_ik:
         command.append("--no-ik")
+    if args.pitches:
+        command.extend(["--pitches", *(str(value) for value in args.pitches)])
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     if not result.stdout.strip():
         print(result.stderr, file=sys.stderr)

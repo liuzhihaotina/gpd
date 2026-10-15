@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import os
 import shlex
 import subprocess
@@ -40,7 +41,9 @@ def arm_map(values) -> dict[int, int]:
     return result
 
 
-def validate_plan(report: dict, accept_known_height_fallback: bool = False):
+def validate_plan(report: dict, accept_known_height_fallback: bool = False,
+                  supervised_near_base: bool = False,
+                  confirm_current_reference_orientation: bool = False):
     if report.get("schema") != "perception-grasp-plan-v1":
         reject("unsupported plan schema")
     if report.get("servo_command_sent") is not False:
@@ -67,11 +70,48 @@ def validate_plan(report: dict, accept_known_height_fallback: bool = False):
         reject("reference object orientation not confirmed")
     if direction.get("direction_automated") is not False:
         reject("unexpected direction mode")
-    if report.get("planner_returncode") != 0:
-        reject("planner did not return an allowed plan")
-    best = report.get("plan", {}).get("best")
-    if not best or not best.get("automatic_execution_allowed", False):
-        reject("planner best missing or not execution-allowed")
+    plan = report.get("plan", {})
+    if supervised_near_base:
+        if not confirm_current_reference_orientation:
+            reject("supervised near-base trial requires confirmation of current block orientation")
+        candidates = [
+            candidate for candidate in plan.get("candidates", [])
+            if candidate.get("local_strategy")
+            and candidate.get("pitch_deg") == 66.0
+            and candidate.get("all_stages_strict_ik_ok")
+        ]
+        if len(candidates) != 1:
+            reject("expected exactly one complete near-base pitch66 candidate")
+        best = candidates[0]
+        strategy = best.get("grasp_height_strategy", {})
+        if strategy.get("name") != "trial13_near_base_pitch66":
+            reject("not trial13 pitch66 strategy")
+        distance = strategy.get("distance_from_reference_mm", float("inf"))
+        if not isinstance(distance, (int, float)) or not math.isfinite(distance) or not 1 < distance <= 5:
+            reject("near-base supervised trial outside unverified diagnostic area")
+        if plan.get("input", {}).get("object_height_mm") != 28.0:
+            reject("near-base strategy requires measured 28mm red block")
+        center = plan.get("input", {}).get("center_base_m")
+        observed = perception.get("center_base_corrected_m")
+        if (not isinstance(center, list) or not isinstance(observed, list)
+                or len(center) != 2 or len(observed) != 3
+                or any(not math.isfinite(float(value)) for value in center + observed)
+                or math.dist(center, observed[:2]) > 1e-6):
+            reject("plan center differs from validated perception center")
+        if best.get("automatic_safety_reasons") != [
+                "pitch66 near-base grasp requires supervised confirmation"]:
+            reject("additional planner safety rejection")
+        if perception.get("height_validation", {}).get("mode") != "registered_top_depth":
+            reject("near-base trial requires registered top depth")
+        if any(s.get("joint_margin_pulse", 0) < 60
+               for s in best.get("stages", {}).values()):
+            reject("near-base joint margin below 60 pulses")
+    else:
+        if report.get("planner_returncode") != 0:
+            reject("planner did not return an allowed plan")
+        best = plan.get("best")
+        if not best or not best.get("automatic_execution_allowed", False):
+            reject("planner best missing or not execution-allowed")
     if not best.get("all_stages_strict_ik_ok", False):
         reject("not all stages passed strict IK")
     for name in ("high", "near", "grasp", "lift"):
@@ -222,6 +262,10 @@ def main() -> int:
     ap.add_argument("--execute", action="store_true")
     ap.add_argument("--accept-known-height-fallback", action="store_true",
                     help="confirm target is the calibrated 28mm red block")
+    ap.add_argument("--supervised-near-base", action="store_true",
+                    help="use strict-IK pitch66 diagnostic candidate; one stage at a time")
+    ap.add_argument("--confirm-current-reference-orientation", action="store_true",
+                    help="confirm current block direction matches the successful trial13 grasp")
     ap.add_argument("--close-pulse", type=int, default=DEFAULT_CLOSE)
     ap.add_argument("--feedback-tolerance", type=int, default=8)
     ap.add_argument("--duration", type=float, default=8.0)
@@ -235,7 +279,24 @@ def main() -> int:
     if not 0 <= args.close_pulse <= 1000:
         ap.error("--close-pulse must be in 0..1000")
     report = json.loads(args.plan.read_text(encoding="utf-8"))
-    best = validate_plan(report, args.accept_known_height_fallback)
+    if args.execute and args.stage == "transfer" and args.supervised_near_base:
+        input_path = Path(report.get("perception", {}).get("input_report", ""))
+        if not input_path.is_file():
+            reject("supervised transfer requires source home perception report")
+        source = json.loads(input_path.read_text(encoding="utf-8"))
+        samples = source.get("samples", [])
+        stamps = [row.get("rgb_stamp") for row in samples]
+        if (not stamps or any(not isinstance(stamp, list) or len(stamp) != 2
+                              for stamp in stamps)):
+            reject("supervised transfer requires stamped RGB samples")
+        latest = max(sec + ns * 1e-9 for sec, ns in stamps)
+        age = time.time() - latest
+        if not 0 <= age <= 900:
+            reject(f"supervised transfer requires fresh home sample (age={age:.1f}s)")
+    best = validate_plan(
+        report, args.accept_known_height_fallback, args.supervised_near_base,
+        args.confirm_current_reference_orientation,
+    )
     spec = make_spec(best, args.stage, args.close_pulse,
                      args.feedback_tolerance, args.duration)
     preflight = {
@@ -244,6 +305,9 @@ def main() -> int:
         "pitch_deg": best["pitch_deg"],
         "id2_pulse": best["id2_pulse"],
         "grasp_height_strategy": best.get("grasp_height_strategy"),
+        "supervised_near_base": args.supervised_near_base,
+        "current_orientation_confirmed": args.confirm_current_reference_orientation,
+        "automatic_execution_allowed": best["automatic_execution_allowed"],
         **spec,
         "height_validation": report.get("perception", {}).get("height_validation"),
         "known_height_fallback_explicitly_accepted": args.accept_known_height_fallback,
