@@ -38,7 +38,11 @@ until timeout 5 ros2 topic echo /depth_cam/depth/image_raw --once >/dev/null 2>&
   sleep 2
 done
 print "深度话题已恢复"
-ros2 param get /aurora/aurora threshold_size
+# DDS discovery can lag behind first image reception. Parameter inspection is
+# diagnostic only and must not hang or misreport a successful camera restore.
+if ! timeout 10 ros2 param get /aurora/aurora threshold_size; then
+  print -u2 "警告：Aurora参数查询未就绪/超时；请另核对节点与参数，深度流已恢复。"
+fi
 print "机械臂SDK进程："
 ps -eo pid,pgid,args | grep "ros2 launch sdk armpi_ultra.launch.py" | grep -v grep || true
 ZSH

@@ -107,6 +107,15 @@ def main() -> int:
                     help="validated perception-plane-correction-v1 JSON")
     args = ap.parse_args()
 
+    # D435i is mounted upstream of ID2. This legacy converter accepts actual
+    # endpoint FK and therefore cannot safely infer its camera reference frame.
+    import yaml
+    camera_config = yaml.safe_load(args.camera_info.read_text(encoding="utf-8"))
+    if isinstance(camera_config, dict) and camera_config.get("camera_name") == "d435i":
+        raise SystemExit(
+            "reject: D435i requires reference-ID2=500 camera FK; use "
+            "d435i_reference_camera_chain.py (diagnostic only), not actual endpoint FK"
+        )
     report = json.loads(args.report.read_text(encoding="utf-8"))
     geometry_frame = report.get("frames", {}).get("output_center", "unknown")
     frame_ok = geometry_frame == args.expected_camera_frame
