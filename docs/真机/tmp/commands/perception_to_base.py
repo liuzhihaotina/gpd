@@ -126,8 +126,12 @@ def main() -> int:
         depth_fraction = float(depth.get("red_depth_fraction", 0.0))
     else:
         samples = report.get("samples", [])
-        top_points = int(np.median([s.get("top_points", 0) for s in samples])) if samples else 0
-        depth_fraction = float(np.median([s.get("depth_fraction", 0.0) for s in samples])) if samples else 0.0
+        accepted_samples = [s for s in samples if s.get("frame_accepted") is True]
+        # Sampling reports retain rejected frames for diagnosis; base conversion
+        # must measure depth quality from the accepted subset only.
+        quality_samples = accepted_samples or samples
+        top_points = int(np.median([s.get("top_points", 0) for s in quality_samples])) if quality_samples else 0
+        depth_fraction = float(np.median([s.get("depth_fraction", 0.0) for s in quality_samples])) if quality_samples else 0.0
     known_height_fallback = (
         report.get("height_validation", {}).get("mode") == "known_object_height_only"
         and report.get("known_height_fallback_enabled") is True

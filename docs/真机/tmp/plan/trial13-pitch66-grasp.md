@@ -3,9 +3,10 @@
 ## Outcome
 
 Operator confirmed block rose with gripper, was placed back, and arm returned home.
-Two supervised 28 mm red-block grasps now succeeded at distinct nearby
-perceived centers. This does not calibrate all near-base placements or
-arbitrary orientations.
+Six supervised 28 mm red-block grasps now succeeded, including one at a
+new paper-supported position outside the original 5 mm local neighborhood and
+two manually rotated-direction trials. This does not calibrate arbitrary
+orientations or unattended execution.
 
 ## Evidence
 
@@ -63,6 +64,129 @@ XY (3.90 mm norm); diagnostic silhouette yaw changed about 12.7 degrees.
 Files: `data/trial13_repeat_post_pose.json` and
 `data/trial13_repeat_post_base.json`. These are placement changes, not an
 independent measurement of gripper-to-object alignment during grasp.
+
+## Third Camera-Driven Trial
+
+After the block was moved again, fresh home RGB-D collected 9 valid frames
+with registered top depth. Corrected base XY was approximately
+`[0.12428669,-0.00160555]` m, 1.39 mm from the original successful center.
+The diagnostic silhouette axis was about 82.4 degrees with low temporal MAD;
+the operator confirmed approximately the same physical orientation.
+
+The refreshed pitch-66 plan recomputed ID2=532 and all four stages passed
+strict IK with minimum joint margin 81 pulse. The first transfer attempt was
+correctly rejected because the earlier sample was 17.7 minutes old; no servo
+command was sent. A fresh sample and plan were then used.
+
+Feedback-checked stages used the refreshed plan:
+
+- Transfer z≈80 mm: `[475,481,757,125,532]`; operator measured fingertip
+  clearance 82/81 mm and confirmed no interference.
+- Near z≈40 mm: `[475,501,876,224,532]`.
+- Grasp z≈20 mm: `[475,497,919,272,532]`; operator measured both fingertips
+  24 mm above table and confirmed no displacement or contact.
+- Close ID1=550; lift to near pulse, FK z 20.214 -> 39.493 mm. Operator
+  confirmed the block rose stably with the gripper.
+- Place -> ID1=300 -> retreat -> home succeeded. Final servo 6..1 was
+  `[500,600,825,110,500,300]`.
+
+Plan: `data/trial13_moved_refresh_pitch66_plan.json`. Perception:
+`data/trial13_moved_refresh_pose.json`. This third result supports local
+repeatability of the supervised 66-degree staging profile. It does not prove
+arbitrary orientation handling, automatic grasp verification, or a fixed
+5 mm correction.
+
+## Fourth Position-Baseline Trial
+
+The block was placed on the same printed-angle paper at a new center
+approximately `[0.11835506,-0.00504039]` m, about 6.0 mm from the original
+trial-13 center. The paper-supported home RGB-D sample was 10/10 valid with
+registered top depth, at least 701 top points per accepted frame, and table
+RMS below 0.52 mm. The block was approximately at the reference direction,
+with a small manual residual rotation.
+
+The experimental pitch-66 plan recomputed ID2=524. All four stages passed
+strict IK with minimum joint margin 67 pulse. Feedback-checked transfer,
+near, grasp, close, lift, place, open, retreat, and home completed. At grasp,
+the operator measured both fingertips 22/23 mm above the paper and reported
+about 5 mm rightward gripper-center visual error; the block was not displaced
+and later rose stably with the gripper. Final servo 6..1 was
+`[500,600,825,110,500,300]`.
+
+Plan: `data/current_paper0_pitch66_plan.json`. Perception:
+`data/current_paper_pose.json`. This validates one additional position for
+the supervised 66-degree staging profile. The printed paper changes the
+support surface, so it is not a calibration point for the bare-table height.
+
+## Fifth Direction Trial
+
+The block was then manually rotated approximately 15 degrees counterclockwise
+on the printed-angle paper and moved forward by an uncertain amount. Fresh
+home RGB-D measured corrected center approximately
+`[0.13232829,-0.00303971]` m, about 18.9 mm forward from the prior sampled
+center. Seven frames were accepted with registered top depth; minimum top
+point count was 56 and table RMS was below 0.51 mm. The RGB PCA axis jumped by
+about 64 degrees, so it was retained as diagnostic only; the paper supplied
+the manual direction truth.
+
+The direction experiment used manual offset `+15 degrees`, based on the
+validated sign convention ID2 decrease = viewed counterclockwise. The
+recomputed pitch-66 plan gave ID2=465, all four stages strict-IK valid, and
+minimum joint margin 99 pulse. Transfer, near, grasp, close, lift, place, open,
+retreat, and home completed. At grasp, the operator measured fingertips
+22/26 mm above the paper, with no displacement or contact. The operator
+confirmed the block rose stably. Final servo 6..1 was
+`[500,600,825,110,500,300]`.
+
+Plan: `data/trial13_rot15_forward_pitch66_plan.json`. Perception:
+`data/trial13_rot15_forward_pose.json`. This is a successful supervised trial
+of a manually supplied direction offset at a new position. It does not prove
+that PCA direction is correct, that arbitrary orientation is automated, or
+that the paper-supported height model transfers to a bare table.
+
+## Sixth Direction Trial
+
+The block was then manually rotated approximately 30 degrees counterclockwise
+on the same ordinary A4 paper. Fresh sampling initially collected too few
+accepted depth frames; a 20-frame retry produced 5 accepted frames with
+registered top depth. The converter was corrected to compute depth quality from
+accepted frames only, excluding retained rejected frames. Median accepted
+quality was 117 top points and red-depth fraction 0.0215. Corrected center was
+approximately `[0.13425215,-0.00031954]` m.
+
+The manual `+30 degrees` direction plan computed ID2=404, below the previous
+observed-success range 452..698, but all four stages passed strict IK with
+minimum joint margin 103 pulse. This was explicitly allowed only through the
+supervised experimental gate. Transfer, near, grasp, close, lift, place, open,
+retreat, and home completed. At grasp, the operator measured fingertips
+22/26 mm above the paper, with no displacement or contact. The operator
+confirmed stable lift. Final servo 6..1 was
+`[500,600,825,110,500,300]`.
+
+Plan: `data/trial13_rot30_retry_pitch66_plan.json`. Perception:
+`data/trial13_rot30_retry_pose.json`. This validates one manually supplied
+30-degree direction at a new position, including ID2 outside prior success
+range. It does not validate visual angle estimation, arbitrary directions, or
+bare-table height transfer.
+
+## Safety Incident And Mandatory Placement Rule
+
+2026-10-18: D435i CW15 autonomous script incorrectly executed `lift -> retreat -> home -> release`, omitting the place descent. The object was released from height and fell. This is an execution safety incident. Current robot state was later confirmed home, ID1 open, no held object.
+
+Mandatory sequence for every future grasp:
+
+```text
+high -> near -> grasp -> close -> lift -> retreat/high
+-> place/grasp height -> release -> near/high -> home
+```
+
+Forbidden sequence:
+
+```text
+lift -> home -> release
+```
+
+`home` stage must require ID1 already open. Autonomous scripts must statically assert `place < release < home` before publishing any servo command. Place and release must be separate feedback-checked stages. Existing autonomous script was corrected; no rerun until object placement and full sequence are validated.
 
 ## Scope And Unknowns
 

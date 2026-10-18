@@ -1,7 +1,7 @@
 READ-ONLY current ArmPi state
 No /servo_controller message will be published.
-servo_states: {6: 500, 5: 600, 4: 825, 3: 110, 2: 500, 1: 300}
-FK: x=0.131123 y=0.000000 z=0.101641
+servo_states: {6: 500, 5: 620, 4: 785, 3: 50, 2: 500, 1: 300}
+FK: x=0.106426 y=0.000000 z=0.116172
 FK quaternion: w=0.876306680 x=-0.000000000 y=0.481753674 z=-0.000000000
 home reference ID6~2=[500,600,825,110,500]
 Safety: no servo command was sent.

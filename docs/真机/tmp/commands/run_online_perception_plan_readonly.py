@@ -103,6 +103,14 @@ def main() -> int:
     ap.add_argument("--plane-correction", type=Path, default=DEFAULT_CORRECTION)
     ap.add_argument("--reference-orientation-confirmed", action="store_true",
                     help="operator/fixture confirms calibrated block orientation")
+    ap.add_argument("--cube-edge-selection", type=Path,
+                    help="read-only two-edge minimum-rotation proposal; review only")
+    ap.add_argument("--cube-edge-base-deg", type=float,
+                    help="selected cube XY edge angle in robot base frame")
+    ap.add_argument("--validated-id2-pulse", type=int,
+                    help="physically validated ID2 pulse for selected edge")
+    ap.add_argument("--gripper-parallel-edge", action="store_true",
+                    help="physical confirmation: gripper direction parallel selected edge")
     ap.add_argument("--allow-known-height-fallback", action="store_true",
                     help="for this known 28mm red block: allow RGB+table center "
                          "when registered top depth is absent")
@@ -113,6 +121,21 @@ def main() -> int:
         ap.error("--name may contain only A-Z, a-z, 0-9, dot, underscore, dash")
     if not args.reference_orientation_confirmed:
         ap.error("--reference-orientation-confirmed is required; yaw is not automated")
+    direction_arguments = []
+    if args.cube_edge_selection:
+        if args.gripper_parallel_edge or args.cube_edge_base_deg is not None or args.validated_id2_pulse is not None:
+            ap.error("selection proposal conflicts with manual direction flags")
+        from select_cube_edge_min_rotation import validate_proposal
+        validate_proposal(json.loads(args.cube_edge_selection.read_text(encoding="utf-8")))
+        direction_arguments = ["--cube-edge-selection", str(args.cube_edge_selection)]
+    else:
+        if not args.gripper_parallel_edge or args.cube_edge_base_deg is None or args.validated_id2_pulse is None:
+            ap.error("provide a two-edge proposal or complete manual direction flags")
+        if not 0 <= args.validated_id2_pulse <= 1000:
+            ap.error("--validated-id2-pulse must be in 0..1000")
+        direction_arguments = ["--cube-edge-base-deg", str(args.cube_edge_base_deg),
+                               "--validated-id2-pulse", str(args.validated_id2_pulse),
+                               "--gripper-parallel-edge"]
     if not 5 <= args.frames <= 30:
         ap.error("--frames must be in 5..30")
 
@@ -197,6 +220,7 @@ def main() -> int:
         sys.executable, str(PLANNER),
         "--base-report", str(paths["base"]),
         "--reference-orientation-confirmed",
+        *direction_arguments,
         "--output", str(paths["plan"]),
     ], timeout=700.0)
     if not paths["plan"].exists():

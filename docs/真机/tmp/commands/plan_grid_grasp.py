@@ -241,14 +241,56 @@ def main() -> int:
                         help="object center y directly in robot base frame; requires --base-x-m")
     parser.add_argument("--object-height-mm", type=float, default=28.0)
     parser.add_argument("--object-direction-offset-deg", type=float, default=0.0,
-                        help="experimental; 0 is calibrated A-E block orientation")
+                        help="legacy experimental angle; never use as cube edge direction")
+    parser.add_argument("--cube-edge-base-deg", type=float,
+                        help="explicit selected cube XY edge angle in robot base frame")
+    parser.add_argument("--gripper-parallel-edge", action="store_true",
+                        help="physical validation: gripper direction parallel selected edge")
+    parser.add_argument("--validated-id2-pulse", type=int,
+                        help="ID2 pulse physically validated for selected edge relation")
+    parser.add_argument("--cube-edge-selection", type=Path,
+                        help="read-only two-edge minimum-rotation proposal; never authorizes motion")
+    parser.add_argument("--allow-experimental-pitch66", action="store_true",
+                        help="include pitch66 outside trial13 local scope; supervised only")
+    parser.add_argument("--allow-experimental-unknown-height", action="store_true",
+                        help="allow measured non-28mm height in experimental pitch66 diagnostics")
     parser.add_argument("--pitches", type=float, nargs="+", default=list(DEFAULT_PITCHES))
     parser.add_argument("--no-ik", action="store_true", help="skip remote strict IK calls")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
+    selection_report = None
+    if args.cube_edge_selection:
+        if (args.cube_edge_base_deg is not None or args.validated_id2_pulse is not None
+                or args.gripper_parallel_edge):
+            parser.error("edge selection cannot be combined with manual edge/ID2 flags")
+        from select_cube_edge_min_rotation import validate_proposal
+        try:
+            selection_report = json.loads(args.cube_edge_selection.read_text(encoding="utf-8"))
+            validate_proposal(selection_report)
+        except (ValueError, KeyError, TypeError) as exc:
+            parser.error(f"invalid cube edge proposal: {exc}")
+        selected = selection_report["selected"]
+        args.cube_edge_base_deg = selected["edge_deg"]
+        args.validated_id2_pulse = selected["id2"]
+        args.gripper_parallel_edge = True  # Requested FK relation, NOT physical validation.
+    if not math.isfinite(args.object_direction_offset_deg) or args.object_direction_offset_deg != 0:
+        parser.error("legacy direction offset cannot drive ID2; provide explicit cube edge calibration")
+    if args.cube_edge_base_deg is not None and not math.isfinite(args.cube_edge_base_deg):
+        parser.error("cube edge angle must be finite")
     if not 1.0 <= args.object_height_mm <= 100.0:
         parser.error("--object-height-mm must be in 1..100")
+    cube_direction_args = (
+        args.cube_edge_base_deg is not None,
+        args.gripper_parallel_edge,
+        args.validated_id2_pulse is not None,
+    )
+    if any(cube_direction_args) and not all(cube_direction_args):
+        parser.error("cube direction requires edge angle, --gripper-parallel-edge, and validated ID2 pulse")
+    if args.cube_edge_base_deg is None and args.object_direction_offset_deg != 0:
+        parser.error("legacy direction offset cannot drive ID2; provide explicit cube edge calibration")
+    if args.validated_id2_pulse is not None and not 0 <= args.validated_id2_pulse <= 1000:
+        parser.error("--validated-id2-pulse must be in 0..1000")
     if args.base_x_m is not None:
         if args.base_y_m is None:
             parser.error("--base-x-m requires --base-y-m")
@@ -282,12 +324,24 @@ def main() -> int:
         and abs(args.object_height_mm - NEAR_BASE_HEIGHT_MM) < 1e-6
         and args.object_direction_offset_deg == 0
     )
+    experimental_pitch66_scope = (
+        args.allow_experimental_pitch66
+        and (abs(args.object_height_mm - NEAR_BASE_HEIGHT_MM) < 1e-6
+             or args.allow_experimental_unknown_height)
+    )
     for pitch in args.pitches:
-        if abs(pitch - NEAR_BASE_PITCH_DEG) < 1e-6 and not near_base_scope:
+        is_pitch66 = abs(pitch - NEAR_BASE_PITCH_DEG) < 1e-6
+        experimental_pitch66 = is_pitch66 and experimental_pitch66_scope
+        if is_pitch66 and not near_base_scope and not experimental_pitch66:
             continue
-        near_base = abs(pitch - NEAR_BASE_PITCH_DEG) < 1e-6 and near_base_scope
+        near_base = is_pitch66 and near_base_scope
         nominal_xy, radial_yaw = solve_nominal_fk_xy(center_base_xy, pitch)
-        id2_float = id2_from_yaw(radial_yaw, args.object_direction_offset_deg)
+        if args.cube_edge_base_deg is not None:
+            # Explicit, physically validated cube edge mapping. Do not mix object
+            # edge angle with the arm's radial yaw; pulse stays fixed at anchor.
+            id2_float = float(args.validated_id2_pulse)
+        else:
+            id2_float = id2_from_yaw(radial_yaw, 0.0)
         id2 = int(round(id2_float))
         correction, fraction = tcp_correction(id2_float)
         command_xy = nominal_xy + correction
@@ -307,6 +361,18 @@ def main() -> int:
                 "finger_clearance_at_grasp_mm_observed": 23.0,
                 "height_offset_m": None,
             }
+        elif experimental_pitch66:
+            zs = NEAR_BASE_ZS.copy()
+            grasp_height_strategy = {
+                "name": "experimental_pitch66_supervised",
+                "evidence": "three supervised near-base lifts; measured height/direction requires independent trial",
+                "physically_validated_at_requested_configuration": False,
+                "reference_position_match": False,
+                "experimental": True,
+                "reference_center_base_xy_m": NEAR_BASE_CENTER_M.tolist(),
+                "distance_from_reference_mm": near_base_distance_m * 1000,
+                "height_offset_m": None,
+            }
         else:
             zs, grasp_height_strategy = stage_zs(
                 pitch, args.object_height_mm, id2_float
@@ -319,13 +385,18 @@ def main() -> int:
             confidence_reasons.append("ID2 outside observed success range 452..698")
         if not 45.0 <= pitch <= 55.2 and not near_base:
             confidence_reasons.append("grasp-height extrapolation outside pitch 45..55.2")
-        if args.object_direction_offset_deg != 0:
-            confidence_reasons.append("nonzero object direction sign/model not physically validated")
+        if args.cube_edge_base_deg is None:
+            confidence_reasons.append("cube edge direction not supplied; reference ID2 only")
+        else:
+            confidence_reasons.append("cube edge ID2 mapping validated at one grasp pose only")
         if not 0 <= id2 <= 1000:
             confidence_reasons.append("ID2 outside servo pulse range")
 
         automatic_safety_reasons = []
-        if not 45.0 <= pitch <= 55.2 and not near_base:
+        if (not 45.0 <= pitch <= 55.2
+                and not near_base and not experimental_pitch66):
+            automatic_safety_reasons.append("grasp-height model outside calibrated pitch 45..55.2")
+        elif experimental_pitch66:
             automatic_safety_reasons.append("grasp-height model outside calibrated pitch 45..55.2")
         if predicted_height_difference > MAX_AUTO_FINGER_HEIGHT_DIFFERENCE_MM:
             if grasp_height_strategy["name"] == "standard_height":
@@ -335,11 +406,17 @@ def main() -> int:
                 )
         if not OBSERVED_SUCCESS_ID2_RANGE[0] <= id2 <= OBSERVED_SUCCESS_ID2_RANGE[1]:
             automatic_safety_reasons.append("ID2 outside observed success range")
-        if args.object_direction_offset_deg != 0:
-            automatic_safety_reasons.append("object direction model not physically validated")
+        if args.cube_edge_base_deg is None:
+            automatic_safety_reasons.append("cube edge direction calibration missing")
+        else:
+            automatic_safety_reasons.append("cube edge ID2 mapping validated at one grasp pose only")
         if near_base:
             automatic_safety_reasons.append(
                 "pitch66 near-base grasp requires supervised confirmation"
+            )
+        elif experimental_pitch66:
+            automatic_safety_reasons.append(
+                "pitch66 experimental grasp requires supervised confirmation"
             )
 
         stages = {}
@@ -384,6 +461,20 @@ def main() -> int:
                     all_ok = False
             stages[name] = stage
 
+        selection_binding_matches = None
+        if selection_report is not None:
+            # ID2 changes empirical TCP correction and therefore the solved arm
+            # pose. Never reuse an FK direction solution after those joints change.
+            solved = stages.get("grasp", {}).get("execute_pulse_id6_to_id2", [])
+            selection_binding_matches = (
+                len(solved) == 5
+                and solved[:4] == selection_report["base_pulses_id6_to_id3"]
+                and solved[4] == selection_report["selected"]["id2"]
+            )
+            automatic_safety_reasons.append("minimum-rotation FK proposal requires physical inspection")
+            if not selection_binding_matches:
+                automatic_safety_reasons.append("edge selection grasp-pose binding changed; reselect ID2")
+
         automatic_execution_allowed = all_ok and not automatic_safety_reasons
         score = None
         if args.no_ik:
@@ -403,6 +494,7 @@ def main() -> int:
 
         candidates.append({
             "pitch_deg": pitch,
+            "cube_edge_selection_binding_matches": selection_binding_matches,
             "radial_yaw_deg": radial_yaw,
             "id2_float": id2_float,
             "id2_pulse": id2,
@@ -413,6 +505,7 @@ def main() -> int:
             "height_profile": zs,
             "grasp_height_strategy": grasp_height_strategy,
             "local_strategy": near_base,
+            "experimental_strategy": experimental_pitch66,
             "predicted_finger_height_difference_mm": predicted_height_difference,
             "automatic_execution_allowed": automatic_execution_allowed,
             "automatic_safety_reasons": automatic_safety_reasons,
@@ -441,6 +534,12 @@ def main() -> int:
             **input_description,
             "object_height_mm": args.object_height_mm,
             "object_direction_offset_deg": args.object_direction_offset_deg,
+            "cube_edge_base_deg": args.cube_edge_base_deg,
+            "gripper_parallel_edge": args.gripper_parallel_edge,
+            "validated_id2_pulse": args.validated_id2_pulse if selection_report is None else None,
+            "proposed_id2_pulse": args.validated_id2_pulse if selection_report is not None else None,
+            "cube_edge_selection": str(args.cube_edge_selection) if args.cube_edge_selection else None,
+            "edge_selection_policy": "either_edge_minimum_reference_travel" if selection_report else "manual_single_edge",
         },
         "model": {
             "fixed_point_base_xy_m": FIXED_POINT_BASE_XY_M.tolist(),

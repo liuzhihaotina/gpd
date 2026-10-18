@@ -43,6 +43,8 @@ def arm_map(values) -> dict[int, int]:
 
 def validate_plan(report: dict, accept_known_height_fallback: bool = False,
                   supervised_near_base: bool = False,
+                  supervised_experimental_pitch66: bool = False,
+                  supervised_experimental_unknown_height: bool = False,
                   confirm_current_reference_orientation: bool = False):
     if report.get("schema") != "perception-grasp-plan-v1":
         reject("unsupported plan schema")
@@ -66,31 +68,57 @@ def validate_plan(report: dict, accept_known_height_fallback: bool = False,
     if correction.get("validation_accepted") is not True:
         reject("plane correction unvalidated")
     direction = report.get("direction_gate", {})
+    if direction.get("mapping_scope") == "FK proposal only; physical inspection required":
+        reject("minimum-rotation FK proposal is review-only, not motion authorization")
     if direction.get("reference_orientation_confirmed") is not True:
         reject("reference object orientation not confirmed")
     if direction.get("direction_automated") is not False:
         reject("unexpected direction mode")
+    if direction.get("object_shape") != "cube":
+        reject("cube shape metadata missing")
+    if not isinstance(direction.get("cube_edge_base_deg"), (int, float)):
+        reject("selected cube edge angle missing")
+    if direction.get("gripper_parallel_edge") is not True:
+        reject("physical gripper-parallel-edge confirmation missing")
+    if not isinstance(direction.get("validated_id2_pulse"), int):
+        reject("physically validated ID2 pulse missing")
     plan = report.get("plan", {})
-    if supervised_near_base:
+    supervised_unknown = supervised_experimental_unknown_height
+    if supervised_near_base or supervised_experimental_pitch66 or supervised_unknown:
         if not confirm_current_reference_orientation:
-            reject("supervised near-base trial requires confirmation of current block orientation")
+            reject("supervised pitch66 trial requires confirmation of current block orientation")
         candidates = [
             candidate for candidate in plan.get("candidates", [])
-            if candidate.get("local_strategy")
+            if (candidate.get("local_strategy") or candidate.get("experimental_strategy"))
             and candidate.get("pitch_deg") == 66.0
             and candidate.get("all_stages_strict_ik_ok")
         ]
         if len(candidates) != 1:
-            reject("expected exactly one complete near-base pitch66 candidate")
+            reject("expected exactly one complete supervised pitch66 candidate")
         best = candidates[0]
         strategy = best.get("grasp_height_strategy", {})
-        if strategy.get("name") != "trial13_near_base_pitch66":
-            reject("not trial13 pitch66 strategy")
-        distance = strategy.get("distance_from_reference_mm", float("inf"))
-        if not isinstance(distance, (int, float)) or not math.isfinite(distance) or not 1 < distance <= 5:
-            reject("near-base supervised trial outside unverified diagnostic area")
-        if plan.get("input", {}).get("object_height_mm") != 28.0:
-            reject("near-base strategy requires measured 28mm red block")
+        if supervised_experimental_pitch66 or supervised_unknown:
+            if strategy.get("name") != "experimental_pitch66_supervised":
+                reject("not experimental pitch66 strategy")
+            if not best.get("experimental_strategy"):
+                reject("candidate is not marked experimental")
+        else:
+            if strategy.get("name") != "trial13_near_base_pitch66":
+                reject("not trial13 pitch66 strategy")
+            distance = strategy.get("distance_from_reference_mm", float("inf"))
+            if (not isinstance(distance, (int, float)) or not math.isfinite(distance)
+                    or not 1 < distance <= 5):
+                reject("near-base supervised trial outside unverified diagnostic area")
+        object_height = float(plan.get("input", {}).get("object_height_mm", 0.0))
+        if supervised_unknown:
+            if not 10.0 <= object_height <= 60.0:
+                reject("unknown-height experiment requires measured height in 10..60mm")
+            if perception.get("height_validation", {}).get("mode") != "registered_top_depth":
+                reject("unknown-height experiment requires registered top depth")
+            if perception.get("height_validation", {}).get("object_height_prior_used") is not False:
+                reject("unknown-height experiment requires no height prior")
+        elif object_height != 28.0:
+            reject("pitch66 strategy requires measured 28mm red block")
         center = plan.get("input", {}).get("center_base_m")
         observed = perception.get("center_base_corrected_m")
         if (not isinstance(center, list) or not isinstance(observed, list)
@@ -98,14 +126,34 @@ def validate_plan(report: dict, accept_known_height_fallback: bool = False,
                 or any(not math.isfinite(float(value)) for value in center + observed)
                 or math.dist(center, observed[:2]) > 1e-6):
             reject("plan center differs from validated perception center")
-        if best.get("automatic_safety_reasons") != [
-                "pitch66 near-base grasp requires supervised confirmation"]:
+        expected_reasons = []
+        if supervised_unknown:
+            expected_reasons.append("grasp-height model outside calibrated pitch 45..55.2")
+            expected_reasons.append("ID2 outside observed success range")
+            expected_reasons.append("object direction model not physically validated")
+            expected_reasons.append("pitch66 experimental grasp requires supervised confirmation")
+        elif supervised_experimental_pitch66:
+            expected_reasons.append("grasp-height model outside calibrated pitch 45..55.2")
+            if best.get("id2_pulse", 500) < 452 or best.get("id2_pulse", 500) > 698:
+                expected_reasons.append("ID2 outside observed success range")
+            if report.get("direction_gate", {}).get(
+                    "manual_fixture_direction_confirmed") is True:
+                expected_reasons.append("object direction model not physically validated")
+            if direction.get("mapping_scope") == "one physically confirmed grasp pose; supervised only":
+                expected_reasons.append("cube edge ID2 mapping validated at one grasp pose only")
+            expected_reasons.append("pitch66 experimental grasp requires supervised confirmation")
+        else:
+            expected_reasons.append("pitch66 near-base grasp requires supervised confirmation")
+        if best.get("automatic_safety_reasons") != expected_reasons:
             reject("additional planner safety rejection")
-        if perception.get("height_validation", {}).get("mode") != "registered_top_depth":
-            reject("near-base trial requires registered top depth")
+        height_mode = perception.get("height_validation", {}).get("mode")
+        if height_mode != "registered_top_depth":
+            if not (height_mode == "known_object_height_only"
+                    and accept_known_height_fallback):
+                reject("supervised pitch66 trial requires registered top depth or explicit known-height fallback")
         if any(s.get("joint_margin_pulse", 0) < 60
                for s in best.get("stages", {}).values()):
-            reject("near-base joint margin below 60 pulses")
+            reject("supervised pitch66 joint margin below 60 pulses")
     else:
         if report.get("planner_returncode") != 0:
             reject("planner did not return an allowed plan")
@@ -114,6 +162,8 @@ def validate_plan(report: dict, accept_known_height_fallback: bool = False,
             reject("planner best missing or not execution-allowed")
     if not best.get("all_stages_strict_ik_ok", False):
         reject("not all stages passed strict IK")
+    if best.get("id2_pulse") != direction.get("validated_id2_pulse"):
+        reject("planner ID2 differs from physically validated cube-edge ID2")
     for name in ("high", "near", "grasp", "lift"):
         stage = best.get("stages", {}).get(name, {})
         if not stage.get("ik", {}).get("strict_ok", False):
@@ -264,6 +314,10 @@ def main() -> int:
                     help="confirm target is the calibrated 28mm red block")
     ap.add_argument("--supervised-near-base", action="store_true",
                     help="use strict-IK pitch66 diagnostic candidate; one stage at a time")
+    ap.add_argument("--supervised-experimental-pitch66", action="store_true",
+                    help="use experimental pitch66 candidate outside trial13 scope; one stage at a time")
+    ap.add_argument("--supervised-experimental-unknown-height", action="store_true",
+                    help="use measured unknown-height pitch66 candidate; one stage at a time")
     ap.add_argument("--confirm-current-reference-orientation", action="store_true",
                     help="confirm current block direction matches the successful trial13 grasp")
     ap.add_argument("--close-pulse", type=int, default=DEFAULT_CLOSE)
@@ -279,13 +333,18 @@ def main() -> int:
     if not 0 <= args.close_pulse <= 1000:
         ap.error("--close-pulse must be in 0..1000")
     report = json.loads(args.plan.read_text(encoding="utf-8"))
-    if args.execute and args.stage == "transfer" and args.supervised_near_base:
+    supervised_pitch66 = (args.supervised_near_base
+                         or args.supervised_experimental_pitch66
+                         or args.supervised_experimental_unknown_height)
+    if args.execute and args.stage == "transfer" and supervised_pitch66:
         input_path = Path(report.get("perception", {}).get("input_report", ""))
         if not input_path.is_file():
             reject("supervised transfer requires source home perception report")
         source = json.loads(input_path.read_text(encoding="utf-8"))
         samples = source.get("samples", [])
-        stamps = [row.get("rgb_stamp") for row in samples]
+        # Standard sampler stores rgb_stamp; unconstrained diagnostic stores
+        # common synchronized stamp as stamp.
+        stamps = [row.get("rgb_stamp", row.get("stamp")) for row in samples]
         if (not stamps or any(not isinstance(stamp, list) or len(stamp) != 2
                               for stamp in stamps)):
             reject("supervised transfer requires stamped RGB samples")
@@ -295,6 +354,8 @@ def main() -> int:
             reject(f"supervised transfer requires fresh home sample (age={age:.1f}s)")
     best = validate_plan(
         report, args.accept_known_height_fallback, args.supervised_near_base,
+        args.supervised_experimental_pitch66,
+        args.supervised_experimental_unknown_height,
         args.confirm_current_reference_orientation,
     )
     spec = make_spec(best, args.stage, args.close_pulse,
@@ -306,12 +367,20 @@ def main() -> int:
         "id2_pulse": best["id2_pulse"],
         "grasp_height_strategy": best.get("grasp_height_strategy"),
         "supervised_near_base": args.supervised_near_base,
+        "supervised_experimental_pitch66": args.supervised_experimental_pitch66,
+        "supervised_experimental_unknown_height": args.supervised_experimental_unknown_height,
         "current_orientation_confirmed": args.confirm_current_reference_orientation,
         "automatic_execution_allowed": best["automatic_execution_allowed"],
         **spec,
         "height_validation": report.get("perception", {}).get("height_validation"),
         "known_height_fallback_explicitly_accepted": args.accept_known_height_fallback,
         "motion_requested": args.execute,
+        "height_evidence_warning": (
+            "known 28mm object height only; registered top depth unavailable"
+            if (args.accept_known_height_fallback
+                and report.get("perception", {}).get("height_validation", {}).get(
+                    "mode") == "known_object_height_only") else None
+        ),
         "servo_command_sent": False,
     }
     print(json.dumps(preflight, ensure_ascii=False, indent=2))
