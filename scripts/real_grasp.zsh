@@ -167,7 +167,15 @@ if [[ ! -f "$REPO/deptrum_ws/install/local_setup.zsh" && ! -f "$REPO/deptrum_ws/
   step "初始化并编译点云桥接包"
   (cd "$REPO" && ./scripts/setup_ws.sh)
 fi
-source_first "$REPO/deptrum_ws/install/local_setup"
+# Source 深度相机驱动和桥接包
+if [[ -f "$HOME/third_party_ros2/third_party_ws/install/local_setup.zsh" ]]; then
+  source "$HOME/third_party_ros2/third_party_ws/install/local_setup.zsh"
+else
+  source_first "$REPO/deptrum_ws/install/local_setup"
+fi
+if [[ -f "$REPO/deptrum_ws.bak/install/local_setup.zsh" ]]; then
+  source "$REPO/deptrum_ws.bak/install/local_setup.zsh"
+fi
 set -u
 
 command -v ros2 >/dev/null 2>&1 || die "找不到 ros2"
