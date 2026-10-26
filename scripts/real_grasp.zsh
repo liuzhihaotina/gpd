@@ -173,8 +173,12 @@ if [[ -f "$HOME/third_party_ros2/third_party_ws/install/local_setup.zsh" ]]; the
 else
   source_first "$REPO/deptrum_ws/install/local_setup"
 fi
-if [[ -f "$REPO/deptrum_ws.bak/install/local_setup.zsh" ]]; then
-  source "$REPO/deptrum_ws.bak/install/local_setup.zsh"
+# 桥接包需要从旧的 deptrum_ws.bak 单独加载
+if [[ -f "$REPO/deptrum_ws.bak/install/aurora930_ros2_pcd_bridge/share/aurora930_ros2_pcd_bridge/package.zsh" ]]; then
+  source "$REPO/deptrum_ws.bak/install/aurora930_ros2_pcd_bridge/share/aurora930_ros2_pcd_bridge/package.zsh"
+fi
+if [[ -d "$REPO/deptrum_ws.bak/install/aurora930_ros2_pcd_bridge/lib" ]]; then
+  export LD_LIBRARY_PATH="$REPO/deptrum_ws.bak/install/aurora930_ros2_pcd_bridge/lib:${LD_LIBRARY_PATH:-}"
 fi
 set -u
 
