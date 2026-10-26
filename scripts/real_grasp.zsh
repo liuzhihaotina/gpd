@@ -13,6 +13,7 @@
 #
 # 选项：
 #   --dry-run             采集/计算/IK，不发送舵机动作
+#   --stop-at-pregrasp    执行到预抓取位后停止，不下降和闭爪
 #   --yes                 跳过执行前确认
 #   --build               强制编译桥接包和 GPD
 #   --no-stop             不执行 ~/.stop_ros.sh
@@ -52,6 +53,7 @@ RESULT_DIR=""
 
 DO_CAPTURE=1
 DRY_RUN=0
+STOP_AT_PREGRASP=0
 AUTO_YES=0
 FORCE_BUILD=0
 STOP_ROS=1
@@ -86,6 +88,7 @@ usage() {
 while (( $# > 0 )); do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
+    --stop-at-pregrasp) STOP_AT_PREGRASP=1; shift ;;
     --yes) AUTO_YES=1; shift ;;
     --build) FORCE_BUILD=1; shift ;;
     --no-stop) STOP_ROS=0; shift ;;
@@ -355,7 +358,7 @@ CSV="$RESULT_DIR/grasps.csv"
 [[ -f "$CSV" ]] || die "未生成抓取结果：$CSV"
 
 step "坐标变换、候选筛选和 IK"
-python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$WIDTH_MARGIN" "$STRICT_PITCH" "$MAX_PITCH_ERROR" "$ARM_PITCH" "$DRY_RUN" "$AUTO_YES" "$([[ $DRY_RUN -eq 1 && $DO_CAPTURE -eq 0 ]] && echo 1 || echo 0)" "$GRIPPER_CLOSE_PULSE" <<'PY'
+python3 - "$REPO" "$CSV" "$CAMERA_INFO" "$GRASP_INDEX" "$OBJECT_WIDTH" "$WIDTH_MARGIN" "$STRICT_PITCH" "$MAX_PITCH_ERROR" "$ARM_PITCH" "$DRY_RUN" "$AUTO_YES" "$([[ $DRY_RUN -eq 1 && $DO_CAPTURE -eq 0 ]] && echo 1 || echo 0)" "$GRIPPER_CLOSE_PULSE" "$STOP_AT_PREGRASP" <<'PY'
 import math
 import os
 import re
@@ -379,6 +382,7 @@ dry_run = int(sys.argv[10])
 auto_yes = int(sys.argv[11])
 offline = int(sys.argv[12])
 close_pulse = int(sys.argv[13])
+stop_at_pregrasp = int(sys.argv[14])
 bridge = repo / "aurora930_ros2_pcd_bridge"
 sys.path.insert(0, str(bridge))
 from gpd_pose_to_arm import (  # noqa: E402
@@ -583,6 +587,13 @@ time.sleep(1.0)
 print("移动到抓取位置")
 publish(move)
 time.sleep(2.5)
+
+if stop_at_pregrasp:
+    print("\n=== 已到达预抓取位，停止 ===")
+    print("当前硬件状态（ID 6-2）:", p)
+    print("接下来请使用视觉伺服精修、下降和闭爪")
+    sys.exit(0)
+
 print("闭合夹爪")
 publish("{duration: 1.0, position_unit: pulse, position: [{id: 1, position: %d}]}" % close_pulse)
 time.sleep(1.5)
