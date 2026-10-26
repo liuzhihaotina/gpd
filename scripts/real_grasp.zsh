@@ -489,9 +489,9 @@ for i in indices:
     width = float(grasp["grasp_width"])
     requested_pitch = pitch if arm_pitch_arg.lower() == "auto" else float(arm_pitch_arg)
     reasons = []
-    # 放宽 z 范围：0.04~0.18m（原 0.08~0.15m）
-    if not 0.04 <= float(pos[2]) <= 0.18:
-        reasons.append("z 不在 0.04~0.18m")
+    # 放宽 z 范围：0.02~0.20m（原 0.08~0.15m）
+    if not 0.02 <= float(pos[2]) <= 0.20:
+        reasons.append("z 不在 0.02~0.20m")
     if object_width is not None and width < object_width:
         reasons.append(f"抓取宽度 {width * 1000:.1f}mm < 所需 {object_width * 1000:.1f}mm")
     elif object_width is None:
@@ -500,14 +500,14 @@ for i in indices:
         reasons.append("yaw 超过 45 度")
     if pitch < 45.0:
         reasons.append("pitch 小于 45 度")
-    # 放宽 roll_lost：35 度（原 25 度）
-    if not math.isnan(roll) and roll >= 35.0:
-        reasons.append("roll_lost 不小于 35 度")
+    # 放宽 roll_lost：50 度（原 25 度）
+    if not math.isnan(roll) and roll >= 50.0:
+        reasons.append(f"roll_lost {roll:.1f}° 不小于 50 度")
 
     print(
         f"候选 {i}: score={float(grasp['score']):.2f}, "
         f"pos=({pos[0]:.4f}, {pos[1]:.4f}, {pos[2]:.4f}), "
-        f"pitch={pitch:.1f}, yaw={yaw:.1f}, width={width * 1000:.1f}mm"
+        f"pitch={pitch:.1f}, yaw={yaw:.1f}, roll={roll:.1f}, width={width * 1000:.1f}mm"
     )
     if reasons:
         print("  跳过：" + "；".join(reasons))
