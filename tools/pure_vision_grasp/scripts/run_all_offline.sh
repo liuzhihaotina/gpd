@@ -20,6 +20,9 @@ mkdir -p "$HERE/log"
   echo "--- A0b multi-axis held-out validation ---"
   PYTHONPATH="$HERE/src" python3 -m pure_vision_grasp.evaluate \
     --data-root "$DATA_ROOT" --out-dir "$HERE/data/a0b_multiaxis_validation_20261027"
+  echo "--- A2 replay through the shipped controller ---"
+  PYTHONPATH="$HERE/src" python3 -m pure_vision_grasp.replay_servo \
+    --data-root "$DATA_ROOT" --out "$HERE/data/a2_replay_20261027/report.json"
   echo "=== done ==="
 } 2>&1 | tee "$LOG"
 

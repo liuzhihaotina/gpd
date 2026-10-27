@@ -25,6 +25,10 @@ class QuantiseTest(unittest.TestCase):
         out = quantise_pulses({3: 3.0, 4: -14.0, 5: 0.0, 6: 25.0}, min_step=10)
         self.assertEqual(out, {3: 10, 4: -10, 5: 0, 6: 30})
 
+    def test_default_rounds_to_whole_pulses(self):
+        # the archive shows 8-12 pulse moves do move: no hard 10-pulse dead band
+        self.assertEqual(quantise_pulses({3: 2.4, 4: -7.6}), {3: 2, 4: -8})
+
     def test_never_collapses_nonzero_request(self):
         self.assertEqual(quantise_pulses({3: 0.2}, min_step=10)[3], 10)
 
@@ -56,8 +60,10 @@ class JacobianTest(unittest.TestCase):
         j = ImageJacobian({3: (0.0, 2.5, 0.0), 4: (0.0, -2.5, 0.0),
                            5: (0.0, 1.0, 0.0), 6: (1.5, -0.5, 0.0)}, s_ref=100.0)
         dq = j.dls_step([20.0, 40.0, 0.0], tolerance=[10.0, 10.0, 5.0])
-        self.assertTrue(all(value % 10 == 0 for value in dq.values()))
+        self.assertTrue(all(float(v).is_integer() for v in dq.values()))
         self.assertLess(dq[3], 0)  # +dv means "block too low", push ID3 negative
+        floored = j.dls_step([20.0, 40.0, 0.0], tolerance=[10.0, 10.0, 5.0], min_step=5)
+        self.assertTrue(all(value % 5 == 0 for value in floored.values()))
 
     def test_update_rejects_small_pulse(self):
         j = ImageJacobian.from_samples(self.samples, require_all_axes=False)
