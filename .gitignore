@@ -40,8 +40,6 @@ aurora930_ros2_pcd_bridge/pcd/*.png
 !/gpd_screenshots/.gitkeep
 
 # 设备本地标定和实验数据
-/aurora930_ros2_pcd_bridge/camera_info.yaml
-/calibration_data.yaml
 
 # 保留示例和文档图片
 !readme/*.png
