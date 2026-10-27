@@ -5,6 +5,12 @@ Features (image x right, y down):
   u, v : red-block silhouette centroid, px
   s    : sqrt(red pixel count), px  -- grows as the camera approaches
 
+Only ``DEFAULT_CONTROL_FEATURES`` (u, v by default) are servoed. ``s`` is still
+computed, reported and used by the Broyden observation, but it does not drive
+the joints: with the A0 refit the ds column is weak and nearly collinear with
+dv, so a joint (u, v, s) solution needs 600+ pulses. Depth/approach is handled
+by the outer loop in dual_camera_grasp.py.
+
 Control law (damped least squares, multi-axis at once):
   e  = (f - f*) / tol                     normalised feature error
   dq = -gain * Jn^T (Jn Jn^T + mu^2 I)^-1 e,  Jn = J / tol (row scaled)
