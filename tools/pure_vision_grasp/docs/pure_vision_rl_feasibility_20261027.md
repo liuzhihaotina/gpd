@@ -101,7 +101,10 @@
   `../data/a0_jacobian_fit_20261027/findings.md`。
   现役 `DEFAULT_JACOBIAN` 在这批归档数据上不成立（ID6 u 残差 27.9 px，本数据重拟后 0.4 px）；
   位形条件化 J 在 n=5~8 下不可辨识，A2 改为「常量矩阵 + 在线 Broyden + 可信位移门槛」。
-- A1 探针采集、A2 在线更新、A3 尺度来源、A5 episode logger、A6 舵机全状态只读：未开始。
+- A0b 多轴留出验证：完成。重拟矩阵 9.14 px RMS vs 现役 15.85 px，仍不够，需在线 Broyden。
+- A2/A3/A5 离线模块已写并测试（`jacobian.py`/`geometry.py`/`episode.py`），均未接入真机脚本。
+- A6 阻塞：读全状态包需打开 `/dev/rrc`，属控制面，见 `docs/a6_servo_full_state_readonly_spec_20261027.md`。
+- A1 探针采集：未开始，需真机动作授权。
 
 ## 2. 问题重述
 
