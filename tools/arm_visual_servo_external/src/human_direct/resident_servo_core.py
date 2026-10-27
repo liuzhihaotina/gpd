@@ -31,6 +31,11 @@ FEATURES = ('u', 'v', 's')
 # dv, so a joint (u, v, s) solution needs 600+ pulses -- outside the excursion
 # guard. Approach/depth is handled by the outer loop in dual_camera_grasp.py.
 DEFAULT_CONTROL_FEATURES = ('u', 'v')
+# Below this, a step cannot be trusted to move the bus servo: commanding it and
+# then waiting for arrival ends in hw_arrival_timeout (observed on hardware
+# 2026-10-27 at 2 pulses). Such a state is reported as converged/subpulse_limit
+# instead of pretending a finer step is available.
+DEFAULT_MIN_EFFECTIVE_PULSE = 3.0
 
 # d(u, v, s) / d(hardware pulse).
 #
@@ -224,7 +229,7 @@ class Controller:
                  gain=0.6, damping=0.1, max_step=15.0, max_excursion=80,
                  max_lead=30, lag_cycles=3, max_cycles=60, converge_cycles=2,
                  diverge_cycles=3, broyden=False, pulse_bounds=(0, 1000), dry_run=True,
-                 control_features=None):
+                 control_features=None, min_effective_pulse=None):
         axes = tuple(int(a) for a in axes)
         if not axes or any(a not in ALLOWED_AXES for a in axes) or len(set(axes)) != len(axes):
             raise ValueError('axes_must_be_unique_subset_of_3_4_5_6')
@@ -236,6 +241,11 @@ class Controller:
         if not control_features or any(f not in FEATURES for f in control_features):
             raise ValueError('control_features_must_be_subset_of_u_v_s')
         self.axes = axes
+        self.min_effective_pulse = float(DEFAULT_MIN_EFFECTIVE_PULSE
+                                         if min_effective_pulse is None
+                                         else min_effective_pulse)
+        if self.min_effective_pulse < 0:
+            raise ValueError('min_effective_pulse_must_be_non_negative')
         self.control_features = control_features
         self.control_rows = [FEATURES.index(f) for f in control_features]
         self.goal = dict(DEFAULT_GOAL if goal is None else goal)
@@ -303,6 +313,12 @@ class Controller:
                       damping=self.damping, max_step=self.max_step,
                       feature_names=self.control_features)
         info['dq'] = {a: round(float(dq[i]), 2) for i, a in enumerate(self.axes)}
+        if self.min_effective_pulse > 0 and \
+                float(np.max(np.abs(dq))) < self.min_effective_pulse:
+            # closest achievable given the actuator resolution; do not command it
+            info['reason'] = 'subpulse_limit'
+            info['min_effective_pulse'] = self.min_effective_pulse
+            return dict(action='converged', **info)
         if self.dry_run:
             # nothing is sent: plan from the measured pose, keep no command state
             proposal = {a: int(round(hw[a] + float(dq[i]))) for i, a in enumerate(self.axes)}

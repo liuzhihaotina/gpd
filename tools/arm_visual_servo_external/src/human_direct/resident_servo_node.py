@@ -60,8 +60,12 @@ START_DEFAULTS = {
     'max_image_age_s': 0.6,
     'hw_timeout_s': 0.6,
     'hw_arrival_tol': 3,
-    'hw_arrival_timeout': 2.0,
+    # 2.0 s was too short on hardware: an 8-pulse step at duration 0.2 s timed
+    # out at cycle 2 (2026-10-27 23:31). 4.0 s covers the observed settle time.
+    'hw_arrival_timeout': 4.0,
     'broyden': False,
+    # steps below this cannot move the servo; report subpulse_limit instead
+    'min_effective_pulse': 3.0,
     'stride': 2,
     'lost_cycles': 2,
     'overshoot_tol_mult': 4.0,
@@ -108,6 +112,7 @@ def merge_start(params):
               'max_excursion': (5, 150), 'max_lead': (5, 60), 'max_cycles': (1, 300),
               'deadline_s': (1.0, 300.0), 'duration_s': (0.05, 3.0), 'settle_s': (0.0, 1.5),
               'max_image_age_s': (0.1, 2.0), 'hw_timeout_s': (0.2, 2.0),
+              'min_effective_pulse': (0.0, 10.0),
               'hw_arrival_tol': (1, 10), 'hw_arrival_timeout': (0.5, 10.0),
               'lost_cycles': (1, 10), 'overshoot_tol_mult': (1.5, 20.0)}
     for key, (low, high) in limits.items():
@@ -362,7 +367,8 @@ class ResidentServo:
                 damping=cfg['damping'], max_step=cfg['max_step'],
                 max_excursion=int(cfg['max_excursion']), max_lead=cfg['max_lead'],
                 max_cycles=int(cfg['max_cycles']), broyden=bool(cfg['broyden']),
-                dry_run=cfg['dry_run'])
+                dry_run=cfg['dry_run'],
+                min_effective_pulse=float(cfg.get('min_effective_pulse', 3.0)))
         except ValueError as exc:
             return {'ok': False, 'error': str(exc)}
         run_id = time.strftime('%Y%m%d_%H%M%S')

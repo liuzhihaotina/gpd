@@ -23,6 +23,10 @@ spec = importlib.util.spec_from_file_location('dual_camera_grasp_t', HD / 'dual_
 dual = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dual)
 
+spec = importlib.util.spec_from_file_location('resident_servo_node_t', HD / 'resident_servo_node.py')
+node = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(node)
+
 
 class JacobianSwapTests(unittest.TestCase):
     def test_default_matrix_covers_all_control_axes(self):
@@ -74,6 +78,49 @@ class ControlFeatureTests(unittest.TestCase):
                            feature_names=('u',))
         self.assertEqual(dq.shape, (1,))
         self.assertLess(float(dq[0]), 0.0)
+
+
+class SubPulseTests(unittest.TestCase):
+    def test_tiny_step_reports_closest_achievable(self):
+        ctl = core.Controller((6, 5, 3), {6: 450, 5: 519, 3: 190}, dry_run=False,
+                              converge_cycles=1, min_effective_pulse=8.0)
+        goal = dict(core.DEFAULT_GOAL)
+        # 20 px of u error needs ~7 pulses of ID6 after the 0.6 gain: below the
+        # 8-pulse floor, so the closest achievable state is reported instead
+        ctl.goal = dict(goal, u=goal['u'] - 20.0)
+        decision = ctl.observe({'u': goal['u'], 'v': goal['v'], 's': 80.0},
+                               {6: 450, 5: 519, 3: 190})
+        self.assertEqual(decision['action'], 'converged')
+        self.assertEqual(decision['reason'], 'subpulse_limit')
+
+    def test_large_enough_step_still_moves(self):
+        ctl = core.Controller((6, 5, 3), {6: 450, 5: 519, 3: 190}, dry_run=False,
+                              min_effective_pulse=3.0)
+        goal = dict(core.DEFAULT_GOAL)
+        ctl.goal = dict(goal, u=goal['u'] - 60.0)
+        decision = ctl.observe({'u': goal['u'], 'v': goal['v'], 's': 80.0},
+                               {6: 450, 5: 519, 3: 190})
+        self.assertEqual(decision['action'], 'move')
+
+    def test_zero_disables_the_floor(self):
+        ctl = core.Controller((6, 5, 3), {6: 450, 5: 519, 3: 190}, dry_run=False,
+                              min_effective_pulse=0.0)
+        self.assertEqual(ctl.min_effective_pulse, 0.0)
+
+    def test_negative_floor_rejected(self):
+        with self.assertRaises(ValueError):
+            core.Controller((6,), {6: 450}, min_effective_pulse=-1.0)
+
+
+class NodeDefaultsTests(unittest.TestCase):
+    def test_arrival_timeout_covers_observed_settle(self):
+        # 2.0 s timed out on hardware at 8 pulses; 4.0 s is the shipped default
+        self.assertGreaterEqual(node.START_DEFAULTS['hw_arrival_timeout'], 4.0)
+
+    def test_min_effective_pulse_is_a_validated_param(self):
+        self.assertIn('min_effective_pulse', node.START_DEFAULTS)
+        with self.assertRaises(ValueError):
+            node.merge_start({'cmd': 'start', 'min_effective_pulse': 50})
 
 
 class BroydenGateTests(unittest.TestCase):
