@@ -29,6 +29,8 @@ import math
 
 import numpy as np
 
+import resident_servo_core as core
+
 CONTROL_AXES = (3, 4, 5, 6)
 FEATURES = ('u', 'v', 's')
 MIN_EFFECTIVE_PULSE = 1   # round to whole pulses; no hard dead band (see module doc)
@@ -84,6 +86,9 @@ class ImageJacobian:
                 raise ValueError('each row needs du, dv, ds')
         self.s_ref = float(s_ref)
         self.updates = 0
+        # axes present in this instance, in canonical order (a partial Jacobian
+        # is allowed for tests and single-axis analysis)
+        self.axes = tuple(a for a in CONTROL_AXES if a in self.rows)
 
     # -- construction -----------------------------------------------------
     @classmethod
@@ -121,7 +126,7 @@ class ImageJacobian:
 
     # -- use --------------------------------------------------------------
     def matrix(self, axes=None) -> np.ndarray:
-        axes = tuple(CONTROL_AXES if axes is None else axes)
+        axes = tuple(self.axes if axes is None else axes)
         return np.array([self.rows[a] for a in axes])
 
     def predict(self, dq, *, s0: float | None = None) -> np.ndarray:
@@ -165,69 +170,40 @@ class ImageJacobian:
 
     # -- adapt ------------------------------------------------------------
     def update_is_trustworthy(self, dq, observed, *, s0: float | None = None) -> tuple[bool, str]:
-        """Gate for Broyden updates.
-
-        Rejects: too-small commanded pulse (servo dead band), too-small image
-        motion (unresolvable), and observations that are wild relative to the
-        prediction (occlusion, block leaving the frame, wrong detection).
-        """
-        if not isinstance(dq, dict) or not dq:
-            return False, 'no_action'
-        magnitudes = [abs(float(v)) for a, v in dq.items() if a in CONTROL_AXES]
-        if max(magnitudes, default=0.0) < MIN_PULSE_FOR_UPDATE:
-            return False, 'pulse_below_dead_band'
+        """Gate for Broyden updates, delegated to the shipped implementation."""
+        matrix = self.matrix().T          # core uses (features, axes)
+        pulses = np.array([float(dq.get(a, 0)) for a in self.axes])
         observed = np.asarray(observed, dtype=float)
-        if not np.all(np.isfinite(observed)):
-            return False, 'non_finite_observation'
-        if float(np.max(np.abs(observed[:2]))) < MIN_OBSERVED_MOTION_PX:
-            return False, 'motion_unresolvable'
-        predicted = self.predict(dq, s0=s0)
-        # The prediction may be wrong by a factor (depth change, dead band), but
-        # a factor-of-3 miss means the observation is not about this action:
-        # occlusion, block leaving the frame, or a different red component.
-        for i in range(2):
-            if abs(observed[i]) >= MIN_OBSERVED_MOTION_PX:
-                ratio = float(predicted[i]) / float(observed[i])
-                if ratio <= 0.0 or ratio < 1.0 / MAX_GAIN_FACTOR or ratio > MAX_GAIN_FACTOR:
-                    return False, 'gain_factor_out_of_range'
-        return True, 'ok'
+        if observed.shape == (2,):
+            observed = np.array([observed[0], observed[1], 0.0])
+        _, applied, reason = core.broyden_update_gated(
+            matrix, pulses, observed, alpha=0.0, min_norm=MIN_PULSE_FOR_UPDATE,
+            max_gain_factor=MAX_GAIN_FACTOR, min_motion_px=MIN_OBSERVED_MOTION_PX)
+        return applied, reason
 
     def update(self, dq, observed, *, s0: float | None = None,
                alpha: float = 0.3) -> dict:
         """One Broyden step; returns a report instead of silently mutating."""
-        ok, reason = self.update_is_trustworthy(dq, observed, s0=s0)
-        if not ok:
-            return {'applied': False, 'reason': reason, 'updates': self.updates}
         scale = 1.0 if s0 is None else float(s0) / self.s_ref
         observed = np.asarray(observed, dtype=float)
         if observed.shape == (2,):
-            # only u, v observed: keep the s row untouched for this update
-            observed = np.array([observed[0], observed[1], 0.0])
-            mask = np.array([1.0, 1.0, 0.0])
-        elif observed.shape == (3,):
-            mask = np.ones(3)
-        else:
-            return {'applied': False, 'reason': 'bad_observation_shape',
-                    'updates': self.updates}
-        changed = {}
-        for axis in CONTROL_AXES:
-            pulse = float(dq.get(axis, 0))
-            if pulse == 0:
-                continue
-            row = self.rows[axis]
-            gain_now = scale * row * pulse
-            residual = (observed - gain_now) * mask
-            norm2 = scale * scale * pulse * pulse
-            delta = alpha * residual * (scale * pulse) / norm2
-            limit = MAX_REL_UPDATE * float(np.linalg.norm(row))
-            norm = float(np.linalg.norm(delta))
-            if norm > limit and norm > 0:
-                delta = delta * (limit / norm)
-            self.rows[axis] = row + delta
-            changed[str(axis)] = [round(float(v), 4) for v in delta]
+            observed = np.array([observed[0], observed[1],
+                                 float(self.predict(dq, s0=s0)[2])])
+        pulses = np.array([float(dq.get(a, 0)) for a in self.axes])
+        matrix = (self.matrix() * scale).T   # core uses (features, axes)
+        updated, applied, reason = core.broyden_update_gated(
+            matrix, pulses, observed, alpha=alpha,
+            min_norm=MIN_PULSE_FOR_UPDATE, max_gain_factor=MAX_GAIN_FACTOR,
+            min_motion_px=MIN_OBSERVED_MOTION_PX,
+            max_rel_change=MAX_REL_UPDATE)
+        if not applied:
+            return {'applied': False, 'reason': reason, 'updates': self.updates}
+        delta = (updated - matrix) / scale
+        for index, axis in enumerate(self.axes):
+            self.rows[axis] = self.rows[axis] + delta[:, index]
         self.updates += 1
         return {'applied': True, 'reason': 'ok', 'updates': self.updates,
-                'delta_rows': changed, 's_scale': round(scale, 4)}
+                's_scale': round(scale, 4)}
 
     # -- reporting --------------------------------------------------------
     def as_dict(self) -> dict:

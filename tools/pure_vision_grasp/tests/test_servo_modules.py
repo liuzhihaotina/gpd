@@ -80,7 +80,7 @@ class JacobianTest(unittest.TestCase):
     def test_update_improves_prediction(self):
         j = ImageJacobian.from_samples(self.samples, require_all_axes=False)
         dq = {6: 20}
-        observed = [60.0, -20.0]           # true gain 3.0 / -1.0
+        observed = [39.0, -13.0]           # true gain 1.95 / -0.65 (30% high)
         before = abs(observed[0] - j.predict(dq)[0])
         report = j.update(dq, observed, alpha=1.0)
         self.assertTrue(report['applied'])

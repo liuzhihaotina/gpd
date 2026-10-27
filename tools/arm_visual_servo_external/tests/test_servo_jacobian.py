@@ -45,7 +45,7 @@ class JacobianSwapTests(unittest.TestCase):
         self.assertGreater(prov['s_ref'], 0)
         low, high = prov['s0_range']
         self.assertLess(low, high)
-        self.assertGreater(prov['holdout_multiaxis_rms_px'], 0)
+        self.assertGreaterEqual(len(prov['holdout_loo_rms_px']), 4)
 
 
 class ControlFeatureTests(unittest.TestCase):

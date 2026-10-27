@@ -34,30 +34,35 @@ DEFAULT_CONTROL_FEATURES = ('u', 'v')
 
 # d(u, v, s) / d(hardware pulse).
 #
-# A0 refit (2026-10-27) over 24 single-axis moves of the archive
-# (arm_visual_servo_external/data/tmp/visual_move_*), 8/5/6/5 samples for
-# ID3/4/5/6. Cross-validated residuals in pixels: ID3 3.0/9.8, ID5 1.5/3.6,
-# ID6 0.6/0.8, ID4 1.1/9.8 (u/v).
-# Applicability domain (do not use outside without re-fitting):
-#   s0 = sqrt(red pixel count) in [64, 148], s_ref = 90.5
-#   q3 104..236, q4 812..849, q5 399..634, q6 450..596
-# Outside the domain the online Broyden update is the only correction, which is
-# why it is enabled by default in the node.
+# A1 refit (2026-10-27, on-robot probe sweep, 37 single-axis moves: ID3 12,
+# ID4 8, ID5 9, ID6 8). Two distance cells, two pulse magnitudes, both signs.
+# Leave-one-out residuals (u/v, px): ID3 0.69/2.08, ID4 0.85/5.68,
+# ID5 0.76/1.82, ID6 3.21/2.31.
+# Applicability domain: s0 = sqrt(red pixel count) in [70, 89], s_ref 79.8,
+# pose mean [q3,q4,q5,q6] = [112.8, 825.9, 593.1, 495.4] with +/-20 pulse
+# excursion. Outside it, rely on the Broyden update (enabled in the node).
+#
+# Depth scaling matters on ID6/u specifically: constant 3.21 px vs scaled
+# 1.19 px LOO. It is not enabled here because it degrades ID3/v; the online
+# update covers the gap for now.
 DEFAULT_JACOBIAN = {
-    6: (1.558, -0.464, -0.035),
-    5: (0.260, 1.040, -0.232),
-    3: (0.105, 2.277, -0.417),
-    4: (-0.256, -2.452, 0.348),
+    6: (1.731, 0.057, 0.041),
+    5: (-0.038, 1.216, -0.174),
+    3: (0.041, 2.305, -0.053),
+    4: (0.049, -2.322, 0.281),
 }
 JACOBIAN_PROVENANCE = {
-    'source': 'tools/pure_vision_grasp data/a0_jacobian_fit_20261027',
-    'fit_samples': 24,
-    's_ref': 90.5,
-    's0_range': (64.0, 148.0),
-    'holdout_multiaxis_rms_px': 9.14,
+    'source': 'tools/pure_vision_grasp data/a1_probe_20261027 (2026-10-27 on-robot sweep)',
+    'fit_samples': 37,
+    's_ref': 79.8,
+    's0_range': (69.7, 89.1),
+    'holdout_loo_rms_px': {'ID3': 2.08, 'ID4': 5.68, 'ID5': 1.82, 'ID6': 3.21},
 }
-# Previous deployed values (11 samples, single pose, s ~103..141). Kept for
-# A/B comparison only; residual on the archive reached 27.9 px on ID6 u.
+# Superseded matrices, kept for A/B comparison only.
+# A0 fit from the 2026-10-25 archive (24 single-axis moves, s_ref 90.5):
+#   6:(1.558,-0.464,-0.035) 5:(0.260,1.040,-0.232) 3:(0.105,2.277,-0.417) 4:(-0.256,-2.452,0.348)
+# First deployed matrix (11 samples, single pose, s ~103..141):
+#   6:(2.98,-0.08,0.04) 5:(-0.24,2.03,-0.52) 3:(-0.05,2.83,-0.26) 4:(-0.21,-3.60,0.77)
 LEGACY_JACOBIAN = {
     6: (2.98, -0.08, 0.04),
     5: (-0.24, 2.03, -0.52),
