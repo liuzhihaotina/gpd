@@ -22,7 +22,8 @@
 | 缺包 | torchvision、mujoco、pybullet、gymnasium、open3d、lerobot | pip 可达 |
 | 已知故障 | `import cv2` 失败（numpy ABI 冲突） | |
 | 工具 | `ssh`、`sshpass`；`~/.ssh/id_ed25519` 已有 | 无 `ping`/`ip` 命令 |
-| 机械臂 SSH | `pi@192.168.1.119`（`command_config.py`，可 env 覆盖） | 本次 22 端口探测超时；A1 采集同时在跑，未进一步排查 |
+| 机械臂 SSH | `pi@192.168.43.185`（`/ws/docs/真机/tmp/commands/.env`） | 已实测可用：A1 采集与伺服闭环全程走这条（32 次动作、4 次闭环） |
+| ROS 可见性 | 本机 `ROS_DOMAIN_ID=100` 可看到机械臂话题 | 机械臂侧话题经 DDS 直达本机 |
 
 ## 2. 机械臂侧（LOCAL_DOC）
 
@@ -33,10 +34,10 @@
 | 中间件 | ROS 2 Humble，`ROS_DOMAIN_ID=100` | `docs/真机/` |
 | 控制入口 | `/servo_controller` → `ros_robot_controller` → `/dev/rrc`（串口独占） | `a6_...spec` |
 | 腕部相机 | Aurora 930 RGB-D，640×400 | 方案文档 §1.4 |
-| 外部相机 | D435i（侧视，无可用高精度外参） | 方案文档 §1.4 |
-| 动作节拍 | 闭环回读中位 10.2 s/step（58 次）；A1 归档模式约 28–60 s/次 | 方案文档 §1.2、`a1_probe_20261027/run.jsonl` |
-| 最小有效步 | 约 10 pulse | 方案文档 §1.3 |
-| 已有数据 | `visual_move_*` 134 条（66 条可用）+ A1 进行中 | `data/a0_.../findings.md` |
+| 外部相机 | D435i（侧视，无可用高精度外参）**当前未连接**：本机与 Pi 均无 Intel USB 设备，侧视校验暂不可用 | 2026-10-27 23:4x 实测 |
+| 动作节拍 | 闭环回读中位 10.2 s/step（58 次）；A1 归档模式实测 30–36 s/次 | 方案文档 §1.2、`a1_probe_20261027/run.jsonl` |
+| 最小有效步 | **实测约 3 pulse**：2 pulse 命令不动（真机 `hw_arrival_timeout` 证据），8–11 pulse 有响应。控制层 `min_effective_pulse=3` | `data/hardware_servo_20261027/findings.md` |
+| 已有数据 | `visual_move_*` 225 条，其中 A1 采集 85 条；A1 已完成（34 次动作、37 条可用单轴样本） | `data/a1_probe_20261027/` |
 
 ## 3. 外部资源（USER_STATED）
 
@@ -77,7 +78,7 @@ ssh -p 2222 pi@localhost
 | 隧道 RTT 与抖动 | 决定推理能否放进控制环；当前 10 s/step 节拍下影响小，节拍优化后（目标 ≤1 s）会成为瓶颈 |
 | 单帧传输耗时 | 640×400 RGB 原始约 768 KB，JPEG 约数十 KB |
 | 断线行为 | 隧道断开时机械臂侧须停在安全状态，不能停在半个动作 |
-| 机械臂 SSH 可达性 | 本次 22 端口探测超时，需确认是否仅为采集期间负载或网络变化 |
+| ~~机械臂 SSH 可达性~~ | 已测通（`pi@192.168.43.185`），A1 与闭环全程使用 |
 
 ### 3.3 边界（与既有方案的差异，待用户决定）
 
