@@ -64,7 +64,44 @@ def capture_side(tag: str) -> Path:
     return out
 
 
-def measure(path: Path) -> dict:
+def _bands(rows):
+    """Group qualifying (y, x) rows into contiguous bands, longest first."""
+    groups, current = [], [rows[0]]
+    for previous, item in zip(rows, rows[1:]):
+        if item[0] - previous[0] <= 4:
+            current.append(item)
+        else:
+            groups.append(current)
+            current = [item]
+    groups.append(current)
+    return sorted(groups, key=lambda g: (len(g), g[-1][0]), reverse=True)
+
+
+def _tips(rgb, window):
+    value = rgb.max(2)
+    dark = value < 110
+    if window is None:
+        lo, hi = TIP_WINDOW_X
+        y_lo, y_hi = TIP_SEARCH_Y
+    else:
+        lo, hi, y_lo, y_hi = window
+    rows = []
+    for y in range(max(0, y_lo), min(dark.shape[0], y_hi)):
+        row = np.nonzero(dark[y, lo:hi])[0]
+        if row.size and row.max() + lo >= TIP_REACH_X:
+            rows.append((y, int(row.max() + lo)))
+    if not rows:
+        return None
+    band = _bands(rows)[0]
+    return {'x': max(x for _, x in band), 'y': band[-1][0], 'rows': len(band)}
+
+
+def measure(path: Path, track=None) -> dict:
+    """track: previous (x, y). If given, the search window is centred on it."""
+    window = None
+    if track is not None:
+        window = (max(0, track[0] - 120), min(1000, track[0] + 120),
+                  max(0, track[1] - 90), min(430, track[1] + 90))
     rgb = np.asarray(Image.open(path / 'rgb.png').convert('RGB')).astype(np.int32)
     value = rgb.max(2)
     r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
@@ -77,33 +114,20 @@ def measure(path: Path) -> dict:
     block = {'x0': int(xs.min()), 'x1': int(xs.max()),
              'y0': int(ys.min()), 'y1': int(ys.max())}
 
-    dark = value < 110
-    rows = []
-    for y in range(*TIP_SEARCH_Y):
-        lo, hi = TIP_WINDOW_X
-        row = np.nonzero(dark[y, lo:hi])[0]
-        if row.size and row.max() + lo >= TIP_REACH_X:
-            rows.append((y, int(row.max() + lo)))
-    if not rows:
+    tip = _tips(rgb, window)
+    if tip is None:
         return {'ok': False, 'error': 'no_tip', 'block': block}
-    # A stray dark run (cable, table edge) can qualify on a single row. Keep the
-    # longest contiguous band of qualifying rows: that is the gripper/finger.
-    groups, current = [], [rows[0]]
-    for previous, item in zip(rows, rows[1:]):
-        if item[0] - previous[0] <= 4:
-            current.append(item)
-        else:
-            groups.append(current)
-            current = [item]
-    groups.append(current)
-    band = max(groups, key=lambda g: (len(g), g[-1][0]))
-    tip_y = band[-1][0]
-    tip_x = max(x for _, x in band)
-    return {'ok': True, 'block': block, 'tip': {'x': tip_x, 'y': tip_y},
+    tip_x, tip_y = tip['x'], tip['y']
+    result = {'ok': True, 'block': block, 'tip': {'x': tip_x, 'y': tip_y},
             'dx': tip_x - (block['x1'] + BLOCK_MARGIN_PX),
             'dy': tip_y - (block['y0'] + TIP_DROP_PX),
             'block_w': block['x1'] - block['x0'],
             'block_h': block['y1'] - block['y0']}
+    if track is not None:
+        gate = abs(tip_x - track[0]) + abs(tip_y - track[1])
+        result['track_gate_px'] = int(gate)
+        result['track_ok'] = bool(gate <= 60)
+    return result
 
 
 def move(deltas: list[int], tag: str) -> str:
@@ -138,6 +162,8 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest='command', required=True)
     p_m = sub.add_parser('measure')
     p_m.add_argument('--tag', default='')
+    p_s = sub.add_parser('static')
+    p_s.add_argument('--frames', type=int, default=4)
     p_r = sub.add_parser('run')
     p_r.add_argument('--axes', default='5,6', help='two axes to drive, e.g. 5,6')
     p_r.add_argument('--max-steps', type=int, default=6)
@@ -146,6 +172,24 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     OUT.mkdir(parents=True, exist_ok=True)
+
+    if args.command == 'static':
+        # Gate before any Jacobian work: the detector must be repeatable.
+        points = []
+        for index in range(args.frames):
+            record = measure(capture_side(f'static_{index}'))
+            print(json.dumps(record, ensure_ascii=False), flush=True)
+            if record.get('ok'):
+                points.append((record['tip']['x'], record['tip']['y']))
+            time.sleep(0.5)
+        if len(points) < 2:
+            print('not enough detections'); return 2
+        xs = [p[0] for p in points]; ys = [p[1] for p in points]
+        spread = (max(xs) - min(xs)) + (max(ys) - min(ys))
+        print(json.dumps({'n': len(points), 'x_range': [min(xs), max(xs)],
+                          'y_range': [min(ys), max(ys)], 'spread_px': spread,
+                          'pass': spread <= 10}, ensure_ascii=False))
+        return 0 if spread <= 10 else 3
 
     if args.command == 'measure':
         tag = args.tag or time.strftime('m_%H%M%S')
@@ -165,10 +209,12 @@ def main(argv=None) -> int:
             fh.flush()
             os.fsync(fh.fileno())
 
+    track = None
     start = measure(capture_side('s0'))
     print('start', json.dumps(start, ensure_ascii=False), flush=True)
     if not start.get('ok'):
         print('cannot measure, abort'); return 2
+    track = (start['tip']['x'], start['tip']['y'])
     log({'kind': 'start', **start, 'pose': read_pose()})
 
     # one probe per axis -> local Jacobian in side-view pixels
@@ -176,7 +222,9 @@ def main(argv=None) -> int:
     base = start
     for axis in axes:
         status = jog_axis(axis, args.probe, f'probe_{axis}')
-        after = measure(capture_side(f'probe_{axis}'))
+        after = measure(capture_side(f'probe_{axis}'), track=track)
+        if after.get('ok') and after.get('track_ok') is False:
+            print('   detector lost the tip during the probe - abort'); return 4
         if not after.get('ok'):
             print('probe measure failed'); return 2
         jac[axis] = ((after['dx'] - base['dx']) / args.probe,
@@ -189,7 +237,7 @@ def main(argv=None) -> int:
     j = np.array([[jac[axes[0]][0], jac[axes[1]][0]],
                   [jac[axes[0]][1], jac[axes[1]][1]]], dtype=float)
     for step in range(args.max_steps):
-        now = measure(capture_side(f'step_{step}'))
+        now = measure(capture_side(f'step_{step}'), track=track)
         print(f'step {step}: {json.dumps(now, ensure_ascii=False)}', flush=True)
         if not now.get('ok'):
             print('measure lost, abort'); break
