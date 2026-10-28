@@ -123,6 +123,117 @@ def check_envelope(targets):
     return None
 
 
+def parse_token(token):
+    """'5:+20' -> ('move', {'5': 20}); 'close' -> ('close', None)."""
+    token = token.strip()
+    if not token:
+        return None
+    if token in ('close', 'park', 'show'):
+        return token, None
+    if token.startswith('open:'):
+        return 'open', int(token.split(':', 1)[1])
+    if token.startswith('lift:'):
+        return 'lift', int(token.split(':', 1)[1])
+    if ':' in token:
+        sid, value = token.split(':', 1)
+        return 'move', {sid.strip(): int(value)}
+    raise SystemExit(f'unparsable_token:{token}')
+
+
+def cmd_play(channel, args):
+    """Run a whole demonstrated sequence, recording (state, action) per step.
+
+    One message from the operator == one episode == one demonstration.
+    Every step stores the observation taken *before* the action, so the same
+    episode serves behaviour cloning and offline RL (with the close probe's
+    contact flag as the terminal reward).
+    """
+    tokens = [tok for tok in (parse_token(part) for part in args.sequence)
+              if tok]
+    episode = {'episode': time.strftime('%Y%m%d_%H%M%S'),
+               'block_hint': args.block_hint, 'steps': []}
+    for index, (kind, payload) in enumerate(tokens):
+        if LOCK.exists():
+            emit(status='LOCKED', at_step=index, reason=LOCK.read_text().strip()[:160])
+            break
+        before = snapshot(channel, f'step{index}_before')
+        started = time.monotonic()
+        if kind == 'move':
+            deltas = {sid: value for sid, value in payload.items()}
+            axes = before['axes']
+            bad = [sid for sid in deltas if sid not in ('2', '3', '4', '5', '6')]
+            if bad:
+                emit(status='REFUSED', at_step=index, reason=f'axes_{bad}')
+                break
+            if any(abs(v) > MAX_STEP for v in deltas.values()):
+                emit(status='REFUSED', at_step=index, reason=f'step_above_{MAX_STEP}')
+                break
+            near = (before['w'] or 0) > NEAR_W
+            if near and abs(deltas.get('4', 0)) > NEAR_ID4_STEP:
+                emit(status='REFUSED', at_step=index, reason='near_field_id4_step',
+                     limit=NEAR_ID4_STEP)
+                break
+            targets = {sid: axes[sid] + value for sid, value in deltas.items()}
+            problem = check_envelope(targets)
+            if problem:
+                emit(status='REFUSED', at_step=index, reason=problem)
+                break
+            reply = channel.call({'cmd': 'apply', 'deltas': deltas})
+            realised = {sid: reply['after'][sid] - axes[sid] for sid in deltas}
+            stalled = [sid for sid, value in deltas.items()
+                       if abs(value) >= 4 and abs(realised[sid]) < abs(value) * STALL_FRACTION]
+            episode['steps'].append({'i': index, 'state': before, 'action': deltas,
+                                     'realised': realised, 'next': reply['after'],
+                                     'status': reply['status']})
+            emit(step=index, action=deltas, realised=realised, status=reply['status'],
+                 axes=reply['after'], w=before['w'])
+            if stalled:
+                LOCK.write_text(f'stall at step {index}: requested {deltas}, '
+                                f'realised {realised}')
+                emit(status='STALL', at_step=index, axes=stalled, locked=True)
+                break
+        elif kind == 'open':
+            reply = channel.call({'cmd': 'open', 'to': payload})
+            episode['steps'].append({'i': index, 'state': before, 'action': {'open': payload},
+                                     'status': reply['status'], 'next': reply['after']})
+            emit(step=index, action={'open': payload}, status=reply['status'],
+                 id1=reply['after']['1'])
+        elif kind == 'lift':
+            reply = channel.call({'cmd': 'apply', 'deltas': {'3': payload}})
+            episode['steps'].append({'i': index, 'state': before, 'action': {'3': payload},
+                                     'status': reply['status'], 'next': reply['after']})
+            emit(step=index, action={'3': payload}, status=reply['status'], axes=reply['after'])
+        elif kind == 'close':
+            reply = channel.call({'cmd': 'grab', 'open_to': args.open_to,
+                                  'close_to': args.close_to, 'step': args.close_step,
+                                  'contact_advance': args.contact_advance}, timeout_s=240)
+            episode['steps'].append({'i': index, 'state': before, 'action': {'close': args.close_to},
+                                     'status': reply['status'], 'contact': reply.get('contact'),
+                                     'stall_id1': reply.get('stall_id1'),
+                                     'trail': reply.get('trail'), 'next': None})
+            emit(step=index, action='close', status=reply['status'],
+                 contact=reply.get('contact'), stall_id1=reply.get('stall_id1'),
+                 sec=round(time.monotonic() - started, 1))
+            if reply.get('contact'):
+                episode['contact'] = True
+            break
+        elif kind == 'park':
+            cmd_park(channel, args)
+            break
+        elif kind == 'show':
+            snapshot(channel, f'step{index}_show')
+    final = snapshot(channel, 'episode_final')
+    episode['final'] = final
+    path = DATA / 'episodes.jsonl'
+    DATA.mkdir(parents=True, exist_ok=True)
+    with path.open('a') as handle:
+        handle.write(json.dumps(episode, ensure_ascii=False) + '\n')
+    emit(status='EPISODE_RECORDED', episode=episode['episode'],
+         steps=len(episode['steps']), contact=episode.get('contact', False),
+         file=str(path))
+    return 0
+
+
 def cmd_show(channel, args):
     snapshot(channel, 'show')
 
@@ -243,10 +354,17 @@ def main(argv=None):
     lift.add_argument('pulses', type=int)
     sub.add_parser('park')
     sub.add_parser('unlock')
+    play = sub.add_parser('play')
+    play.add_argument('sequence', nargs='+')
+    play.add_argument('--block-hint', default='')
+    play.add_argument('--open-to', type=int, default=280)
+    play.add_argument('--close-to', type=int, default=520)
+    play.add_argument('--close-step', type=int, default=45)
+    play.add_argument('--contact-advance', type=int, default=10)
     args = parser.parse_args(argv)
 
     handlers = {'show': cmd_show, 'move': cmd_move, 'open': cmd_open, 'close': cmd_close,
-                'lift': cmd_lift, 'park': cmd_park, 'unlock': cmd_unlock}
+                'lift': cmd_lift, 'park': cmd_park, 'unlock': cmd_unlock, 'play': cmd_play}
     with StepChannel() as channel:
         return handlers[args.command](channel, args) or 0
 
