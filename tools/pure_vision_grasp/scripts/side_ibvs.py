@@ -100,8 +100,8 @@ def measure(path: Path, track=None) -> dict:
     """track: previous (x, y). If given, the search window is centred on it."""
     window = None
     if track is not None:
-        window = (max(0, track[0] - 120), min(1000, track[0] + 120),
-                  max(0, track[1] - 90), min(430, track[1] + 90))
+        window = (max(0, track[0] - 200), min(1000, track[0] + 200),
+                  max(0, track[1] - 150), min(430, track[1] + 150))
     rgb = np.asarray(Image.open(path / 'rgb.png').convert('RGB')).astype(np.int32)
     value = rgb.max(2)
     r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
@@ -126,7 +126,7 @@ def measure(path: Path, track=None) -> dict:
     if track is not None:
         gate = abs(tip_x - track[0]) + abs(tip_y - track[1])
         result['track_gate_px'] = int(gate)
-        result['track_ok'] = bool(gate <= 60)
+        result['track_ok'] = bool(gate <= 150)
     return result
 
 
