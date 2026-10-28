@@ -52,7 +52,7 @@ import json
 import sys
 import time
 
-ALLOWED_AXES = (3, 4, 5, 6)
+ALLOWED_AXES = (2, 3, 4, 5, 6)
 ID1_BOUNDS = (175, 560)
 MIN_PULSE, MAX_PULSE = 0, 1000
 MAX_STEP = 60
