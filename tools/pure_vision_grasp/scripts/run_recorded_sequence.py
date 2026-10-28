@@ -81,25 +81,52 @@ def record(channel, out_dir, rows, tag):
     return row
 
 
-def move_to(channel, pose, tolerance=3, chunk=20, sink=None):
-    """Drive to an absolute pose, reporting every chunk move through ``sink``.
+def ch_axes(axes):
+    """Snapshot an axis dict so later mutation cannot rewrite history."""
+    return {str(k): int(v) for k, v in axes.items()}
 
-    ``sink(action, realised, reply, before)`` is called for each applied chunk and
-    for each gripper change, so the log carries real (state, action, next) rows
-    instead of only pose snapshots.
+
+def tol_for(sid, tolerance, id1_tolerance):
+    """Per-axis arrival tolerance.
+
+    The bus servos ignore commands below ~5 pulses, so a 3-pulse tolerance can
+    never be met: the loop retries the same 5-pulse request until it runs out of
+    iterations, which is exactly how the 2026-10-28 23:51 episode ended with 35
+    NOT_REACHED rows and no gripper close.  Arm axes get a deadband-sized
+    tolerance; ID1 gets a wider one because its readback carries a ~13 pulse bias.
+    """
+    return id1_tolerance if str(sid) == '1' else tolerance
+
+
+def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
+            id1_tolerance=16, deadband=2, max_rounds=20):
+    """Drive to an absolute pose, reporting every applied chunk through ``sink``.
+
+    Two behaviours matter for data collection:
+
+    * an axis whose command realises less than ``deadband`` pulses is marked stuck
+      and dropped from later rounds, instead of being retried forever;
+    * ID1 is only commanded once every other axis is either arrived or stuck, so
+      the gripper still closes even when an arm axis sits a few pulses off.
     """
     last = 'ALREADY_THERE'
-    for _ in range(12):
+    stuck = set()
+    for _ in range(max_rounds):
         axes = channel.call({'cmd': 'state'})['axes']
-        deltas = {str(sid): int(pose[sid]) - int(axes[str(sid)]) for sid in pose
-                  if abs(int(pose[sid]) - int(axes[str(sid)])) > tolerance}
-        if not deltas:
+        need = {}
+        for sid in pose:
+            diff = int(pose[sid]) - int(axes[str(sid)])
+            if sid in stuck:
+                continue
+            if abs(diff) > tol_for(sid, tolerance, id1_tolerance):
+                need[sid] = diff
+        if not need:
             return last
-        # 夹爪最后动：先把腕部移到位形，再闭合，和人工录制的顺序一致
-        if '1' in deltas and len(deltas) == 1:
+
+        if all(str(sid) == '1' for sid in need):
             want = max(ID1_RANGE[0], min(ID1_RANGE[1], int(pose[1])))
             before_open = ch_axes(axes)
-            reply = channel.call({'cmd': 'open', 'to': want, 'tolerance': 16})
+            reply = channel.call({'cmd': 'open', 'to': want, 'tolerance': id1_tolerance})
             last = reply['status']
             if sink:
                 after = reply.get('after') or channel.call({'cmd': 'state'})['axes']
@@ -107,34 +134,35 @@ def move_to(channel, pose, tolerance=3, chunk=20, sink=None):
                      {'1': int(after['1']) - int(before_open['1'])},
                      reply, before_open)
             return last
-        deltas.pop('1', None)
+
         chunked = {}
-        for sid, value in deltas.items():
-            low, high = ENVELOPE[sid]
-            target = int(axes[sid]) + max(-chunk, min(chunk, value))
-            if not low <= target <= high:
-                print(f'  REFUSED axis {sid} target {target} outside {low}..{high}', flush=True)
-                return 'REFUSED'
-            chunked[sid] = max(-chunk, min(chunk, value))
+        for sid, diff in need.items():
+            if str(sid) == '1':
+                continue
+            low, high = ENVELOPE[str(sid)]
+            step = max(-chunk, min(chunk, diff))
+            if not low <= int(axes[str(sid)]) + step <= high:
+                print(f'  REFUSED axis {sid}: {axes[str(sid)]}{step:+d} outside {low}..{high}',
+                      flush=True)
+                stuck.add(sid)
+                continue
+            chunked[str(sid)] = step
+        if not chunked:
+            continue
+
         before_apply = ch_axes(axes)
         reply = channel.call({'cmd': 'apply', 'deltas': chunked})
         last = reply['status']
         after = reply.get('after') or channel.call({'cmd': 'state'})['axes']
+        realised = {s: after[s] - int(axes[s]) for s in chunked}
         if sink:
-            sink(dict(chunked), {s: after[s] - int(axes[s]) for s in chunked},
-                 reply, before_apply)
-        print(f'  move {chunked} -> {reply["status"]} {after}', flush=True)
-        if reply['status'] not in ('MOVED',):
-            # 死区吃掉的小步长：连续同样请求不产生位移时退出
-            realised = {s: after[s] - int(axes[s]) for s in chunked}
-            if all(v == 0 for v in realised.values()):
-                return 'DEADBAND'
+            sink(dict(chunked), realised, reply, before_apply)
+        for sid, value in chunked.items():
+            if abs(realised[sid]) < deadband and abs(value) >= deadband:
+                stuck.add(sid)
+                print(f'  axis {sid} stuck (requested {value}, moved {realised[sid]})',
+                      flush=True)
     return last
-
-
-def ch_axes(axes):
-    """Snapshot an axis dict so later mutation cannot rewrite history."""
-    return {str(k): int(v) for k, v in axes.items()}
 
 
 def main(argv=None):
@@ -144,8 +172,12 @@ def main(argv=None):
                         default=str(HERE.parent / 'data/抓取红木块序列集合/位置1/动作序列_微调到能抓.md'))
     parser.add_argument('--out-root', default=str(HERE.parent / 'data/抓取红木块序列集合/位置1'))
     parser.add_argument('--chunk', type=int, default=20)
-    parser.add_argument('--tolerance', type=int, default=3,
-                        help='到位容差（pulse），超过就继续分块')
+    parser.add_argument('--tolerance', type=int, default=8,
+                        help='腕部轴到位容差（pulse）；死区约 5，设 3 会永远达不到')
+    parser.add_argument('--id1-tolerance', type=int, default=16,
+                        help='ID1 到位容差；回读有 ~13 pulse 系统偏置')
+    parser.add_argument('--deadband', type=int, default=2,
+                        help='实测位移小于该值即判定该轴卡住，不再重试')
     parser.add_argument('--home-tol', type=int, default=8,
                         help='ID2..ID6 tolerance for "already home", pulses')
     parser.add_argument('--home-tol-id1', type=int, default=25,
@@ -177,6 +209,7 @@ def main(argv=None):
     (out_dir / 'meta.json').write_text(json.dumps({
         'schema': 'episode_v2', 'sequence_file': str(args.sequence),
         'poses': len(poses), 'chunk': args.chunk, 'tolerance': args.tolerance,
+        'id1_tolerance': args.id1_tolerance, 'deadband': args.deadband,
         'home_tol': [args.home_tol, args.home_tol_id1],
         'started': stamp}, ensure_ascii=False, indent=1))
 
@@ -198,7 +231,8 @@ def main(argv=None):
                     continue
             print(f'pose {index}: {pose}', flush=True)
             status = move_to(channel, pose, chunk=args.chunk,
-                             tolerance=args.tolerance, sink=sink)
+                             tolerance=args.tolerance, id1_tolerance=args.id1_tolerance,
+                             deadband=args.deadband, sink=sink)
             print(f'  status={status}', flush=True)
             record(channel, out_dir, rows, f'pose{index}')
     print(f'done: {len(rows)} records in {out_dir}')
