@@ -144,6 +144,8 @@ def main(argv=None):
                         default=str(HERE.parent / 'data/抓取红木块序列集合/位置1/动作序列_微调到能抓.md'))
     parser.add_argument('--out-root', default=str(HERE.parent / 'data/抓取红木块序列集合/位置1'))
     parser.add_argument('--chunk', type=int, default=20)
+    parser.add_argument('--tolerance', type=int, default=3,
+                        help='到位容差（pulse），超过就继续分块')
     parser.add_argument('--home-tol', type=int, default=8,
                         help='ID2..ID6 tolerance for "already home", pulses')
     parser.add_argument('--home-tol-id1', type=int, default=25,
@@ -195,7 +197,8 @@ def main(argv=None):
                                'axes': ch_axes(axes), 'worst': worst, 'id1_gap': id1_gap})
                     continue
             print(f'pose {index}: {pose}', flush=True)
-            status = move_to(channel, pose, chunk=args.chunk, sink=sink)
+            status = move_to(channel, pose, chunk=args.chunk,
+                             tolerance=args.tolerance, sink=sink)
             print(f'  status={status}', flush=True)
             record(channel, out_dir, rows, f'pose{index}')
     print(f'done: {len(rows)} records in {out_dir}')
