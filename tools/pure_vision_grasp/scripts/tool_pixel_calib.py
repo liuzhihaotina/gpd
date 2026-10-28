@@ -70,7 +70,8 @@ def run_json(cmd, timeout=240):
 
 def read_pose() -> dict | None:
     """Live hardware pose; None when unreadable (arm off, ROS down)."""
-    result = run_json([sys.executable, str(CAPTURE), '--no-move', '--tag', 'calib_read'], timeout=120)
+    tag = 'calib_read_' + time.strftime('%H%M%S')
+    result = run_json([sys.executable, str(CAPTURE), '--no-move', '--tag', tag], timeout=120)
     if not result.get('ok'):
         return None
     return result['summary'].get('arm_hardware_before')

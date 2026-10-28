@@ -296,9 +296,14 @@ try:
     emit(stage='measured', source=CFG['source'], current=current, error=why,
          active_axes=active, state_semantics=(None if hw_mode else CFG['state_semantics']))
     if current is None or why is not None:
-        emit(status='REFUSED',
-             reason=('hardware_read_failed' if hw_mode else 'cache_read_failed'),
-             detail=why, motion_sent=False)
+        # All six servos silent at once is a different fault from one bad reply:
+        # the bus itself is not answering (unpowered rail, dead adapter, or
+        # servos in protection). Name it so recovery can act on it instead of
+        # guessing from a generic read failure.
+        all_missing = bool(why) and str(why).startswith('missing:') and str(why).count(',') >= 5
+        reason = ('bus_silent_all_axes' if (hw_mode and all_missing)
+                  else ('hardware_read_failed' if hw_mode else 'cache_read_failed'))
+        emit(status='REFUSED', reason=reason, detail=why, motion_sent=False)
         raise SystemExit(2)
     for sid in ids:
         if not (min_p <= current[sid] <= max_p):
