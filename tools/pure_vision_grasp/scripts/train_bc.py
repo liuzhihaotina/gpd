@@ -168,6 +168,30 @@ def baseline(X, Y, X_val, Y_val):
             'signed_samples': signed}
 
 
+def episode_drift(model, dirs):
+    """Sum the policy's own deltas along each episode vs the demonstrated sum.
+
+    A per-step MAE can look fine while the errors all point the same way; what
+    actually decides a grasp is where the end effector ends up.  This is the
+    open-loop drift you would get by blindly following the policy.
+    """
+    with torch.no_grad():
+        per_axis = {axis: [] for axis in AXES}
+        for path in dirs:
+            episode = load_episode(path)
+            if not episode['transitions']:
+                continue
+            obs = torch.tensor([step['obs'] for step in episode['transitions']],
+                               dtype=torch.float32)
+            pred = model(obs)[:, :len(AXES)] * DELTA_SCALE
+            for i, axis in enumerate(AXES):
+                true_sum = sum(float((step['action'] or {}).get(axis, 0))
+                               for step in episode['transitions'])
+                per_axis[axis].append(abs(float(pred[:, i].sum()) - true_sum))
+    return {axis: round(sum(v) / len(v), 1) if v else None
+            for axis, v in per_axis.items()}
+
+
 def svg_curve(points, path):
     width, height, pad = 420, 260, 40
     xs = [p['train_episodes'] for p in points]
@@ -212,12 +236,19 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     cross = bool(args.train_pos and args.val_pos)
+    positions_only = bool(args.train_pos) and not args.val_pos
     if cross:
         manifest = args.manifest or 'data/抓取红木块序列集合/manifest_all.json'
         train_dirs = episodes_by_position(manifest, args.train_pos.split(','))
         val_dirs = episodes_by_position(manifest, args.val_pos.split(','))
         if not train_dirs or not val_dirs:
             print(f'位置数据不足: 训练={len(train_dirs)} 验证={len(val_dirs)}')
+            return 2
+    elif positions_only:
+        manifest = args.manifest or 'data/抓取红木块序列集合/manifest_all.json'
+        dirs = episodes_by_position(manifest, args.train_pos.split(','))
+        if len(dirs) < args.val + 3:
+            print(f'位置 {args.train_pos} 只有 {len(dirs)} 集，至少要 {args.val + 3}')
             return 2
     else:
         if not args.session_dir:
@@ -249,10 +280,13 @@ def main(argv=None):
         train_ids = [i for i in all_ids if i not in val_ids]
         tr = torch.tensor([g in train_ids for g in groups.tolist()])
         va = torch.tensor([g in val_ids for g in groups.tolist()])
-        print(f'集数={len(all_ids)} 训练={len(train_ids)} 验证={len(val_ids)} '
+        tag = f'位置{args.train_pos} 合训' if positions_only else '单会话'
+        print(f'{tag}：集数={len(all_ids)} 训练={len(train_ids)} 验证={len(val_ids)} '
               f'转移: 训练={int(tr.sum())} 验证={int(va.sum())}')
 
     model = train_model(X[tr], Y[tr], epochs=args.epochs)
+    val_dirs = [d for i, d in zip(sorted(set(groups.tolist())),
+                                  sorted(dirs)) if i in val_ids] if not cross else val_dirs
     train_metrics = evaluate(model, X[tr], Y[tr])
     val_metrics = evaluate(model, X[va], Y[va])
     floor = baseline(X[tr], Y[tr], X[va], Y[va])
@@ -263,6 +297,9 @@ def main(argv=None):
     print(json.dumps(val_metrics, ensure_ascii=False))
     print('== 基线（恒预测训练均值）==')
     print(json.dumps(floor, ensure_ascii=False))
+    drift = episode_drift(model, val_dirs)
+    print('== 验证集终点漂移（累加策略输出 vs 示范总和，pulse）==')
+    print(json.dumps(drift, ensure_ascii=False))
 
     print('\n学习曲线（验证集方向判对率）')
     curve = []
@@ -290,7 +327,8 @@ def main(argv=None):
               'train_episodes': len(train_ids), 'val_episodes': len(val_ids),
               'train_transitions': int(tr.sum()), 'val_transitions': int(va.sum()),
               'epochs': args.epochs, 'train': train_metrics, 'val': val_metrics,
-              'baseline': floor, 'learning_curve': curve,
+              'baseline': floor, 'val_endpoint_drift': drift,
+              'learning_curve': curve,
               'seconds': round(time.monotonic() - started, 1)}
     (out / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1))
     print(f'\n模型与报告写入 {out}  用时 {report["seconds"]} s')
