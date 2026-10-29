@@ -42,8 +42,47 @@ HD = Path('/ws/tools/arm_visual_servo_external/src/human_direct')
 sys.path.insert(0, str(HD))
 import capture_red_block_rgb as feats  # noqa: E402
 
+SHADOW_SPILL = 120   # 手指暗块横向伸出木块超过这个值即认为混入阴影
 GRASP_MAX = -15      # block top at least 15 px above the finger top => straddled
 MISS_MIN = -8        # block top within 8 px of the finger top => closed above it
+
+
+def bottom_blobs(rgb, bottom_margin=6, min_pixels=200):
+    """Dark blobs that are CUT BY THE BOTTOM BORDER — i.e. the two fingers.
+
+    The generic tip detector also picks up table shadows: the 2026-10-29 09:58
+    episodes had a large shadow in the upper left whose top edge (y=312) sat
+    above the block top (316), which turned a good grasp into POSE_MISS.  At the
+    grasp pose the fingers always run out of the bottom of the frame, shadows do
+    not, so requiring ``y1 >= height - margin`` selects exactly the fingers.
+    """
+    mask = ((rgb.astype(np.int32).sum(axis=2) < 3 * 68)
+            & ((rgb.astype(np.int32).max(axis=2) - rgb.astype(np.int32).min(axis=2)) < 58))
+    height, width = mask.shape
+    mask[:int(height * 0.78)] = False
+    seen = np.zeros(mask.shape, dtype=bool)
+    blobs = []
+    for y0, x0 in zip(*np.where(mask)):
+        if seen[y0, x0]:
+            continue
+        stack, seen[y0, x0] = [(y0, x0)], True
+        points = []
+        while stack:
+            y, x = stack.pop()
+            points.append((y, x))
+            for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= yy < height and 0 <= xx < width and mask[yy, xx] and not seen[yy, xx]:
+                    seen[yy, xx] = True
+                    stack.append((yy, xx))
+        if len(points) < min_pixels:
+            continue
+        ys = [p[0] for p in points]
+        xs = [p[1] for p in points]
+        if max(ys) < height - bottom_margin:
+            continue
+        blobs.append({'x0': min(xs), 'x1': max(xs), 'y0': min(ys), 'y1': max(ys),
+                      'pixels': len(points)})
+    return blobs
 
 
 def red_top_edge(rgb, corners):
@@ -76,16 +115,27 @@ def evaluate(image_path):
         return {'image': str(image_path), 'verdict': 'UNCERTAIN',
                 'reason': 'block_not_found'}
     block_top = red_top_edge(rgb, corners)
-    tips = feats.locate_gripper_tip_candidates(rgb)
-    left = tips.get('left') or {}
-    right = tips.get('right') or {}
-    lbox = left.get('bounding_box_xyxy_inclusive_px')
-    rbox = right.get('bounding_box_xyxy_inclusive_px')
-    if not (lbox and rbox) or block_top is None:
+    blobs = sorted(bottom_blobs(rgb), key=lambda b: -b['pixels'])[:2]
+    if len(blobs) < 2 or block_top is None:
         return {'image': str(image_path), 'verdict': 'UNCERTAIN',
                 'reason': 'fingers_or_block_top_missing',
-                'block_top': block_top}
-    left_top, right_top = int(lbox[1]), int(rbox[1])
+                'block_top': block_top, 'finger_blobs': len(blobs)}
+    blobs.sort(key=lambda b: b['x0'])
+    left, right = blobs[0], blobs[1]
+    # 阴影会与手指连成一片，把块的顶/左边界一起吞掉。手指暗块不可能横向
+    # 伸出木块 120 px 以外（实测正常集 57–68 px，被阴影污染的 182–190 px）。
+    xs = [v[0] for v in corners.values() if v]
+    block_x0, block_x1 = int(min(xs)), int(max(xs))
+    over_left = block_x0 - left['x0']
+    over_right = right['x1'] - block_x1
+    if over_left > SHADOW_SPILL or over_right > SHADOW_SPILL:
+        return {'image': str(image_path), 'verdict': 'UNCERTAIN',
+                'reason': 'finger_blob_contaminated_by_shadow',
+                'block_top': block_top, 'block_x0': block_x0, 'block_x1': block_x1,
+                'over_left': over_left, 'over_right': over_right,
+                'left_blob': [left['x0'], left['x1'], left['y0']],
+                'right_blob': [right['x0'], right['x1'], right['y0']]}
+    left_top, right_top = left['y0'], right['y0']
     dl = block_top - left_top
     dr = block_top - right_top
     worst = max(dl, dr)          # the weaker side decides
@@ -99,6 +149,8 @@ def evaluate(image_path):
             'block_top': block_top, 'left_finger_top': left_top,
             'right_finger_top': right_top,
             'block_minus_left': dl, 'block_minus_right': dr,
+            'left_blob': [blobs[0]['x0'], blobs[0]['x1'], blobs[0]['y0']],
+            'right_blob': [blobs[1]['x0'], blobs[1]['x1'], blobs[1]['y0']],
             'worst_side': worst, 'grasp_max': GRASP_MAX, 'miss_min': MISS_MIN}
 
 
