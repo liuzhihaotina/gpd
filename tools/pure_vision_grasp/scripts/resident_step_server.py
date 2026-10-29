@@ -267,12 +267,14 @@ def main():
                 center = block.get('center_xy_px')
                 corners = block.get('bounding_box_corners_xy_px') or {}
                 top_edge = None
+                bottom_edge = None
                 width = None
                 if corners:
                     ys = [v[1] for v in corners.values() if v]
                     xs = [v[0] for v in corners.values() if v]
                     if ys and xs:
                         top_edge = min(ys)
+                        bottom_edge = max(ys)
                         width = max(xs) - min(xs)
                 left = tips.get('left') or {}
                 right = tips.get('right') or {}
@@ -284,7 +286,7 @@ def main():
                      u=None if not center else round(center[0], 2),
                      v=None if not center else round(center[1], 2),
                      s=None if not center else round(float(block.get('pixels') or 0) ** 0.5, 2),
-                     y_top=top_edge, w=width,
+                     y_top=top_edge, y_bot=bottom_edge, w=width,
                      mu=None if not mid else round(mid[0], 2),
                      mv=None if not mid else round(mid[1], 2),
                      du=None if not (mid and center) else round(mid[0] - center[0], 2),
