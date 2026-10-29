@@ -32,6 +32,7 @@ READBACK = PKG / 'driver_owned_servo_readback.py'
 SDK = PKG / 'ros_robot_controller_sdk.py'
 
 MARK_READBACK = '# ov-patch: recoverable latch'
+MARK_UNCERTAIN = '# ov-patch: resync poisoned reader'
 MARK_SDK = '# ov-patch: never raise out of a read'
 
 READBACK_OLD = '''    def read(self, servo_id, command, *, timeout_s=.3):
@@ -55,6 +56,24 @@ READBACK_NEW = '''    def _drop_stale(self):
             self._drop_stale()
         return self.reader.read(servo_id, command, timeout_s=timeout_s)
 '''
+
+READBACK_OLD2 = """        return self.reader.read(servo_id, command, timeout_s=timeout_s)
+"""
+READBACK_NEW2 = """        # ov-patch: resync poisoned reader
+        # BoundedServoReader latches _uncertain after a single post-send timeout and
+        # then answers 'session_uncertain_no_send' forever without touching the bus
+        # (observed 2026-10-29 14:10: read_s fell to 0.008 s, every read empty).
+        # Its own message says "bus-owner resynchronization required" - we are the
+        # bus owner path here, so drop stale replies and resync instead of refusing
+        # every read until the process restarts.  Position queries are idempotent.
+        if getattr(self.reader, 'session_uncertain', False):
+            try:
+                self.reader._uncertain = False
+            except Exception:
+                pass
+            self._drop_stale()
+        return self.reader.read(servo_id, command, timeout_s=timeout_s)
+"""
 
 SDK_OLD = '''            result = self._diagnostic_readback.read(servo_id, cmd, timeout_s=0.3)
             if result.status == 'matching_reply_received' and type(result.value) is int:
@@ -92,6 +111,22 @@ def apply(path, old, new, mark):
     return 'patched'
 
 
+def apply_second(path, old, new, mark):
+    """Append the resync tweak inside read(); idempotent on ``mark``."""
+    text = path.read_text()
+    if mark in text:
+        return 'already'
+    if old not in text:
+        raise SystemExit(f'anchor 2 not found in {path}')
+    mode = os.stat(path).st_mode
+    os.chmod(path, mode | 0o200)
+    try:
+        path.write_text(text.replace(old, new, 1))
+    finally:
+        os.chmod(path, mode)
+    return 'patched'
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true')
@@ -103,10 +138,12 @@ def main(argv=None):
 
     if args.check:
         print(f'{READBACK.name}: {status(READBACK, MARK_READBACK)}')
+        print(f'{READBACK.name} (resync): {status(READBACK, MARK_UNCERTAIN)}')
         print(f'{SDK.name}: {status(SDK, MARK_SDK)}')
         return 0
 
     print(f'{READBACK.name}: {apply(READBACK, READBACK_OLD, READBACK_NEW, MARK_READBACK)}')
+    print(f'{READBACK.name} (resync): {apply_second(READBACK, READBACK_OLD2, READBACK_NEW2, MARK_UNCERTAIN)}')
     print(f'{SDK.name}: {apply(SDK, SDK_OLD, SDK_NEW, MARK_SDK)}')
 
     import py_compile

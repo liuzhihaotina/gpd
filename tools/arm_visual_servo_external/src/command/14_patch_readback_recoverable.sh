@@ -103,7 +103,8 @@ if verify_reads; then
 else
   echo
   echo "!! 验证失败，自动回滚"
-  dshell "for f in driver_owned_servo_readback.py ros_robot_controller_sdk.py; do cp -p $PKG/\$f.bak_$STAMP $PKG/\$f; done && echo 已回滚"
+  dshell "cd $PKG && for f in driver_owned_servo_readback.py ros_robot_controller_sdk.py; do
+            chmod u+w \$f; cp -p \$f.bak_$STAMP \$f; done; ls -l *bak_$STAMP | head -2; echo 已回滚"
   restart_stack
   exit 3
 fi

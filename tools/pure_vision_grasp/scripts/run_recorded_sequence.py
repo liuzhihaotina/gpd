@@ -167,7 +167,11 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             if sink:
                 after = reply.get('after')
                 if not after:
-                    after, _ = read_axes(channel, quiet=True) or (None, None)
+                    after, why = read_axes(channel, quiet=True)
+                if not after:
+                    # 读不回来就只能停在闭合这一步：不知道爪停在哪，不能继续往下走
+                    print(f'  bus_silent after open: {why}', flush=True)
+                    return 'BUS_SILENT'
                 sink({'1': want},
                      {'1': int(after['1']) - int(before_open['1'])},
                      reply, before_open)
@@ -191,7 +195,13 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
         before_apply = ch_axes(axes)
         reply = channel.call({'cmd': 'apply', 'deltas': chunked})
         last = reply['status']
-        after = reply.get('after') or channel.call({'cmd': 'state'})['axes']
+        after = reply.get('after')
+        if not after:
+            after, why = read_axes(channel, quiet=True)
+        if not after:
+            # 动作已经发出去了，但读不回来：既不能算 realised，也不能假装成功
+            print(f'  bus_silent after apply: {why}', flush=True)
+            return 'BUS_SILENT'
         realised = {s: after[s] - int(axes[s]) for s in chunked}
         if sink:
             sink(dict(chunked), realised, reply, before_apply)
