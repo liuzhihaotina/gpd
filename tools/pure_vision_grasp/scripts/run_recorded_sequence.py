@@ -131,11 +131,13 @@ def tol_for(sid, tolerance, id1_tolerance):
     sid = str(sid)
     if sid == '1':
         return id1_tolerance
-    # ID4 carries the wrist load: measured 2026-10-29 22:30 -- requesting -8, -9 and
-    # -12 moved 0, 0 and 1 pulse, while +-40 moved 36 / -30.  A deadband-sized
-    # tolerance for it would keep re-requesting a correction the servo discards.
-    if sid == '4':
-        return max(tolerance, 16)
+    # Loaded axes ignore small commands, so demanding a few pulses of accuracy is
+    # asking the impossible and the loop just re-requests forever.
+    # Measured 2026-10-29: ID4 discarded -8/-9/-12 (moved 0/0/1) and ID5 discarded
+    # -20 (moved 0), while +-40 moved 30-37 pulses on both.
+    LOADED_TOLERANCE = {'4': 16, '5': 25}
+    if sid in LOADED_TOLERANCE:
+        return max(tolerance, LOADED_TOLERANCE[sid])
     return tolerance
 
 
@@ -152,6 +154,10 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
     """
     last = 'ALREADY_THERE'
     stuck = set()
+    # 死区不是「卡死」：舵机带负载时会忽略小指令（实测 ID5 请求 -20 走 0，
+    # ID4 请求 -8/-9/-12 走 0/0/1）。第一次没动就加大步长再来一次，
+    # 连续两次不动才判 stuck，否则小步永远推不动、策略会不断加码直到冲过头。
+    stalls = {}
     for _ in range(max_rounds):
         axes, why = read_axes(channel)
         if axes is None:
@@ -190,7 +196,11 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             if str(sid) == '1':
                 continue
             low, high = ENVELOPE[str(sid)]
-            step = max(-chunk, min(chunk, diff))
+            scale = 1 + 2 * stalls.get(str(sid), 0)     # 1x → 3x → 5x
+            step = max(-chunk, min(chunk, diff)) * scale
+            if abs(step) > abs(diff):
+                step = diff                            # 不越过目标
+            step = max(-3 * chunk, min(3 * chunk, step))
             if not low <= int(axes[str(sid)]) + step <= high:
                 print(f'  REFUSED axis {sid}: {axes[str(sid)]}{step:+d} outside {low}..{high}',
                       flush=True)
@@ -215,9 +225,13 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             sink(dict(chunked), realised, reply, before_apply)
         for sid, value in chunked.items():
             if abs(realised[sid]) < deadband and abs(value) >= deadband:
-                stuck.add(str(sid))
-                print(f'  axis {sid} stuck (requested {value}, moved {realised[sid]})',
-                      flush=True)
+                stalls[str(sid)] = stalls.get(str(sid), 0) + 1
+                if stalls[str(sid)] >= 2:
+                    stuck.add(str(sid))
+                    print(f'  axis {sid} stuck (requested {value}, moved {realised[sid]})',
+                          flush=True)
+                else:
+                    print(f'  axis {sid} 没动 (requested {value})，加大步长重试', flush=True)
     return last
 
 
