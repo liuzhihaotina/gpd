@@ -255,7 +255,9 @@ def main(argv=None):
         probe, why = read_axes(channel, attempts=3, delays=(0.5, 1.5, 3.0))
         if probe is None:
             print(f'ABORT bus_silent: 舵机读不到位置（{why}）', flush=True)
-            print('  先跑 src/command/12_hw_recover.sh 恢复，再重采。', flush=True)
+            print('  3 次重试（约 5 s）都失败 → 不是瞬时静默，服务端已卡死。', flush=True)
+            print('  跑 bash /ws/tools/arm_visual_servo_external/src/command/12_hw_recover.sh', flush=True)
+            print('  若重拉后 30 min 内又卡 → 需物理断电重开舵机电源（电池开关）。', flush=True)
             (out_dir / 'aborted.json').write_text(json.dumps(
                 {'schema': 'episode_v2', 'aborted': 'bus_silent', 'reason': why,
                  'at': time.strftime('%Y-%m-%d %H:%M:%S')}, ensure_ascii=False, indent=1))
