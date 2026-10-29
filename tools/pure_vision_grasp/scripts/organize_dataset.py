@@ -9,8 +9,10 @@ Layout produced
       labels.csv         the same index for humans / spreadsheets
       episodes/          success = true  (usable for training)
         ep_001_<stamp>/
-      rejected/          success = false or null (kept, not trained on)
+      rejected/          success = false (negative examples, not trained on)
         ep_f01_<stamp>/
+      uncertain/         success = null (auto label could not decide; needs a look)
+        ep_u01_<stamp>/
       legacy/            incompatible schema (v1, no action rows)
         ep_l01_<stamp>/
       raw/               anything this script did not recognise
@@ -67,7 +69,9 @@ def classify(episode_dir):
     success = label.get('success')
     if success is True:
         return 'episodes', label, schema, stats
-    return 'rejected', label, schema, stats
+    if success is False:
+        return 'rejected', label, schema, stats
+    return 'uncertain', label, schema, stats
 
 
 def next_name(bucket_dir, prefix, index, stamp):
@@ -88,6 +92,7 @@ def main(argv=None):
 
     buckets = {'episodes': ('ep', 'episodes'),
                'rejected': ('ep_f', 'rejected'),
+               'uncertain': ('ep_u', 'uncertain'),
                'legacy': ('ep_l', 'legacy'),
                'raw': ('ep_x', 'raw')}
     for _, folder in buckets.values():
@@ -113,7 +118,7 @@ def main(argv=None):
     candidates.sort(key=lambda p: len(p.parts), reverse=True)
 
     seen, entries = set(), []
-    counters = {'episodes': 0, 'rejected': 0, 'legacy': 0, 'raw': 0}
+    counters = {bucket: 0 for bucket in buckets}
     for path in candidates:
         if path in seen:
             continue
