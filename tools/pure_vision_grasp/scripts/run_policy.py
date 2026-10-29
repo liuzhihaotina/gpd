@@ -73,6 +73,10 @@ def demo_start_pose(position):
 
 def load_model(path):
     blob = torch.load(path, weights_only=False)
+    # Policy reads the module-global OBS_DIM at construction time; set it from the
+    # checkpoint so a 16-dim model (obs + previous action) is built with 16 inputs.
+    import train_bc
+    train_bc.OBS_DIM = int(blob.get('obs_dim', 11))
     model = Policy()
     model.load_state_dict(blob['state_dict'])
     model.eval()
