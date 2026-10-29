@@ -37,6 +37,8 @@ sys.path.insert(0, str(HERE))
 from step_client import StepChannel  # noqa: E402
 
 FRAME_H = 400
+SIDE_ROI = (0.30, 0.80, 0.35, 0.95)   # 侧视里木块可能出现的位置（比例）
+RISE_PX = 40                          # 侧视中抬升 50 pulse 后木块应上移的像素（≈13 mm）
 FRAME_W = 640
 EDGE_MARGIN = 6          # pixels closer than this to a border counts as clipped
 LIFT_PULSES = 50
@@ -103,6 +105,33 @@ def measure(channel):
     return look(features, '')
 
 
+def side_snapshot(tag, out_dir):
+    """Capture the D435i side view and return the red block bbox, or None."""
+    try:
+        import numpy as np
+        from PIL import Image
+        import d435i_align as side
+    except Exception as exc:                      # camera not on this machine
+        return {'error': 'side_camera_unavailable:' + type(exc).__name__}
+    path = Path(out_dir) / f'side_{tag}'
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        side.capture(path)                        # writes rgb.png / depth / metadata
+    except Exception as exc:
+        return {'error': 'side_capture_failed:' + str(exc)[:120]}
+    try:
+        rgb = np.asarray(Image.open(path / 'rgb.png').convert('RGB'))
+    except Exception as exc:
+        return {'error': 'side_read_failed:' + type(exc).__name__}
+    h, w = rgb.shape[:2]
+    x0, x1, y0, y1 = (int(w * SIDE_ROI[0]), int(w * SIDE_ROI[1]),
+                      int(h * SIDE_ROI[2]), int(h * SIDE_ROI[3]))
+    block = side._red_bbox(rgb, (x0, x1, y0, y1))
+    return {'dir': str(path), 'block_bbox': block,
+            'block_bottom_y': None if block is None else block[3],
+            'frame_wh': [w, h]}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -111,6 +140,8 @@ def main(argv=None):
     parser.add_argument('--lift', type=int, default=LIFT_PULSES)
     parser.add_argument('--release-to', type=int, default=300,
                         help='gripper target when releasing')
+    parser.add_argument('--side', action='store_true',
+                        help='use the D435i side view as an independent observer (recommended)')
     parser.add_argument('--no-release', action='store_true',
                         help='skip the release probing (label from lift only)')
     args = parser.parse_args(argv)
@@ -129,10 +160,28 @@ def main(argv=None):
             released = measure(channel)
 
     verdict = decide(before, lifted, released)
+
+    side_result = None
+    if args.side:
+        # 侧视是独立观察者：夹住的木块会跟着上升，留在桌上的不会
+        side_before = side_snapshot('before', out)
+        side_after = side_snapshot('after', out)
+        raise_px = None
+        if (side_before.get('block_bottom_y') is not None
+                and side_after.get('block_bottom_y') is not None):
+            raise_px = side_before['block_bottom_y'] - side_after['block_bottom_y']
+        side_result = {'before': side_before, 'after': side_after,
+                       'raise_px': raise_px,
+                       'held': None if raise_px is None else bool(raise_px >= RISE_PX)}
+        if side_result['held'] is not None:
+            verdict['side_camera_success'] = side_result['held']
+            verdict['success'] = side_result['held']
+            verdict['reason'] = ('side_camera_held' if side_result['held']
+                                 else 'side_camera_not_held')
     record = {'episode': args.episode, 'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
               'lift_pulses': args.lift, 'released_to': None if args.no_release else args.release_to,
               'before': before, 'after_lift': lifted, 'after_release': released,
-              **verdict}
+              'side': side_result, **verdict}
     (out / 'label.json').write_text(json.dumps(record, ensure_ascii=False, indent=1))
     print(json.dumps(verdict, ensure_ascii=False))
     return 0
