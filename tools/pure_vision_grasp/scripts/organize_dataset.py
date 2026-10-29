@@ -123,7 +123,7 @@ def main(argv=None):
     # 深的先处理，避免父目录把子目录连带搬走
     candidates.sort(key=lambda p: len(p.parts), reverse=True)
 
-    background = session_background(root)
+    session_bg = session_background(root)
     seen, entries = set(), []
     counters = {bucket: 0 for bucket in buckets}
     for path in candidates:
@@ -150,7 +150,7 @@ def main(argv=None):
                 shutil.move(str(path), str(target))
         entries.append({
             'id': target.name, 'bucket': bucket, 'schema': schema,
-            'background': background,
+            'background': label.get('background') or session_bg,
             'success': label.get('success'),
             'label_source': label.get('label_source'),
             'reason': label.get('reason'),

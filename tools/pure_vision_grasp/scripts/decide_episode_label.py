@@ -94,15 +94,23 @@ def decide(pose, id1_stall, id1_hit_max=ID1_HIT_MAX, id1_closed_min=ID1_CLOSED_M
             'pose_ok': False, 'closed': True}
 
 
-def label_episode(episode_dir, episode='', id1_hit_max=ID1_HIT_MAX):
+def label_episode(episode_dir, episode='', id1_hit_max=ID1_HIT_MAX, background=''):
     rows = load_rows(episode_dir)
     image = grasp_pose_check.last_image(episode_dir)
     pose = (grasp_pose_check.evaluate(image) if image
             else {'verdict': 'UNCERTAIN', 'reason': 'no_image'})
     target, final = last_close(rows)
     verdict = decide(pose, final, id1_hit_max)
+    previous = {}
+    old_path = Path(episode_dir, 'label.json')
+    if old_path.exists():
+        try:
+            previous = json.loads(old_path.read_text())
+        except Exception:
+            previous = {}
     record = {'episode': episode, 'ts': time.strftime('%Y-%m-%d %H:%M:%S'),
               'label_source': 'auto_pose_and_close',
+              'background': background or previous.get('background'),
               'pose_verdict': pose.get('verdict'),
               'pose_reason': pose.get('reason'),
               'block_top': pose.get('block_top'),
@@ -125,8 +133,11 @@ def main(argv=None):
     parser.add_argument('--episode-dir', required=True)
     parser.add_argument('--episode', default='')
     parser.add_argument('--id1-hit-max', type=int, default=ID1_HIT_MAX)
+    parser.add_argument('--background', default='',
+                        help='本集桌面背景：plain / grid；留空沿用会话默认')
     args = parser.parse_args(argv)
-    record = label_episode(args.episode_dir, args.episode, args.id1_hit_max)
+    record = label_episode(args.episode_dir, args.episode, args.id1_hit_max,
+                            args.background)
     print(json.dumps({k: record[k] for k in
                       ('episode', 'success', 'reason', 'pose_verdict',
                        'block_minus_left', 'block_minus_right', 'id1_stall')},
