@@ -44,6 +44,12 @@ def read_json(path, default=None):
         return default
 
 
+def session_background(root):
+    """Session-level metadata: the table covering is constant per collection run."""
+    meta = read_json(Path(root) / 'session.json', {}) or {}
+    return meta.get('background')
+
+
 def classify(episode_dir):
     """Return (bucket, label dict, schema, stats)."""
     rows = []
@@ -117,6 +123,7 @@ def main(argv=None):
     # 深的先处理，避免父目录把子目录连带搬走
     candidates.sort(key=lambda p: len(p.parts), reverse=True)
 
+    background = session_background(root)
     seen, entries = set(), []
     counters = {bucket: 0 for bucket in buckets}
     for path in candidates:
@@ -143,6 +150,7 @@ def main(argv=None):
                 shutil.move(str(path), str(target))
         entries.append({
             'id': target.name, 'bucket': bucket, 'schema': schema,
+            'background': background,
             'success': label.get('success'),
             'label_source': label.get('label_source'),
             'reason': label.get('reason'),
