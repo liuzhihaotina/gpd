@@ -1,4 +1,17 @@
 #!/bin/bash
+# ⚠️ 已废弃：这个思路是错的，勿用。见 14_patch_readback_recoverable.sh
+#
+# 失败原因（2026-10-29 13:59 实测）：
+#   源码树 src/.../ros_robot_controller_sdk.py 与 install 里真正运行的
+#   ros_robot_controller_sdk.py **不是同一条分支**。install 版多了
+#   diagnostic_readback / bounded_readback / DriverOwnedServoReadback，
+#   节点用 Board(diagnostic_readback=...) 构造；用源码版整文件覆盖会
+#       TypeError: Board.__init__() got an unexpected keyword argument 'diagnostic_readback'
+#   节点直接起不来（脚本已按设计自动回滚）。
+#
+# 真实根因是 DriverOwnedServoReadback 的故障闩锁 + 服务回调不捕获异常，
+# 处理方式见 14_patch_readback_recoverable.sh。
+# ---------------------------------------------------------------------------
 # 部署 SDK 读通道补丁（修复舵机读位置永久阻塞）
 #
 # 症状：
