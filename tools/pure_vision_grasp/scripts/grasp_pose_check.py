@@ -80,8 +80,8 @@ def bottom_blobs(rgb, bottom_margin=6, min_pixels=200):
         xs = [p[1] for p in points]
         if max(ys) < height - bottom_margin:
             continue
-        blobs.append({'x0': min(xs), 'x1': max(xs), 'y0': min(ys), 'y1': max(ys),
-                      'pixels': len(points)})
+        blobs.append({'x0': int(min(xs)), 'x1': int(max(xs)), 'y0': int(min(ys)),
+                      'y1': int(max(ys)), 'pixels': len(points)})
     return blobs
 
 

@@ -78,9 +78,17 @@ def decide(pose, id1_stall, id1_hit_max=ID1_HIT_MAX, id1_closed_min=ID1_CLOSED_M
                 'pose_ok': pose_ok, 'closed': False}
     closed = id1_stall < id1_hit_max
 
-    if pose.get('verdict') == 'UNCERTAIN' or closed is None:
-        return {'success': None, 'reason': 'insufficient_evidence',
-                'pose_ok': pose_ok, 'closed': closed}
+    if closed is None:
+        return {'success': None, 'reason': 'no_gripper_reading',
+                'pose_ok': pose_ok, 'closed': None}
+    if pose.get('verdict') == 'UNCERTAIN':
+        # 姿态判不了（阴影污染 / 阈值带内）时用闭合值兜底：
+        # 2026-10-29 实测 20 集，成功全部落在 505–507，失败全部 ≥513。
+        if closed:
+            return {'success': True, 'reason': 'closed_on_object_pose_uncertain',
+                    'pose_ok': False, 'closed': True}
+        return {'success': False, 'reason': 'closed_on_air_pose_uncertain',
+                'pose_ok': False, 'closed': False}
     if pose_ok and closed:
         return {'success': True, 'reason': 'pose_ok_and_closed_on_object',
                 'pose_ok': True, 'closed': True}
