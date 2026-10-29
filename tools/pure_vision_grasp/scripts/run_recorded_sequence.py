@@ -81,6 +81,26 @@ def record(channel, out_dir, rows, tag):
     return row
 
 
+def read_axes(channel, attempts=3, delay=0.4):
+    """Read all six positions, retrying through the intermittent silent bus.
+
+    The 2026-10-29 06:08 episode died with ``TypeError: 'NoneType' object is not
+    subscriptable`` because the hardware service answered ``success=True`` with
+    empty positions (the known silent-bus fault) and the caller indexed the
+    result directly.  A retry loop plus an explicit failure return keeps that a
+    readable abort instead of a crash.
+    """
+    last = None
+    for _ in range(max(1, attempts)):
+        reply = channel.call({'cmd': 'state'})
+        axes = reply.get('axes')
+        if axes:
+            return {str(k): int(v) for k, v in axes.items()}, None
+        last = reply
+        time.sleep(delay)
+    return None, (last or {}).get('reason') or 'no_axes'
+
+
 def ch_axes(axes):
     """Snapshot an axis dict so later mutation cannot rewrite history."""
     return {str(k): int(v) for k, v in axes.items()}
@@ -112,7 +132,10 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
     last = 'ALREADY_THERE'
     stuck = set()
     for _ in range(max_rounds):
-        axes = channel.call({'cmd': 'state'})['axes']
+        axes, why = read_axes(channel)
+        if axes is None:
+            print(f'  bus_silent: {why}', flush=True)
+            return 'BUS_SILENT'
         need = {}
         for sid in pose:
             diff = int(pose[sid]) - int(axes[str(sid)])
@@ -129,7 +152,9 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             reply = channel.call({'cmd': 'open', 'to': want, 'tolerance': id1_tolerance})
             last = reply['status']
             if sink:
-                after = reply.get('after') or channel.call({'cmd': 'state'})['axes']
+                after = reply.get('after')
+                if not after:
+                    after, _ = read_axes(channel) or (None, None)
                 sink({'1': want},
                      {'1': int(after['1']) - int(before_open['1'])},
                      reply, before_open)
@@ -214,11 +239,24 @@ def main(argv=None):
         'started': stamp}, ensure_ascii=False, indent=1))
 
     with StepChannel() as channel:
+        probe, why = read_axes(channel, attempts=4, delay=0.5)
+        if probe is None:
+            print(f'ABORT bus_silent: 舵机读不到位置（{why}）', flush=True)
+            print('  先跑 src/command/12_hw_recover.sh 恢复，再重采。', flush=True)
+            (out_dir / 'aborted.json').write_text(json.dumps(
+                {'schema': 'episode_v2', 'aborted': 'bus_silent', 'reason': why,
+                 'at': time.strftime('%Y-%m-%d %H:%M:%S')}, ensure_ascii=False, indent=1))
+            return 2
         record(channel, out_dir, rows, 'initial')
         for index, pose in enumerate(poses):
             # 已经在 home 就跳过第 0 段（序列首行就是 home）
             if index == 0:
-                axes = channel.call({'cmd': 'state'})['axes']
+                axes, why = read_axes(channel)
+                if axes is None:
+                    print(f'pose 0 check skipped: bus_silent ({why})', flush=True)
+                    write_row({'ts': time.strftime('%H:%M:%S'), 'kind': 'bus_silent',
+                               'stage': 'pose0_check', 'reason': why})
+                    break
                 worst = max(abs(int(axes[str(sid)]) - int(pose[sid])) for sid in pose)
                 id1_gap = abs(int(axes['1']) - int(pose[1]))
                 rest = max(abs(int(axes[str(sid)]) - int(pose[sid]))
@@ -234,6 +272,12 @@ def main(argv=None):
                              tolerance=args.tolerance, id1_tolerance=args.id1_tolerance,
                              deadband=args.deadband, sink=sink)
             print(f'  status={status}', flush=True)
+            if status == 'BUS_SILENT':
+                (out_dir / 'aborted.json').write_text(json.dumps(
+                    {'schema': 'episode_v2', 'aborted': 'bus_silent',
+                     'at_pose': index, 'at': time.strftime('%Y-%m-%d %H:%M:%S')},
+                    ensure_ascii=False, indent=1))
+                break
             record(channel, out_dir, rows, f'pose{index}')
     print(f'done: {len(rows)} records in {out_dir}')
     return 0
