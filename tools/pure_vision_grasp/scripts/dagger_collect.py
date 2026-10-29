@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""DAgger collection: the policy proposes, a human accepts or corrects, both get logged.
+
+Why this exists
+---------------
+Behaviour cloning on 60 episodes learned three nearly identical trajectories.  On
+2026-10-29 23:45 the v4 policy at position 3 executed *position 2's* routine (ID4
+never moved, ID5 pushed to 407, ID6 stopped at 487) and never recovered.  Offline
+metrics looked fine, because they only ever see states the demonstrations visited.
+
+DAgger fixes exactly that: run the policy, let a human correct it where it goes
+wrong, and train on ``(observation the policy saw, action the human chose)``.  The
+training distribution then follows the policy's own mistakes.
+
+Interaction
+-----------
+One line per step.  The policy prints its proposal, then you either accept it or
+type a correction:
+
+    <Enter>          accept the proposal as is
+    5=-30 3=+10      replace the proposal (axis=delta, pulse; omit axes = 0)
+    k                keep still for this step (no motion), continue
+    c                close the gripper now
+    p                print the proposed numbers again
+    q                abort this episode (nothing is executed)
+
+Everything is written into ``steps.jsonl`` with the same schema as the recorded
+episodes, so ``load_dataset`` / ``train_bc`` can consume it directly.  Each action
+row carries ``actor`` = ``policy`` (accepted) or ``human`` (corrected).
+
+Usage
+-----
+    python3 scripts/dagger_collect.py --model data/bc_v4/model.pt \
+        --out-root data/抓取红木块序列集合/位置3/采集_20261029 --steps 12
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+import torch
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from load_dataset import action_vector, obs_vector           # noqa: E402
+from run_policy import ARM_AXES, load_model, predict         # noqa: E402
+from run_recorded_sequence import ch_axes, move_to, pull, read_axes  # noqa: E402
+from step_client import StepChannel                          # noqa: E402
+
+CLOSE_TO = 530
+SNAP = [0]
+
+
+def snapshot(channel, out_dir):
+    features = channel.call({'cmd': 'features'})
+    axes, why = read_axes(channel)
+    if axes is None:
+        raise RuntimeError('bus_silent:' + str(why))
+    channel.call({'cmd': 'save_frame', 'path': '/tmp/dagger_live.png'})
+    image = out_dir / f'{SNAP[0]:03d}_pose{SNAP[0]}.png'
+    SNAP[0] += 1
+    try:
+        pull('/tmp/dagger_live.png', image)
+        name = image.name
+    except Exception:
+        name = None
+    record = {'u': features.get('u'), 'v': features.get('v'),
+              'y_top': features.get('y_top'), 'w': features.get('w'),
+              's': features.get('s'), 'du': features.get('du'),
+              'dv': features.get('dv'), 'axes': axes}
+    return record, name
+
+
+def parse_correction(text):
+    """'5=-30 3=+10' -> {'5': -30, '3': 10}; empty input -> {}."""
+    deltas = {}
+    text = re.sub(r'\s*=\s*', '=', text)      # 容忍 "6 = -5"
+    for token in text.replace(',', ' ').split():
+        if '=' not in token:
+            raise ValueError(f'看不懂: {token}')
+        axis, value = token.split('=', 1)
+        axis = axis.lstrip('IDid')
+        if axis not in ARM_AXES:
+            raise ValueError(f'只能给 {ARM_AXES} 里的轴，收到 {token}')
+        deltas[axis] = int(float(value))
+    return deltas
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--model', default='data/bc_v4/model.pt')
+    parser.add_argument('--out-root', required=True,
+                        help='会话目录，例如 .../位置3/采集_20261029')
+    parser.add_argument('--steps', type=int, default=12)
+    parser.add_argument('--tag', default='dagger')
+    args = parser.parse_args(argv)
+
+    model = load_model(args.model)
+    root = Path(args.out_root)
+    root.mkdir(parents=True, exist_ok=True)
+    out_dir = root / f'{args.tag}_{time.strftime("%Y%m%d_%H%M%S")}'
+    out_dir.mkdir(parents=True, exist_ok=True)
+    log_path = out_dir / 'steps.jsonl'
+    (out_dir / 'meta.json').write_text(json.dumps({
+        'schema': 'episode_v2', 'sequence_file': None, 'kind': 'dagger',
+        'model': str(args.model), 'started': time.strftime('%Y-%m-%d %H:%M:%S'),
+    }, ensure_ascii=False, indent=1))
+
+    def write(row):
+        with log_path.open('a') as handle:
+            handle.write(json.dumps(row, ensure_ascii=False) + '\n')
+
+    print(f'DAgger 采集 → {out_dir}')
+    print('输入规则：回车=采纳   5=-30 3=+10=纠正   k=不动   c=闭合   p=再看   q=退出\n')
+
+    last_action = {}
+    human_steps = 0
+    with StepChannel() as channel:
+        for step in range(args.steps):
+            record, image = snapshot(channel, out_dir)
+            proposed, close_logit = predict(model, record, step, last_action)
+            snap = {'ts': time.strftime('%H:%M:%S'), 'kind': 'snapshot',
+                    'tag': f'step{step}', 'axes': record['axes'],
+                    'u': record['u'], 'v': record['v'], 'y_top': record['y_top'],
+                    'w': record['w'], 's': record['s'],
+                    'du': record['du'], 'dv': record['dv'], 'image': image}
+            write(snap)
+            print(f'[{step:02d}] 位形 3={record["axes"]["3"]} 4={record["axes"]["4"]} '
+                  f'5={record["axes"]["5"]} 6={record["axes"]["6"]}  '
+                  f'u={record["u"]} y_top={record["y_top"]}')
+            print(f'      策略建议 Δ3={proposed["3"]:+.1f} Δ4={proposed["4"]:+.1f} '
+                  f'Δ5={proposed["5"]:+.1f} Δ6={proposed["6"]:+.1f} '
+                  f'close={close_logit:+.2f}')
+
+            action = None
+            while action is None:
+                try:
+                    text = input('  你的选择 > ').strip()
+                except EOFError:
+                    text = 'q'
+                if text in ('p', 'P'):
+                    print(f'      策略建议 Δ3={proposed["3"]:+.1f} Δ4={proposed["4"]:+.1f} '
+                          f'Δ5={proposed["5"]:+.1f} Δ6={proposed["6"]:+.1f}')
+                    continue
+                if text in ('q', 'Q'):
+                    print('  已放弃本集')
+                    write({'ts': time.strftime('%H:%M:%S'), 'kind': 'abort',
+                           'at_step': step})
+                    return 1
+                if text in ('k', 'K'):
+                    action = {}
+                    actor = 'human_hold'
+                elif text in ('c', 'C'):
+                    action = {'1': CLOSE_TO}
+                    actor = 'human_close'
+                elif text == '':
+                    action = {k: int(round(v)) for k, v in proposed.items() if abs(v) >= 1}
+                    actor = 'policy'
+                    if close_logit > 0.5:
+                        action['1'] = CLOSE_TO
+                else:
+                    try:
+                        action = parse_correction(text)
+                        actor = 'human'
+                    except ValueError as exc:
+                        print(f'  {exc}，再试一次')
+                        continue
+            if actor.startswith('human'):
+                human_steps += 1
+
+            if not action:
+                write({'ts': time.strftime('%H:%M:%S'), 'kind': 'action', 'actor': actor,
+                       'action': {}, 'realised': {}, 'before': ch_axes(record['axes']),
+                       'after': ch_axes(record['axes']), 'status': 'NO_MOVE'})
+                last_action = {k: 0 for k in ARM_AXES}
+                print('  （不动）\n')
+                continue
+
+            before = ch_axes(record['axes'])
+            if '1' in action:
+                reply = channel.call({'cmd': 'open', 'to': int(action['1']), 'tolerance': 16})
+                after = reply.get('after')
+                if not after:
+                    after, why = read_axes(channel, quiet=True)
+                if not after:
+                    status, after = 'BUS_SILENT', None
+                else:
+                    status = reply.get('status')
+                realised = {k: 0 for k in action if k != '1'}
+                if after:
+                    realised.update({k: int(after[k]) - int(before[k])
+                                     for k in action if k != '1'})
+                print(f'  [close] {status} ID1={None if not after else after["1"]}\n')
+                write({'ts': time.strftime('%H:%M:%S'), 'kind': 'action', 'actor': actor,
+                       'action': {k: int(v) for k, v in action.items()},
+                       'realised': realised, 'before': before,
+                       'after': after, 'status': status})
+                break
+
+            written = {}
+            status = move_to(channel, {int(k): before[k] + int(v) for k, v in action.items()},
+                             chunk=20, sink=None)
+            after, why = read_axes(channel, quiet=True)
+            if after is None:
+                print(f'  !! 读不到位形（{why}），本集中止\n')
+                write({'ts': time.strftime('%H:%M:%S'), 'kind': 'bus_silent',
+                       'at_step': step, 'reason': why})
+                break
+            realised = {k: int(after[k]) - int(before[k]) for k in action}
+            written = {k: int(v) for k, v in action.items()}
+            write({'ts': time.strftime('%H:%M:%S'), 'kind': 'action', 'actor': actor,
+                   'action': written, 'realised': realised,
+                   'before': before, 'after': after, 'status': status})
+            print(f'  [action] {written} → 实际 {realised} ({status})\n')
+            last_action = {k: float(v) for k, v in written.items()}
+
+    (out_dir / 'dagger.json').write_text(json.dumps({
+        'model': str(args.model), 'human_steps': human_steps,
+        'steps': SNAP[0], 'finished': time.strftime('%Y-%m-%d %H:%M:%S'),
+    }, ensure_ascii=False, indent=1))
+    print(f'本集完成：{SNAP[0]} 步，人工介入 {human_steps} 步')
+    print(f'目录：{out_dir}')
+    print('记得做抬升验证，然后把 label.json 写成 success=true/false')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
