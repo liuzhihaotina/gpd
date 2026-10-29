@@ -50,6 +50,21 @@ def obs_vector(snapshot, step_index=0):
     return vec
 
 
+PREDICT_AXES = ('3', '4', '5', '6')
+
+
+def action_vector(action):
+    """Previous action as observation: Δ3..Δ6 (÷100) plus a close flag.
+
+    Without this the policy cannot tell "I asked for -40 and nothing moved" from
+    "I have not asked yet", so in a deadband step it repeats the same request and
+    then escalates (observed 2026-10-29 22:59: -40 → -50 → -77 → -146).
+    """
+    action = action or {}
+    return [float(action.get(axis, 0)) / 100.0 for axis in PREDICT_AXES] + \
+           [1.0 if '1' in action else 0.0]
+
+
 def load_episode(episode_dir):
     rows = [json.loads(line) for line in
             (Path(episode_dir) / 'steps.jsonl').read_text().splitlines() if line.strip()]
@@ -90,8 +105,10 @@ def load_episode(episode_dir):
         realised = {k: int(right_axes[k]) - int(left_axes[k])
                     for k in right_axes if k in left_axes and
                     int(right_axes[k]) != int(left_axes[k])}
+        prev_action = transitions[-1]['action'] if transitions else {}
         transitions.append({
             'obs': obs_vector(left, i),
+            'prev_action': prev_action,
             'action': commanded,
             'realised': realised,
             'next_obs': obs_vector(right, i + 1),

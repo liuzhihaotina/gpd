@@ -43,7 +43,7 @@ import torch.nn as nn
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from load_dataset import load_episode  # noqa: E402
+from load_dataset import action_vector, load_episode  # noqa: E402
 
 AXES = ('3', '4', '5', '6')
 OBS_DIM = 11
@@ -74,7 +74,7 @@ def episode_dirs(session_dir):
             if entry['bucket'] == 'episodes']
 
 
-def build(dirs, drop_step=False, image_only=False):
+def build(dirs, drop_step=False, image_only=False, with_prev_action=False):
     """Return X, Y, groups where Y = [Δ3, Δ4, Δ5, Δ6, close]."""
     rows = []
     for episode_id, path in enumerate(sorted(dirs)):
@@ -90,6 +90,8 @@ def build(dirs, drop_step=False, image_only=False):
                 obs = obs[:-1]          # 去掉 step/40
             if image_only:
                 obs = obs[:6]           # 只留图像特征（u,y_top,w,du,dv,s），去掉位形
+            if with_prev_action:
+                obs = list(obs) + action_vector(step.get('prev_action'))
             rows.append((obs, delta + [close], episode_id))
     X = torch.tensor([row[0] for row in rows], dtype=torch.float32)
     global OBS_DIM
@@ -168,7 +170,7 @@ def baseline(X, Y, X_val, Y_val):
             'signed_samples': signed}
 
 
-def episode_drift(model, dirs):
+def episode_drift(model, dirs, with_prev_action=False):
     """Sum the policy's own deltas along each episode vs the demonstrated sum.
 
     A per-step MAE can look fine while the errors all point the same way; what
@@ -181,8 +183,10 @@ def episode_drift(model, dirs):
             episode = load_episode(path)
             if not episode['transitions']:
                 continue
-            obs = torch.tensor([step['obs'] for step in episode['transitions']],
-                               dtype=torch.float32)
+            rows = [list(step['obs']) + (action_vector(step.get('prev_action'))
+                                          if with_prev_action else [])
+                    for step in episode['transitions']]
+            obs = torch.tensor(rows, dtype=torch.float32)
             pred = model(obs)[:, :len(AXES)] * DELTA_SCALE
             for i, axis in enumerate(AXES):
                 true_sum = sum(float((step['action'] or {}).get(axis, 0))
@@ -231,6 +235,8 @@ def main(argv=None):
     parser.add_argument('--out', default='data/bc_v1')
     parser.add_argument('--drop-step', action='store_true',
                         help='从观测里去掉 step/40（它把进度直接告诉模型）')
+    parser.add_argument('--prev-action', action='store_true',
+                        help='把上一步动作并入观测（让策略知道「发了没执行」）')
     parser.add_argument('--image-only', action='store_true',
                         help='只用图像特征，去掉当前位形（否则动作可由「位形→固定目标」直接查出）')
     args = parser.parse_args(argv)
@@ -262,8 +268,10 @@ def main(argv=None):
     started = time.monotonic()
 
     if cross:
-        Xtr, Ytr, gtr = build(train_dirs, drop_step=args.drop_step, image_only=args.image_only)
-        Xva, Yva, gva = build(val_dirs, drop_step=args.drop_step, image_only=args.image_only)
+        Xtr, Ytr, gtr = build(train_dirs, drop_step=args.drop_step, image_only=args.image_only,
+                with_prev_action=args.prev_action)
+        Xva, Yva, gva = build(val_dirs, drop_step=args.drop_step, image_only=args.image_only,
+                with_prev_action=args.prev_action)
         X = torch.cat([Xtr, Xva]); Y = torch.cat([Ytr, Yva])
         off = int(gtr.max()) + 1 if len(gtr) else 0
         groups = torch.cat([gtr, gva + off])
@@ -274,7 +282,8 @@ def main(argv=None):
         print(f'跨位置：训练=位置{args.train_pos} {len(train_ids)} 集 {len(Xtr)} 转移 | '
               f'验证=位置{args.val_pos} {len(val_ids)} 集 {len(Xva)} 转移')
     else:
-        X, Y, groups = build(dirs, drop_step=args.drop_step, image_only=args.image_only)
+        X, Y, groups = build(dirs, drop_step=args.drop_step, image_only=args.image_only,
+                with_prev_action=args.prev_action)
         all_ids = sorted(set(groups.tolist()))
         val_ids = set(all_ids[-args.val:])
         train_ids = [i for i in all_ids if i not in val_ids]
@@ -297,7 +306,7 @@ def main(argv=None):
     print(json.dumps(val_metrics, ensure_ascii=False))
     print('== 基线（恒预测训练均值）==')
     print(json.dumps(floor, ensure_ascii=False))
-    drift = episode_drift(model, val_dirs)
+    drift = episode_drift(model, val_dirs, with_prev_action=args.prev_action)
     print('== 验证集终点漂移（累加策略输出 vs 示范总和，pulse）==')
     print(json.dumps(drift, ensure_ascii=False))
 
@@ -320,7 +329,8 @@ def main(argv=None):
     svg_curve(curve, out / 'curve.svg')
 
     torch.save({'state_dict': model.state_dict(), 'axes': list(AXES),
-                'obs_dim': OBS_DIM, 'delta_scale': DELTA_SCALE}, out / 'model.pt')
+                'obs_dim': OBS_DIM, 'delta_scale': DELTA_SCALE,
+                'prev_action': bool(args.prev_action)}, out / 'model.pt')
     report = {'session': str(args.session_dir) if not cross else
               f'位置{args.train_pos}→位置{args.val_pos}',
               'cross_position': cross, 'episodes': len(set(groups.tolist())),

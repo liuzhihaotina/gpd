@@ -36,7 +36,7 @@ import torch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from load_dataset import obs_vector                      # noqa: E402
+from load_dataset import action_vector, obs_vector        # noqa: E402
 from run_recorded_sequence import move_to, read_axes      # noqa: E402
 from step_client import StepChannel                       # noqa: E402
 from train_bc import AXES, DELTA_SCALE, Policy            # noqa: E402
@@ -76,6 +76,7 @@ def load_model(path):
     model = Policy()
     model.load_state_dict(blob['state_dict'])
     model.eval()
+    model.wants_prev_action = bool(blob.get('prev_action'))
     return model
 
 
@@ -92,8 +93,11 @@ def snapshot(channel, step_index):
     return record, features
 
 
-def predict(model, record, step_index):
-    vector = torch.tensor(obs_vector(record, step_index), dtype=torch.float32).unsqueeze(0)
+def predict(model, record, step_index, prev_action=None):
+    obs = obs_vector(record, step_index)
+    if getattr(model, 'wants_prev_action', False):
+        obs = obs + action_vector(prev_action)
+    vector = torch.tensor(obs, dtype=torch.float32).unsqueeze(0)
     with torch.no_grad():
         out = model(vector)[0]
     deltas = {axis: float(out[i]) * DELTA_SCALE for i, axis in enumerate(AXES)}
@@ -138,9 +142,13 @@ def main(argv=None):
         # moved at all, ending 43 pulse short.  Accumulate them into an absolute
         # goal instead; the goal keeps advancing until it is worth moving.
         goal = None
+        last_action = {}
         for step in range(args.steps):
             record, features = snapshot(channel, step)
-            deltas, close = predict(model, record, step)
+            deltas, close = predict(model, record, step, last_action)
+            last_action = dict(deltas)
+            if close > args.close_at:
+                last_action = dict(deltas, **{'1': 1})
             print(f'[{step:02d}] 位形 {record["axes"]}  '
                   f'预测 Δ3={deltas["3"]:+.1f} Δ4={deltas["4"]:+.1f} '
                   f'Δ5={deltas["5"]:+.1f} Δ6={deltas["6"]:+.1f}  close={close:+.2f}',
