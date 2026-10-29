@@ -51,6 +51,22 @@ SIGN_TOL = 10.0        # 只有真实增量 ≥10 pulse 的动作才算进「方
 DELTA_SCALE = 100.0
 
 
+def episodes_by_position(manifest_path, positions):
+    """Episode dirs for the given positions, from the cross-position manifest.
+
+    This is what makes a *leave-one-position-out* test possible: the model cannot
+    fall back on "pose -> the one memorised sequence", because the held-out
+    position has a different sequence entirely.
+    """
+    root = Path(manifest_path).parent
+    manifest = json.loads(Path(manifest_path).read_text())
+    wanted = {int(p) for p in positions}
+    return [root / entry['path'] for entry in manifest['episodes']
+            if entry['position'] in wanted
+            and entry['bucket'] == 'episodes'
+            and entry.get('success')]
+
+
 def episode_dirs(session_dir):
     session = Path(session_dir)
     manifest = json.loads((session / 'manifest.json').read_text())
@@ -182,7 +198,10 @@ def svg_curve(points, path):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('session_dir')
+    parser.add_argument('session_dir', nargs='?')
+    parser.add_argument('--manifest', help='manifest_all.json（跨位置验证用）')
+    parser.add_argument('--train-pos', help='训练用位置，如 1 或 1,2')
+    parser.add_argument('--val-pos', help='验证用位置，如 2')
     parser.add_argument('--epochs', type=int, default=400)
     parser.add_argument('--val', type=int, default=5, help='hold out this many episodes')
     parser.add_argument('--out', default='data/bc_v1')
@@ -192,23 +211,46 @@ def main(argv=None):
                         help='只用图像特征，去掉当前位形（否则动作可由「位形→固定目标」直接查出）')
     args = parser.parse_args(argv)
 
-    dirs = episode_dirs(args.session_dir)
-    if len(dirs) < args.val + 3:
+    cross = bool(args.train_pos and args.val_pos)
+    if cross:
+        manifest = args.manifest or 'data/抓取红木块序列集合/manifest_all.json'
+        train_dirs = episodes_by_position(manifest, args.train_pos.split(','))
+        val_dirs = episodes_by_position(manifest, args.val_pos.split(','))
+        if not train_dirs or not val_dirs:
+            print(f'位置数据不足: 训练={len(train_dirs)} 验证={len(val_dirs)}')
+            return 2
+    else:
+        if not args.session_dir:
+            parser.error('要么给 session_dir，要么给 --train-pos/--val-pos')
+        dirs = episode_dirs(args.session_dir)
+    if not cross and len(dirs) < args.val + 3:
         print(f'只有 {len(dirs)} 集，至少要 {args.val + 3}')
         return 2
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     started = time.monotonic()
 
-    X, Y, groups = build(dirs, drop_step=args.drop_step, image_only=args.image_only)
-    all_ids = sorted(set(groups.tolist()))
-    val_ids = set(all_ids[-args.val:])
-    train_ids = [i for i in all_ids if i not in val_ids]
-    tr = torch.tensor([g in train_ids for g in groups.tolist()])
-    va = torch.tensor([g in val_ids for g in groups.tolist()])
-
-    print(f'集数={len(all_ids)} 训练={len(train_ids)} 验证={len(val_ids)} '
-          f'转移: 训练={int(tr.sum())} 验证={int(va.sum())}')
+    if cross:
+        Xtr, Ytr, gtr = build(train_dirs, drop_step=args.drop_step, image_only=args.image_only)
+        Xva, Yva, gva = build(val_dirs, drop_step=args.drop_step, image_only=args.image_only)
+        X = torch.cat([Xtr, Xva]); Y = torch.cat([Ytr, Yva])
+        off = int(gtr.max()) + 1 if len(gtr) else 0
+        groups = torch.cat([gtr, gva + off])
+        train_ids = sorted(set(gtr.tolist()))
+        val_ids = sorted(set((gva + off).tolist()))
+        tr = torch.zeros(len(X), dtype=torch.bool); tr[:len(Xtr)] = True
+        va = ~tr
+        print(f'跨位置：训练=位置{args.train_pos} {len(train_ids)} 集 {len(Xtr)} 转移 | '
+              f'验证=位置{args.val_pos} {len(val_ids)} 集 {len(Xva)} 转移')
+    else:
+        X, Y, groups = build(dirs, drop_step=args.drop_step, image_only=args.image_only)
+        all_ids = sorted(set(groups.tolist()))
+        val_ids = set(all_ids[-args.val:])
+        train_ids = [i for i in all_ids if i not in val_ids]
+        tr = torch.tensor([g in train_ids for g in groups.tolist()])
+        va = torch.tensor([g in val_ids for g in groups.tolist()])
+        print(f'集数={len(all_ids)} 训练={len(train_ids)} 验证={len(val_ids)} '
+              f'转移: 训练={int(tr.sum())} 验证={int(va.sum())}')
 
     model = train_model(X[tr], Y[tr], epochs=args.epochs)
     train_metrics = evaluate(model, X[tr], Y[tr])
@@ -224,7 +266,8 @@ def main(argv=None):
 
     print('\n学习曲线（验证集方向判对率）')
     curve = []
-    for size in (5, 10, len(train_ids)):
+    sizes = (5, 10, len(train_ids)) if not cross else (5, 10, 15, len(train_ids))
+    for size in sizes:
         size = min(size, len(train_ids))
         accs = []
         for seed in range(3):
@@ -241,7 +284,9 @@ def main(argv=None):
 
     torch.save({'state_dict': model.state_dict(), 'axes': list(AXES),
                 'obs_dim': OBS_DIM, 'delta_scale': DELTA_SCALE}, out / 'model.pt')
-    report = {'session': str(args.session_dir), 'episodes': len(all_ids),
+    report = {'session': str(args.session_dir) if not cross else
+              f'位置{args.train_pos}→位置{args.val_pos}',
+              'cross_position': cross, 'episodes': len(set(groups.tolist())),
               'train_episodes': len(train_ids), 'val_episodes': len(val_ids),
               'train_transitions': int(tr.sum()), 'val_transitions': int(va.sum()),
               'epochs': args.epochs, 'train': train_metrics, 'val': val_metrics,
