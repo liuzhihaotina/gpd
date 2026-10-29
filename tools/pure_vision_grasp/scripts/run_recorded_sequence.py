@@ -128,7 +128,15 @@ def tol_for(sid, tolerance, id1_tolerance):
     NOT_REACHED rows and no gripper close.  Arm axes get a deadband-sized
     tolerance; ID1 gets a wider one because its readback carries a ~13 pulse bias.
     """
-    return id1_tolerance if str(sid) == '1' else tolerance
+    sid = str(sid)
+    if sid == '1':
+        return id1_tolerance
+    # ID4 carries the wrist load: measured 2026-10-29 22:30 -- requesting -8, -9 and
+    # -12 moved 0, 0 and 1 pulse, while +-40 moved 36 / -30.  A deadband-sized
+    # tolerance for it would keep re-requesting a correction the servo discards.
+    if sid == '4':
+        return max(tolerance, 16)
+    return tolerance
 
 
 def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
@@ -152,7 +160,7 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
         need = {}
         for sid in pose:
             diff = int(pose[sid]) - int(axes[str(sid)])
-            if sid in stuck:
+            if str(sid) in stuck:
                 continue
             if abs(diff) > tol_for(sid, tolerance, id1_tolerance):
                 need[sid] = diff
@@ -186,7 +194,7 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             if not low <= int(axes[str(sid)]) + step <= high:
                 print(f'  REFUSED axis {sid}: {axes[str(sid)]}{step:+d} outside {low}..{high}',
                       flush=True)
-                stuck.add(sid)
+                stuck.add(str(sid))
                 continue
             chunked[str(sid)] = step
         if not chunked:
@@ -207,7 +215,7 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             sink(dict(chunked), realised, reply, before_apply)
         for sid, value in chunked.items():
             if abs(realised[sid]) < deadband and abs(value) >= deadband:
-                stuck.add(sid)
+                stuck.add(str(sid))
                 print(f'  axis {sid} stuck (requested {value}, moved {realised[sid]})',
                       flush=True)
     return last
