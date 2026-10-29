@@ -81,23 +81,36 @@ def record(channel, out_dir, rows, tag):
     return row
 
 
-def read_axes(channel, attempts=3, delay=0.4):
+SILENT_DELAYS = (0.5, 1.5, 3.0)     # 三次重试之间等多久（共约 5 s）
+
+
+def read_axes(channel, attempts=3, delays=SILENT_DELAYS, quiet=False):
     """Read all six positions, retrying through the intermittent silent bus.
 
+    The hardware service intermittently answers ``success=True`` with empty or
+    partial positions (``missing_axis``) and recovers on its own; a manual retry
+    is what has always cleared it.  Three attempts with growing waits cover ~5 s,
+    which in practice outlasts every episode of silence seen so far.
+
     The 2026-10-29 06:08 episode died with ``TypeError: 'NoneType' object is not
-    subscriptable`` because the hardware service answered ``success=True`` with
-    empty positions (the known silent-bus fault) and the caller indexed the
-    result directly.  A retry loop plus an explicit failure return keeps that a
-    readable abort instead of a crash.
+    subscriptable`` because the caller indexed the reply directly; returning an
+    explicit ``(None, reason)`` keeps the fault a readable abort instead of a
+    crash.
     """
     last = None
-    for _ in range(max(1, attempts)):
+    for index in range(max(1, attempts)):
         reply = channel.call({'cmd': 'state'})
         axes = reply.get('axes')
         if axes:
             return {str(k): int(v) for k, v in axes.items()}, None
         last = reply
-        time.sleep(delay)
+        reason = (reply or {}).get('reason') or 'no_axes'
+        if index + 1 < attempts:
+            wait = delays[min(index, len(delays) - 1)]
+            if not quiet:
+                print(f'   总线静默（{reason}），{wait:.1f}s 后重试 {index + 1}/{attempts}',
+                      flush=True)
+            time.sleep(wait)
     return None, (last or {}).get('reason') or 'no_axes'
 
 
@@ -154,7 +167,7 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             if sink:
                 after = reply.get('after')
                 if not after:
-                    after, _ = read_axes(channel) or (None, None)
+                    after, _ = read_axes(channel, quiet=True) or (None, None)
                 sink({'1': want},
                      {'1': int(after['1']) - int(before_open['1'])},
                      reply, before_open)
@@ -239,7 +252,7 @@ def main(argv=None):
         'started': stamp}, ensure_ascii=False, indent=1))
 
     with StepChannel() as channel:
-        probe, why = read_axes(channel, attempts=4, delay=0.5)
+        probe, why = read_axes(channel, attempts=3, delays=(0.5, 1.5, 3.0))
         if probe is None:
             print(f'ABORT bus_silent: 舵机读不到位置（{why}）', flush=True)
             print('  先跑 src/command/12_hw_recover.sh 恢复，再重采。', flush=True)

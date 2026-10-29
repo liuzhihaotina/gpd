@@ -7,6 +7,7 @@
 | 文件 | 状态 | 说明 |
 |---|---|---|
 | `hil_rl_plan_20261028.md` | **CURRENT** | 方向：人工监督采数据 + RL。含 2024–2026 文献、四阶段方案、风险、验收判据 |
+| `backlog_20261029.md` | 遗留项：舵机总线间歇静默（先重试绕开） |
 | `status_20261028.md` | **CURRENT** | 今天实测到的事实（夹爪宽度标定、指尖中点像素、SSH 瓶颈 3 s、已否决的假设） |
 | `hw_read_rootcause_sdk_20261028.md` | RESOLVED | 读通道失效的根因（SDK 应答队列缺陷）与补丁。复发时看这份 |
 | `resources_local_and_external_20261027.md` | INVENTORY | 本机与外部资源清单、可选开源实现 |
