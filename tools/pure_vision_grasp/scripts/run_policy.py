@@ -45,6 +45,32 @@ ARM_AXES = ('3', '4', '5', '6')
 OUT = Path('/ws/tools/pure_vision_grasp/data/policy_runs')
 
 
+def demo_start_pose(position):
+    """Median first-pose axes across that position's successful episodes.
+
+    The policy was trained on episodes that all start from the same pose, and the
+    observation contains the current pose and image features.  Starting 17 pulses
+    away (ID4 824 vs 834-841 on 2026-10-29 23:07) pushed the input out of the
+    cluster it saw in training, and the policy then emitted another position's
+    trajectory.
+    """
+    import json, glob
+    import statistics
+    rows = []
+    for path in glob.glob(f'/ws/tools/pure_vision_grasp/data/抓取红木块序列集合/{position}/'
+                          '采集_*/episodes/*/steps.jsonl'):
+        for line in open(path):
+            if '"snapshot"' in line:
+                snap = json.loads(line)
+                if snap.get('axes'):
+                    rows.append(snap['axes'])
+                break
+    if not rows:
+        raise SystemExit(f'找不到 {position} 的示范起始位形')
+    return {int(k): int(statistics.median(r[k] for r in rows))
+            for k in ('2', '3', '4', '5', '6')}
+
+
 def load_model(path):
     blob = torch.load(path, weights_only=False)
     model = Policy()
@@ -81,6 +107,10 @@ def main(argv=None):
     parser.add_argument('--model', default='data/bc_v1/model.pt')
     parser.add_argument('--steps', type=int, default=12)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--start-pose', action='store_true',
+                        help='先走到本位置示范的起点位形，再开始跑策略')
+    parser.add_argument('--position', default=None,
+                        help='配合 --start-pose，如 位置3')
     parser.add_argument('--close-at', type=float, default=0.5,
                         help='close when the model close logit exceeds this')
     args = parser.parse_args(argv)
@@ -93,6 +123,21 @@ def main(argv=None):
     print(f'模型={args.model}  输出目录={run_dir}  dry_run={args.dry_run}')
 
     with StepChannel() as channel:
+        if args.start_pose:
+            if not args.position:
+                parser.error('--start-pose 需要 --position 位置N')
+            start = demo_start_pose(args.position)
+            print('先走到示范起点:', start, flush=True)
+            reply = channel.call({'cmd': 'state'})
+            move_to(channel, start, chunk=20, sink=None, tolerance=12)
+            print('起点到位:', channel.call({'cmd': 'state'})['axes'], flush=True)
+        # The policy emits per-step increments.  Executing them one by one loses
+        # whatever the executor skips (a 1-10 pulse request is inside the servo
+        # deadband, and move_to's tolerance drops it), so the intended reach never
+        # happens: on 2026-10-29 23:05 ID4 was asked +1.1/+0.4/+10.4/... and never
+        # moved at all, ending 43 pulse short.  Accumulate them into an absolute
+        # goal instead; the goal keeps advancing until it is worth moving.
+        goal = None
         for step in range(args.steps):
             record, features = snapshot(channel, step)
             deltas, close = predict(model, record, step)
@@ -101,6 +146,7 @@ def main(argv=None):
                   f'Δ5={deltas["5"]:+.1f} Δ6={deltas["6"]:+.1f}  close={close:+.2f}',
                   flush=True)
             row = {'step': step, 'axes_before': record['axes'],
+                   'goal': {str(k): v for k, v in (goal or {}).items()},
                    'u': record['u'], 'v': record['v'], 'y_top': record['y_top'],
                    'w': record['w'], 'du': record['du'], 'dv': record['dv'],
                    'predicted': {k: round(v, 2) for k, v in deltas.items()},
@@ -115,10 +161,12 @@ def main(argv=None):
                 log.write(json.dumps(row, ensure_ascii=False) + '\n')
                 break
 
+            if goal is None:
+                goal = {int(axis): int(record['axes'][axis]) for axis in ARM_AXES}
             target = {}
             for axis in ARM_AXES:
-                want = int(record['axes'][axis]) + int(round(deltas[axis]))
-                target[int(axis)] = max(0, min(1000, want))
+                goal[int(axis)] = max(0, min(1000, goal[int(axis)] + deltas[axis]))
+                target[int(axis)] = int(round(goal[int(axis)]))
             if args.dry_run:
                 row['target'] = {str(k): v for k, v in target.items()}
             else:
