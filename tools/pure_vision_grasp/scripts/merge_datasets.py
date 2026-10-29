@@ -57,6 +57,7 @@ def collect(root):
                     'session': session_dir.name,
                     'id': entry['id'],
                     'bucket': entry['bucket'],
+                    'background': entry.get('background'),
                     'success': entry.get('success'),
                     'label_source': entry.get('label_source'),
                     'reason': entry.get('reason'),
