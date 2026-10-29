@@ -90,6 +90,45 @@ def parse_correction(text):
     return deltas
 
 
+def load_poses(path):
+    """Waypoints of the hand-tuned sequence, as int axis dicts (ID1..ID6)."""
+    from replay_sequence import parse_sequence
+    return parse_sequence(path)
+
+
+def val(mapping, key):
+    """Servo dicts come with either int or str keys depending on the source."""
+    if key in mapping:
+        return mapping[key]
+    return mapping[str(key)]
+
+
+def next_waypoint(poses, axes):
+    """Nearest waypoint by the largest single-axis gap.
+
+    "Nearest" beats "first not yet passed": after a bad run the arm can sit
+    between steps and a sequential scan then points at a step long behind it.
+    """
+    best = (None, None, None)
+    for index, pose in enumerate(poses):
+        gap = max(abs(int(val(axes, sid)) - int(val(pose, sid))) for sid in (2, 3, 4, 5, 6))
+        if best[2] is None or gap < best[2]:
+            best = (index, pose, gap)
+    return best[0], best[1]
+
+
+def show_pose(axes, label):
+    print(f'  {label}  ' + '  '.join(f'{k}={val(axes, k)}' for k in (1, 2, 3, 4, 5, 6)))
+
+
+def show_gap(axes, goal, label):
+    parts = []
+    for axis in (3, 4, 5, 6):
+        diff = int(val(goal, axis)) - int(val(axes, axis))
+        parts.append(f'Δ{axis}={diff:+d}')
+    print(f'  {label}  ' + '  '.join(parts))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -97,10 +136,13 @@ def main(argv=None):
     parser.add_argument('--out-root', required=True,
                         help='会话目录，例如 .../位置3/采集_20261029')
     parser.add_argument('--steps', type=int, default=12)
+    parser.add_argument('--sequence', default=None,
+                        help='本位置的动作序列 md，用于显示抓取位和下一台阶的目标值')
     parser.add_argument('--tag', default='dagger')
     args = parser.parse_args(argv)
 
     model = load_model(args.model)
+    poses = load_poses(args.sequence) if args.sequence else []
     root = Path(args.out_root)
     root.mkdir(parents=True, exist_ok=True)
     out_dir = root / f'{args.tag}_{time.strftime("%Y%m%d_%H%M%S")}'
@@ -130,9 +172,15 @@ def main(argv=None):
                     'w': record['w'], 's': record['s'],
                     'du': record['du'], 'dv': record['dv'], 'image': image}
             write(snap)
-            print(f'[{step:02d}] 位形 3={record["axes"]["3"]} 4={record["axes"]["4"]} '
-                  f'5={record["axes"]["5"]} 6={record["axes"]["6"]}  '
-                  f'u={record["u"]} y_top={record["y_top"]}')
+            print(f'[{step:02d}]  u={record["u"]} y_top={record["y_top"]} '
+                  f'w={record["w"]}')
+            show_pose(record['axes'], '当前  ')
+            if poses:
+                index, waypoint = next_waypoint(poses, record['axes'])
+                show_pose(waypoint, f'台阶{index if index is not None else "全部到位"}')
+                show_gap(record['axes'], waypoint, '还差  ')
+                show_pose(poses[-1], '抓取位')
+                show_gap(record['axes'], poses[-1], '离抓取')
             print(f'      策略建议 Δ3={proposed["3"]:+.1f} Δ4={proposed["4"]:+.1f} '
                   f'Δ5={proposed["5"]:+.1f} Δ6={proposed["6"]:+.1f} '
                   f'close={close_logit:+.2f}')
