@@ -135,7 +135,10 @@ def tol_for(sid, tolerance, id1_tolerance):
     # asking the impossible and the loop just re-requests forever.
     # Measured 2026-10-29: ID4 discarded -8/-9/-12 (moved 0/0/1) and ID5 discarded
     # -20 (moved 0), while +-40 moved 30-37 pulses on both.
-    LOADED_TOLERANCE = {'4': 16, '5': 25}
+    # 容差不能大于死区，否则「请求 24、容差 25」会被判成已经在位、一步不动
+    # （2026-10-30 04:57 的 5/6/7 三步就是这样白走的）。死区交给 move_to 的
+    # 放大重试处理：一次没动就 ×2 再试。
+    LOADED_TOLERANCE = {'4': 12, '5': 15}
     if sid in LOADED_TOLERANCE:
         return max(tolerance, LOADED_TOLERANCE[sid])
     return tolerance
@@ -158,6 +161,7 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
     # ID4 请求 -8/-9/-12 走 0/0/1）。第一次没动就加大步长再来一次，
     # 连续两次不动才判 stuck，否则小步永远推不动、策略会不断加码直到冲过头。
     stalls = {}
+    overshot = set()     # 越过目标后不再放大步长，否则会来回震荡（2026-10-30 实测 ID3 振荡 20 轮）
     for _ in range(max_rounds):
         axes, why = read_axes(channel)
         if axes is None:
@@ -196,11 +200,16 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             if str(sid) == '1':
                 continue
             low, high = ENVELOPE[str(sid)]
-            scale = 1 + 0.5 * stalls.get(str(sid), 0)   # 1x → 1.5x（3x 实测过冲 73/60）
+            scale = 1 if str(sid) in overshot else 1 + stalls.get(str(sid), 0)
             step = int(round(max(-chunk, min(chunk, diff)) * scale))
-            if abs(step) > abs(diff):
-                step = diff                            # 不越过目标
-            step = int(max(-3 * chunk, min(3 * chunk, step)))
+            if scale == 1 and abs(step) > abs(diff):
+                step = diff                            # 首次不越过目标
+            # 重试时允许越过目标：舵机死区约 25-30 pulse，若剩余差只有 24，
+            # 「请求 24 且不越过目标」永远小于死区 → 一动不动。
+            # 宁可多走一点，下一轮再收（收不回来就按容差接受）。
+            low_gap, high_gap = ENVELOPE[str(sid)]
+            target = int(axes[str(sid)]) + step
+            step = int(max(low_gap, min(high_gap, target)) - int(axes[str(sid)]))
             if not low <= int(axes[str(sid)]) + step <= high:
                 print(f'  REFUSED axis {sid}: {axes[str(sid)]}{step:+d} outside {low}..{high}',
                       flush=True)
@@ -224,6 +233,9 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
         if sink:
             sink(dict(chunked), realised, reply, before_apply)
         for sid, value in chunked.items():
+            remaining = int(pose[int(sid)]) - int(after[sid])
+            if remaining and (remaining > 0) != (value > 0):
+                overshot.add(str(sid))
             if abs(realised[sid]) < deadband and abs(value) >= deadband:
                 stalls[str(sid)] = stalls.get(str(sid), 0) + 1
                 if stalls[str(sid)] >= 2:
