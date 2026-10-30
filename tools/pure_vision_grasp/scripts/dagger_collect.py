@@ -190,6 +190,8 @@ def main(argv=None):
     parser.add_argument('--steps', type=int, default=20)
     parser.add_argument('--sequence', default=None,
                         help='本位置的动作序列 md，用于显示抓取位和下一台阶的目标值')
+    parser.add_argument('--allow-model-close', action='store_true',
+                        help='允许「采纳策略」时连带闭合（默认不允许：闭合只能由人敲 c）')
     parser.add_argument('--auto', action='store_true',
                         help='半自动：每步自动采纳策略动作（不用按回车），但**闭合必须你敲 c**')
     parser.add_argument('--steps-override-hint', action='store_true', help=argparse.SUPPRESS)
@@ -269,9 +271,12 @@ def main(argv=None):
             if args.auto:
                 action = {k: int(round(v)) for k, v in proposed.items() if abs(v) >= 1}
                 actor = 'policy'
-                if close_logit > 0.5:
-                    # 策略想闭合也不替你按——闭合永远由人决定，否则数据的终点不可信
-                    print('  （策略想闭合，但按规矩闭合必须你敲 c）')
+                if close_logit > 0.5 and args.allow_model_close:
+                    action['1'] = CLOSE_TO - int(val(record['axes'], 1))
+                    print('  （策略想闭合，--allow-model-close 已开，连带闭合）')
+                elif close_logit > 0.5:
+                    action.pop('1', None)
+                    print(f'  （策略想闭合 close={close_logit:+.2f}，按规矩要你敲 c）')
             while action is None:
                 try:
                     text = input('  你的选择 > ').strip()
@@ -296,7 +301,13 @@ def main(argv=None):
                     action = {k: int(round(v)) for k, v in proposed.items() if abs(v) >= 1}
                     actor = 'policy'
                     if close_logit > 0.5:
-                        action['1'] = CLOSE_TO - int(val(record['axes'], 1))
+                        if args.allow_model_close:
+                            action['1'] = CLOSE_TO - int(val(record['axes'], 1))
+                            print('  （采纳策略：连带闭合，--allow-model-close 已开）')
+                        else:
+                            action.pop('1', None)
+                            print(f'  （策略想闭合 close={close_logit:+.2f}，'
+                                  f'但闭合必须你敲 c）')
                 else:
                     try:
                         overrides = parse_correction(text, record['axes'])

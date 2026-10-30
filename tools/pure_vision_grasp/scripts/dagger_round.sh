@@ -28,6 +28,10 @@ echo "位置: 位置${POS}"
 echo "序列: $SEQ"
 echo "输出: $OUT"
 echo
-# 闭合只能由人敲 c（--auto 只是帮你省掉每步的回车，不会替你抓）
+# 闭合只能由人敲 c。想测「策略自己会不会闭合」就加第二个参数 allowclose：
+#   bash scripts/dagger_round.sh 3 v7            # 闭合必须我敲 c（默认）
+#   bash scripts/dagger_round.sh 3 v7 allowclose # 让模型自己决定闭合
+EXTRA=""
+[ "${3:-}" = "allowclose" ] && EXTRA="--allow-model-close"
 exec python3 "$HERE/dagger_collect.py" --model "$MODEL" --out-root "$OUT" \
-     --sequence "$SEQ" --steps 20
+     --sequence "$SEQ" --steps 20 $EXTRA
