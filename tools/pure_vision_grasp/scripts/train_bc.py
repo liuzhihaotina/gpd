@@ -74,7 +74,8 @@ def episode_dirs(session_dir):
             if entry['bucket'] == 'episodes']
 
 
-def build(dirs, drop_step=False, image_only=False, with_prev_action=False):
+def build(dirs, drop_step=False, image_only=False, with_prev_action=False,
+          relative=False, obs_keys=None):
     """Return X, Y, groups where Y = [Δ3, Δ4, Δ5, Δ6, close]."""
     rows = []
     for episode_id, path in enumerate(sorted(dirs)):
@@ -90,6 +91,18 @@ def build(dirs, drop_step=False, image_only=False, with_prev_action=False):
                 obs = obs[:-1]          # 去掉 step/40
             if image_only:
                 obs = obs[:6]           # 只留图像特征（u,y_top,w,du,dv,s），去掉位形
+            if obs_keys:
+                keys = obs_keys
+                names = {'u': 0, 'y_top': 1, 'w': 2, 'du': 3, 'dv': 4, 's': 5}
+                picked = [obs[names[k]] for k in keys if k in names]
+                picked += obs[6:10] if 'pose' in keys else []
+                picked += [obs[10]] if 'step' in keys else []
+                obs = picked
+            if relative:
+                # 位置不变特征：只留「木块相对指尖」的量和尺度，丢掉绝对 u/y_top 与位形。
+                # 绝对量会把三个位置变成三个独立簇，换个位置就落到簇外，
+                # 模型只能插值出「既深又偏前」的四不像动作（2026-10-30 实测）。
+                obs = [obs[3], obs[4], obs[2], obs[5]]        # du, dv, w, s
             if with_prev_action:
                 obs = list(obs) + action_vector(step.get('prev_action'))
             rows.append((obs, delta + [close], episode_id))
@@ -235,6 +248,10 @@ def main(argv=None):
     parser.add_argument('--out', default='data/bc_v1')
     parser.add_argument('--drop-step', action='store_true',
                         help='从观测里去掉 step/40（它把进度直接告诉模型）')
+    parser.add_argument('--obs',
+                        help='逗号分隔的观测特征子集：u,y_top,w,du,dv,s,pose,step')
+    parser.add_argument('--relative-obs', action='store_true',
+                        help='只用相对特征（du,dv,w,s），丢掉绝对 u/y_top 与位形')
     parser.add_argument('--prev-action', action='store_true',
                         help='把上一步动作并入观测（让策略知道「发了没执行」）')
     parser.add_argument('--image-only', action='store_true',
@@ -269,9 +286,13 @@ def main(argv=None):
 
     if cross:
         Xtr, Ytr, gtr = build(train_dirs, drop_step=args.drop_step, image_only=args.image_only,
-                with_prev_action=args.prev_action)
+                with_prev_action=args.prev_action,
+                relative=args.relative_obs,
+                obs_keys=(args.obs.split(',') if args.obs else None))
         Xva, Yva, gva = build(val_dirs, drop_step=args.drop_step, image_only=args.image_only,
-                with_prev_action=args.prev_action)
+                with_prev_action=args.prev_action,
+                relative=args.relative_obs,
+                obs_keys=(args.obs.split(',') if args.obs else None))
         X = torch.cat([Xtr, Xva]); Y = torch.cat([Ytr, Yva])
         off = int(gtr.max()) + 1 if len(gtr) else 0
         groups = torch.cat([gtr, gva + off])
@@ -283,7 +304,9 @@ def main(argv=None):
               f'验证=位置{args.val_pos} {len(val_ids)} 集 {len(Xva)} 转移')
     else:
         X, Y, groups = build(dirs, drop_step=args.drop_step, image_only=args.image_only,
-                with_prev_action=args.prev_action)
+                with_prev_action=args.prev_action,
+                relative=args.relative_obs,
+                obs_keys=(args.obs.split(',') if args.obs else None))
         all_ids = sorted(set(groups.tolist()))
         val_ids = set(all_ids[-args.val:])
         train_ids = [i for i in all_ids if i not in val_ids]
@@ -306,7 +329,9 @@ def main(argv=None):
     print(json.dumps(val_metrics, ensure_ascii=False))
     print('== 基线（恒预测训练均值）==')
     print(json.dumps(floor, ensure_ascii=False))
-    drift = episode_drift(model, val_dirs, with_prev_action=args.prev_action)
+    drift = episode_drift(model, val_dirs, with_prev_action=args.prev_action,
+                relative=args.relative_obs,
+                obs_keys=(args.obs.split(',') if args.obs else None))
     print('== 验证集终点漂移（累加策略输出 vs 示范总和，pulse）==')
     print(json.dumps(drift, ensure_ascii=False))
 
@@ -330,7 +355,8 @@ def main(argv=None):
 
     torch.save({'state_dict': model.state_dict(), 'axes': list(AXES),
                 'obs_dim': OBS_DIM, 'delta_scale': DELTA_SCALE,
-                'prev_action': bool(args.prev_action)}, out / 'model.pt')
+                'prev_action': bool(args.prev_action),
+                'relative_obs': bool(args.relative_obs), 'obs_keys': args.obs}, out / 'model.pt')
     report = {'session': str(args.session_dir) if not cross else
               f'位置{args.train_pos}→位置{args.val_pos}',
               'cross_position': cross, 'episodes': len(set(groups.tolist())),
