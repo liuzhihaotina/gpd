@@ -89,6 +89,10 @@ def parse_correction(text, axes=None):
     deltas = {}
     text = re.sub(r'\s*=\s*', '=', text)      # 容忍 "6 = -5"
     for token in text.replace(',', ' ').split():
+        token_absolute = absolute
+        if token.startswith('@'):        # 允许逐轴混写：3=0 @6=480
+            token_absolute = True
+            token = token[1:]
         if '=' not in token:
             raise ValueError(f'看不懂: {token}')
         axis, value = token.split('=', 1)
@@ -96,7 +100,7 @@ def parse_correction(text, axes=None):
         if axis not in ARM_AXES:
             raise ValueError(f'只能给 {ARM_AXES} 里的轴，收到 {token}')
         number = int(float(value))
-        deltas[axis] = (number - int(val(axes, int(axis)))) if absolute else number
+        deltas[axis] = (number - int(val(axes, int(axis)))) if token_absolute else number
     return deltas
 
 
@@ -179,7 +183,7 @@ def main(argv=None):
             handle.write(json.dumps(row, ensure_ascii=False) + '\n')
 
     print(f'DAgger 采集 → {out_dir}')
-    print('输入规则：回车=采纳   5=-30 3=+10=增量纠正   @5=455 3=215=直接给目标值')
+    print('输入规则：回车=采纳   6=-16=增量纠正   @6=480=直接给目标值   未写的轴沿用策略建议')
     print('          k=不动   c=闭合   p=再看   q=退出\n')
 
     last_action = {}
@@ -239,11 +243,19 @@ def main(argv=None):
                         action['1'] = CLOSE_TO
                 else:
                     try:
-                        action = parse_correction(text, record['axes'])
-                        actor = 'human'
+                        overrides = parse_correction(text, record['axes'])
                     except ValueError as exc:
                         print(f'  {exc}，再试一次')
                         continue
+                    # 你的纠正只覆盖你点名的轴，其余沿用策略建议（更接近人的直觉：
+                    # 「我只改 ID6」不等于「把 ID3/ID5 也停掉」）。想让某轴别动就写 3=0。
+                    action = {k: int(round(v)) for k, v in proposed.items() if abs(v) >= 1}
+                    inherited = dict(action)
+                    action.update(overrides)
+                    actor = 'human'
+                    rest = {k: v for k, v in inherited.items() if k not in overrides}
+                    if rest:
+                        print('  其余沿用策略：' + '  '.join(f'{k}={v:+d}' for k, v in rest.items()))
             if actor.startswith('human'):
                 human_steps += 1
 
