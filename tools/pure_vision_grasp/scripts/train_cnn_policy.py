@@ -193,8 +193,16 @@ def main(argv=None):
                              '图像说明几何，位形说明进度——没有位形时 CNN 无法区分'
                              '「ID5=596 还在高空」和「ID5=512 快到」，于是把每步深度'
                              '算成平均值，实测停在 512（示范 455）。')
+    parser.add_argument('--full', action='store_true',
+                        help='--pose + shift=0：图像读横向，位形读深度，'
+                             '不平移增强（平移=教网络忽略横向）')
     parser.add_argument('--no-augment', action='store_true')
     args = parser.parse_args(argv)
+
+    if args.full:
+        args.pose = True
+        args.shift = 0
+        print('--full 模式：启用 pose、关闭平移增强')
 
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
