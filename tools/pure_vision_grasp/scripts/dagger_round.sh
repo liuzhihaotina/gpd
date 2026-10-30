@@ -28,5 +28,6 @@ echo "位置: 位置${POS}"
 echo "序列: $SEQ"
 echo "输出: $OUT"
 echo
+# 闭合只能由人敲 c（--auto 只是帮你省掉每步的回车，不会替你抓）
 exec python3 "$HERE/dagger_collect.py" --model "$MODEL" --out-root "$OUT" \
-     --sequence "$SEQ" --steps 20 --auto-close
+     --sequence "$SEQ" --steps 20
