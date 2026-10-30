@@ -52,6 +52,7 @@ from run_recorded_sequence import ch_axes, move_to, pull, read_axes  # noqa: E40
 from step_client import StepChannel                          # noqa: E402
 
 CLOSE_TO = 530
+ENVELOPE = {'2': (140, 880), '3': (80, 250), '4': (740, 920), '5': (380, 650), '6': (300, 700)}
 SNAP = [0]
 
 
@@ -198,8 +199,19 @@ def main(argv=None):
                     'w': record['w'], 's': record['s'],
                     'du': record['du'], 'dv': record['dv'], 'image': image}
             write(snap)
+            clamped = []
+            for axis in ARM_AXES:
+                low, high = ENVELOPE[axis]
+                current = int(val(record['axes'], int(axis)))
+                want = current + int(round(proposed[axis]))
+                if want < low or want > high:
+                    fixed = max(low, min(high, want))
+                    proposed[axis] = fixed - current
+                    clamped.append(f'ID{axis}:{want}→{fixed}')
             print(f'[{step:02d}]  u={record["u"]} y_top={record["y_top"]} '
                   f'w={record["w"]}')
+            if clamped:
+                print('  包络裁剪（建议已改小）：' + '  '.join(clamped))
             show_pose(record['axes'], '当前    ')
             predicted = {}
             for axis in (1, 2, 3, 4, 5, 6):

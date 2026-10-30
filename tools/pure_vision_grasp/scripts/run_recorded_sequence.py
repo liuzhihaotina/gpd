@@ -197,10 +197,10 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
                 continue
             low, high = ENVELOPE[str(sid)]
             scale = 1 + 0.5 * stalls.get(str(sid), 0)   # 1x → 1.5x（3x 实测过冲 73/60）
-            step = max(-chunk, min(chunk, diff)) * scale
+            step = int(round(max(-chunk, min(chunk, diff)) * scale))
             if abs(step) > abs(diff):
                 step = diff                            # 不越过目标
-            step = max(-3 * chunk, min(3 * chunk, step))
+            step = int(max(-3 * chunk, min(3 * chunk, step)))
             if not low <= int(axes[str(sid)]) + step <= high:
                 print(f'  REFUSED axis {sid}: {axes[str(sid)]}{step:+d} outside {low}..{high}',
                       flush=True)
