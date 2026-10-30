@@ -78,10 +78,16 @@ def load_model(path):
     # Policy reads the module-global OBS_DIM at construction time; set it from the
     # checkpoint so a 16-dim model (obs + previous action) is built with 16 inputs.
     if blob.get('kind') == 'cnn':
-        model = ImagePolicy(width=int(blob.get('width', 8)))
+        # scalar count = head input width - pooled feature width; recover it from
+        # the checkpoint so --no-step / --pose variants load without a flag.
+        width = int(blob.get('width', 8))
+        head_in = blob['state_dict']['head.0.weight'].shape[1]
+        scalar_dim = head_in - width * 4 - 2   # -2 = soft-argmax (x, y)
+        model = ImagePolicy(scalars=scalar_dim, width=width)
         model.load_state_dict(blob['state_dict'])
         model.eval()
         model.kind = 'cnn'
+        model.scalar_dim = scalar_dim
         return model
     import train_bc
     train_bc.OBS_DIM = int(blob.get('obs_dim', 11))
@@ -116,9 +122,13 @@ def grab_image(channel, cache_dir):
     return encode(path), path
 
 
-def snapshot(channel, step_index):
-    """Build the observation exactly like the training loader does."""
-    features = channel.call({'cmd': 'features'})
+def snapshot(channel, step_index, with_features=True):
+    """Build the observation exactly like the training loader does.
+
+    ``features`` costs 195 ms (red-block + fingertip detection); ``rgb`` costs 22 ms.
+    The CNN reads the picture itself, so it skips the detector entirely.
+    """
+    features = channel.call({'cmd': 'features'}) if with_features else {}
     axes, why = read_axes(channel)
     if axes is None:
         raise RuntimeError('bus_silent:' + str(why))
@@ -129,13 +139,25 @@ def snapshot(channel, step_index):
     return record, features
 
 
-def predict_image(model, image, step_index, prev_action=None):
-    """CNN path: image tensor + [step, prev action] scalars."""
+def predict_image(model, image, step_index, prev_action=None, pose=None):
+    """CNN path: image tensor + the scalar vector the checkpoint was trained with.
+
+    Three variants exist: previous action only (4), plus step (5), plus current
+    pose (9).  The step counter is the dangerous one: it lets the network memorise
+    "at step 4 move +12" and ignore the picture (measured 2026-10-30 -- shifting
+    the image 20 px changed nothing).
+    """
     import numpy as np
-    step_scalar = min(step_index, 40) / 40.0
     prev = [float((prev_action or {}).get(a, 0)) / 100.0 for a in ARM_AXES]
+    dim = getattr(model, 'scalar_dim', 5)
+    values = []
+    if dim in (5, 9):
+        values.append(min(step_index, 40) / 40.0)
+    values += prev
+    if dim in (8, 9):
+        values += [float((pose or {}).get(a, 0)) / 1000.0 for a in ARM_AXES]
     tensor = torch.from_numpy(np.ascontiguousarray(image, dtype=np.float32) / 255.0).unsqueeze(0)
-    scalars = torch.tensor([step_scalar] + prev, dtype=torch.float32).unsqueeze(0)
+    scalars = torch.tensor(values[:dim], dtype=torch.float32).unsqueeze(0)
     with torch.no_grad():
         out = model(tensor, scalars)[0]
     deltas = {axis: float(out[i]) * DELTA_SCALE for i, axis in enumerate(AXES)}
@@ -194,8 +216,9 @@ def main(argv=None):
         last_action = {}
         still_streak = 0
         for step in range(args.steps):
-            record, features = snapshot(channel, step)
-            if getattr(model, 'kind', 'mlp') == 'cnn':
+            is_cnn = getattr(model, 'kind', 'mlp') == 'cnn'
+            record, features = snapshot(channel, step, with_features=not is_cnn)
+            if is_cnn:
                 image, image_path = grab_image(channel, run_dir / 'frames')
                 row_image = str(image_path.relative_to(run_dir))
                 deltas, close = predict_image(model, image, step, last_action)

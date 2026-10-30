@@ -63,7 +63,7 @@ def episode_entries(dataset_dir, bucket='episodes'):
 
 def build(dataset_dir, bucket='episodes', limit=None):
     """Return (images uint8 [N,2,H,W], scalars [N,5], actions [N,5], episode_ids)."""
-    images, scalars, actions, episode_ids, skipped = [], [], [], [], 0
+    images, scalars, actions, episode_ids, poses, skipped = [], [], [], [], [], 0
     for dirs in episode_entries(dataset_dir, bucket):
         rows = [json.loads(line) for line in
                 (Path(dirs) / 'steps.jsonl').read_text().splitlines() if line.strip()]
@@ -84,7 +84,9 @@ def build(dataset_dir, bucket='episodes', limit=None):
             act = transition['action'] or {}
             target = [float(act.get(a, 0)) / 100.0 for a in ('3', '4', '5', '6')]
             target.append(1.0 if '1' in act else 0.0)
+            axes = (snap or {}).get('axes') or {}
             images.append((encode(path) * 255).astype(np.uint8))
+            poses.append([float(axes.get(a, 0)) for a in ('3', '4', '5', '6')])
             scalars.append(vector)
             actions.append(target)
             episode_ids.append(str(dirs))
@@ -93,7 +95,7 @@ def build(dataset_dir, bucket='episodes', limit=None):
             break
     return (np.stack(images) if images else np.zeros((0, 2, OUT_H, OUT_W), np.uint8),
             np.asarray(scalars, np.float32), np.asarray(actions, np.float32),
-            episode_ids, skipped)
+            episode_ids, skipped, np.asarray(poses, np.float32))
 
 
 def main(argv=None):
@@ -105,10 +107,11 @@ def main(argv=None):
     parser.add_argument('--out', help='save a npz cache for training')
     args = parser.parse_args(argv)
 
-    images, scalars, actions, episode_ids, skipped = build(args.dataset, args.bucket)
+    images, scalars, actions, episode_ids, skipped, poses = build(args.dataset, args.bucket)
     if args.out:
         np.savez_compressed(args.out, images=images, scalars=scalars,
-                            actions=actions, episodes=np.array(episode_ids))
+                            actions=actions, episodes=np.array(episode_ids),
+                            poses=poses)
         print(f'已写入 {args.out}')
     if args.stats or not args.out:
         print(f'样本 {len(images)}  集数 {len(set(episode_ids))}  缺图跳过 {skipped}')
