@@ -76,47 +76,37 @@ def snapshot(channel, out_dir):
     return record, name
 
 
-def parse_correction(text, axes=None):
-    """'5=-30 3=+10' -> deltas; '@5=455 3=215' -> absolute targets as deltas.
+def parse_correction(text, axes):
+    """Parse `3=154 4=834` as ABSOLUTE servo targets; return deltas.
 
-    ``axes`` is only needed for the absolute form, to turn targets into deltas.
+    Every number is the value you want that joint to reach, so the operator types
+    what the display already shows as 抓取位 — no `@` prefix, no mental arithmetic.
+    ``3=x`` (or ``3=-``) holds an axis where it is, overriding the inherited
+    policy delta.  Out-of-range targets are rejected with the valid span.
     """
-    text = text.strip()
-    absolute = text.startswith('@')
-    if absolute:
-        text = text[1:].strip()
-        if axes is None:
-            raise ValueError('绝对值需要当前位形')
     deltas = {}
     text = re.sub(r'\s*=\s*', '=', text)      # 容忍 "6 = -5"
     for token in text.replace(',', ' ').split():
-        token_absolute = absolute
-        if token.startswith('@'):        # 允许逐轴混写：3=0 @6=480
-            token_absolute = True
-            token = token[1:]
+        token = token.lstrip('@')             # 老的 @ 写法照旧接受
         if '=' not in token:
-            raise ValueError(f'看不懂: {token}')
+            raise ValueError(f'看不懂: {token}（格式：3=154）')
         axis, value = token.split('=', 1)
         axis = axis.lstrip('IDid')
         if axis != '1' and axis not in ARM_AXES:
             raise ValueError(f'只能给 1、{ARM_AXES} 里的轴，收到 {token}')
-        number = int(float(value))
-        if axis == '1':
-            # ID1 是位置伺服，只能给绝对目标；命令走 open，不走 apply
-            target = number if token_absolute else int(val(axes, 1)) + number
-            low, high = ID1_RANGE
-            if not low <= target <= high:
-                raise ValueError(f'ID1={target} 超出安全区间 {low}..{high}')
-            deltas['1'] = target - int(val(axes, 1))
-        else:
-            deltas[axis] = (number - int(val(axes, int(axis)))) if token_absolute else number
+        current = int(val(axes, int(axis)))
+        if value.strip() in ('x', '-', 'keep', 'K'):
+            deltas[axis] = 0
+            continue
+        try:
+            target = int(float(value))
+        except ValueError:
+            raise ValueError(f'看不懂的数值: {token}') from None
+        low, high = (ID1_RANGE if axis == '1' else ENVELOPE[axis])
+        if not low <= target <= high:
+            raise ValueError(f'ID{axis}={target} 超出范围 {low}..{high}')
+        deltas[axis] = target - current
     return deltas
-
-
-def load_poses(path):
-    """Waypoints of the hand-tuned sequence, as int axis dicts (ID1..ID6)."""
-    from replay_sequence import parse_sequence
-    return parse_sequence(path)
 
 
 def val(mapping, key):
@@ -131,12 +121,14 @@ def val(mapping, key):
     return mapping.get(number, '-')
 
 
-def next_waypoint(poses, axes):
-    """Nearest waypoint by the largest single-axis gap.
+def load_poses(path):
+    """Waypoints of the hand-tuned sequence, as int axis dicts (ID1..ID6)."""
+    from replay_sequence import parse_sequence
+    return parse_sequence(path)
 
-    "Nearest" beats "first not yet passed": after a bad run the arm can sit
-    between steps and a sequential scan then points at a step long behind it.
-    """
+
+def next_waypoint(poses, axes):
+    """Nearest waypoint by the largest single-axis gap."""
     best = (None, None, None)
     for index, pose in enumerate(poses):
         gap = max(abs(int(val(axes, sid)) - int(val(pose, sid))) for sid in (2, 3, 4, 5, 6))
@@ -151,19 +143,11 @@ def show_pose(axes, label, tail=''):
 
 
 def show_gap_inline(axes, goal):
-    """' ‖ 差 +93 +38 -102 -35' — same order as the printed axes 3,4,5,6."""
+    """'   ‖ 差 +93 +38 -102 -35' — same order as the printed axes 3,4,5,6."""
     parts = []
     for axis in (3, 4, 5, 6):
         parts.append(f'{int(val(goal, axis)) - int(val(axes, axis)):+d}')
     return '   ‖ 差 ' + ' '.join(parts)
-
-
-def show_gap(axes, goal, label):
-    parts = []
-    for axis in (3, 4, 5, 6):
-        diff = int(val(goal, axis)) - int(val(axes, axis))
-        parts.append(f'Δ{axis}={diff:+d}')
-    print(f'  {label}  ' + '  '.join(parts))
 
 
 def main(argv=None):
@@ -177,6 +161,7 @@ def main(argv=None):
                         help='本位置的动作序列 md，用于显示抓取位和下一台阶的目标值')
     parser.add_argument('--auto-close', action='store_true',
                         help='连续两步没动且已在抓取位时自动闭合（策略 close 常年 0.4 到不了 0.5）')
+    parser.add_argument('--steps-override-hint', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--tag', default='dagger')
     args = parser.parse_args(argv)
 
@@ -197,8 +182,9 @@ def main(argv=None):
             handle.write(json.dumps(row, ensure_ascii=False) + '\n')
 
     print(f'DAgger 采集 → {out_dir}')
-    print('输入规则：回车=采纳   6=-16=增量纠正   @6=480=直接给目标值   未写的轴沿用策略建议')
-    print('          k=不动   c=闭合   ID1: 1=+50 张开 / @1=300 指定   p=再看   q=退出\n')
+    print('输入规则：所有数字都是**目标舵机值**，例如  3=154 4=834 5=550 6=495')
+    print('          3=x 表示该轴不动；未写的轴沿用策略建议')
+    print('          回车=采纳   k=全不动   c=闭合   p=再看   q=退出\n')
 
     last_action = {}
     human_steps = 0
