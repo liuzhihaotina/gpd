@@ -150,6 +150,37 @@ def show_gap_inline(axes, goal):
     return '   ‖ 差 ' + ' '.join(parts)
 
 
+GRASP_POSE = {1: 530, 3: 215, 4: 867, 5: 455, 6: 460}
+
+
+def describe_grasp(axes):
+    """Judge the closed pose from the two signals that actually discriminate.
+
+    ID5 depth alone is not enough: 2026-10-30 12:31 closed at ID5=468 (only 13
+    pulse shallow) yet ID1=513 (empty jaws) and ID3=172 (43 pulse off to the
+    left) -- a miss.  ID1 decides whether anything was between the jaws at all,
+    ID3 decides whether the jaws were over the block.
+    """
+    id1 = int(val(axes, 1))
+    id3 = int(val(axes, 3))
+    id5 = int(val(axes, 5))
+    if id1 >= 510:
+        verdict = '空夹（ID1 ≥ 510）→ 建议 success=false'
+    elif id1 >= 450:
+        verdict = '合在物体上'
+    else:
+        verdict = f'没闭到底（ID1={id1}）'
+    off3 = id3 - GRASP_POSE[3]
+    depth = id5 - GRASP_POSE[5]
+    quality = 'good'
+    if abs(off3) > 25:
+        quality = 'off_center'
+    elif depth > 20:
+        quality = 'top_edge'
+    return (f'闭合评估：{verdict}；ID3={id3}（{off3:+d}）、ID5={id5}（{depth:+d} 深度）'
+            f' → quality={quality}')
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -325,6 +356,8 @@ def main(argv=None):
                        'action': {'1': int(action['1'])}, 'realised': realised,
                        'before': before, 'after': after, 'status': status})
                 closing = want_id1 > int(before['1'])
+                if closing and after:
+                    print('  ' + describe_grasp(after))
                 print(f'  [{"闭合" if closing else "张开"}] {status} '
                       f'ID1={None if not after else after["1"]}')
                 last_action = {'1': float(action['1'])}
