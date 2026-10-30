@@ -331,6 +331,14 @@ def main(argv=None):
                       f'ID1={None if not after else after["1"]}')
                 last_action = {'1': float(action['1'])}
                 if closing:
+                    # 闭合之后补一张快照：load_dataset 只在「相邻快照之间」聚合动作，
+                    # 闭合动作如果落在最后一张快照之后就会整条丢失，模型也就学不到该何时闭合。
+                    s_record, s_image = snapshot(channel, out_dir)
+                    write({'ts': time.strftime('%H:%M:%S'), 'kind': 'snapshot',
+                           'tag': 'after_close', 'axes': s_record['axes'],
+                           'u': s_record['u'], 'v': s_record['v'], 'y_top': s_record['y_top'],
+                           'w': s_record['w'], 's': s_record['s'],
+                           'du': s_record['du'], 'dv': s_record['dv'], 'image': s_image})
                     print()
                     break
                 print()
