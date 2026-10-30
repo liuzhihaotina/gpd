@@ -121,11 +121,14 @@ def load_poses(path):
 
 def val(mapping, key):
     """Servo dicts come with either int or str keys depending on the source."""
-    if key in mapping:
-        return mapping[key]
-    if str(key) in mapping:
-        return mapping[str(key)]
-    return '-'            # 预测值只覆盖 3..6，ID1/ID2 原样带过
+    for candidate in (key, str(key)):
+        if candidate in mapping:
+            return mapping[candidate]
+    try:
+        number = int(key)
+    except (TypeError, ValueError):
+        return '-'
+    return mapping.get(number, '-')
 
 
 def next_waypoint(poses, axes):
