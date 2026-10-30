@@ -87,7 +87,11 @@ def load_model(path):
         model.load_state_dict(blob['state_dict'])
         model.eval()
         model.kind = 'cnn'
+        model.mode = blob.get('mode', 'delta')
         model.scalar_dim = scalar_dim
+        model.gain = float(blob.get('gain', 0.4))
+        model.tol = blob.get('tol') or {'3': 10, '4': 12, '5': 15, '6': 10}
+        model.calib = blob.get('calib')
         return model
     import train_bc
     train_bc.OBS_DIM = int(blob.get('obs_dim', 11))
@@ -95,6 +99,9 @@ def load_model(path):
     model.load_state_dict(blob['state_dict'])
     model.eval()
     model.kind = 'mlp'
+    model.mode = blob.get('mode', 'delta')
+    model.gain = float(blob.get('gain', 0.4))
+    model.tol = blob.get('tol') or {'3': 10, '4': 12, '5': 15, '6': 10}
     model.wants_prev_action = bool(blob.get('prev_action'))
     return model
 
@@ -164,6 +171,36 @@ def predict_image(model, image, step_index, prev_action=None, pose=None):
     return deltas, float(out[len(AXES)])
 
 
+def predict_residual(model, image, step_index, prev_action, axes):
+    """Residual model: output = remaining distance to the grasp pose (pulse).
+
+    The executor then walks a fraction of it, so a small or late prediction can no
+    longer leave the arm short the way an accumulated delta did (2026-10-30: 16
+    steps asked -92 of the 141 pulse needed and the arm hovered 57 pulse high).
+    """
+    import numpy as np
+    prev = [float((prev_action or {}).get(a, 0)) / 100.0 for a in ARM_AXES]
+    dim = getattr(model, 'scalar_dim', 4)
+    values = prev + ([float((axes or {}).get(a, 0)) / 1000.0 for a in ARM_AXES]
+                     if dim >= 8 else [])
+    if getattr(model, 'kind') == 'cnn':
+        tensor = torch.from_numpy(np.ascontiguousarray(image, np.float32) / 255.0).unsqueeze(0)
+        with torch.no_grad():
+            out = model(tensor, torch.tensor([values[:dim]], dtype=torch.float32))[0]
+    else:
+        with torch.no_grad():
+            out = model(torch.tensor([values[:dim]], dtype=torch.float32))[0]
+    calib = getattr(model, 'calib', None)
+    remaining = {}
+    for i, axis in enumerate(AXES):
+        value = float(out[i]) * 100
+        if calib:
+            a, b = calib[i]
+            value = a * value + b
+        remaining[axis] = value
+    return remaining, float(out[len(AXES)])
+
+
 def predict(model, record, step_index, prev_action=None):
     obs = obs_vector(record, step_index)
     if getattr(model, 'wants_prev_action', False):
@@ -218,12 +255,26 @@ def main(argv=None):
         for step in range(args.steps):
             is_cnn = getattr(model, 'kind', 'mlp') == 'cnn'
             record, features = snapshot(channel, step, with_features=not is_cnn)
+            image = None
             if is_cnn:
                 image, image_path = grab_image(channel, run_dir / 'frames')
                 row_image = str(image_path.relative_to(run_dir))
-                deltas, close = predict_image(model, image, step, last_action)
             else:
                 row_image = None
+            residual = None
+            if getattr(model, 'mode', 'delta') == 'residual':
+                residual, close = predict_residual(model, image, step, last_action,
+                                                   record['axes'])
+                gain = getattr(model, 'gain', 0.4)
+                deltas = {axis: residual[axis] * gain for axis in ARM_AXES}
+                arrived = all(abs(residual[axis]) <= model.tol[axis] for axis in ARM_AXES)
+                if arrived:
+                    close = max(close, 1.0)
+                print(f'  剩余量: ' + '  '.join(f'ID{a}={residual[a]:+6.1f}' for a in ARM_AXES)
+                      + f'  → 本步走 {gain:.0%}   arrived={arrived}', flush=True)
+            elif is_cnn:
+                deltas, close = predict_image(model, image, step, last_action)
+            else:
                 deltas, close = predict(model, record, step, last_action)
             last_action = dict(deltas)
             if close > args.close_at:
@@ -237,6 +288,7 @@ def main(argv=None):
                    'u': record['u'], 'v': record['v'], 'y_top': record['y_top'],
                    'w': record['w'], 'du': record['du'], 'dv': record['dv'],
                    'predicted': {k: round(v, 2) for k, v in deltas.items()},
+                   'residual': {k: round(v, 1) for k, v in (residual or {}).items()},
                    'close_logit': round(close, 3)}
 
             if close > args.close_at:
