@@ -5,10 +5,18 @@
 **策略每步给一个建议动作，你按回车采纳，或者直接敲你想要的数字。** 你的纠正会被
 记成「这个观测下应该这么动」，重训后就学会了。
 
-## 启动
+## 启动（短命令）
 
 ```bash
 cd /ws/tools/pure_vision_grasp
+bash scripts/dagger_round.sh 3        # 位置3 + 最新模型
+bash scripts/dagger_round.sh 3 v6     # 指定版本
+bash scripts/dagger_round.sh 1        # 位置1
+```
+
+等价的长命令（一般不用）：
+
+```bash
 python3 scripts/dagger_collect.py \
   --model data/bc_v4/model.pt \
   --out-root data/抓取红木块序列集合/位置3/采集_20261029 \
