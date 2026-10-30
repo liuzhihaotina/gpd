@@ -36,27 +36,36 @@ if [ "$U" = "None" ] || [ -z "$U" ]; then
 fi
 
 echo "本集起点：u=$U  w=$W   位形 $AXES"
-cd "$ROOT" && python3 - "$OUT" "$U" <<'PY'
-import json, sys
+cd "$ROOT" && python3 - "$OUT" "$U" "$W" <<'PY'
+import json, statistics, sys
 from pathlib import Path
-out, u = Path(sys.argv[1]), float(sys.argv[2])
+out, u, w = Path(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3] or 0)
 seen = []
 for label in out.glob('dagger_*/label.json'):
     info = json.loads(label.read_text())
     if info.get('start_u') is not None:
-        seen.append((info['start_u'], label.parent.name))
+        seen.append((info['start_u'], info.get('start_w')))
 if not seen:
     print('  已有横向数据：无（这是第 1 集）')
+    raise SystemExit
+us = sorted(v for v, _ in seen)
+print('  已有起点 u：' + '  '.join(f'{v:.0f}' for v in us))
+near = [v for v in us if abs(v - u) < 15]
+if near:
+    print(f'  !! 与已有 {near[0]:.0f} 只差 {abs(near[0] - u):.0f} px —— 画面几乎一样，'
+          f'训练价值很低。横向挪 2 cm（约 20–30 px）再采。')
 else:
-    seen.sort()
-    print('  已有起点 u：' + '  '.join(f'{v:.0f}' for v, _ in seen))
-    near = [v for v, _ in seen if abs(v - u) < 8]
-    if near:
-        print(f'  !! 与已有 {near[0]:.0f} 只差 {abs(near[0] - u):.0f} px —— 画面几乎一样，'
-              f'训练价值很低。建议移动木块 2 cm 以上再采。')
+    print(f'  最近一集相差 {min(abs(v - u) for v in us):.0f} px ✓（合格线 15 px）')
+    span = max(max(us), u) - min(min(us), u)
+    print(f'  当前横向覆盖 {min(min(us), u):.0f}~{max(max(us), u):.0f}，跨度 {span:.0f} px')
+ws = [x for _, x in seen if x]
+if ws and w:
+    mid = statistics.median(ws)
+    if abs(w - mid) > 12:
+        print(f'  !! 深度变了：本集 w={w:.0f}，已有中位 {mid:.0f}。'
+              f'深度泛化是另一个未解决的问题，这轮请保持木块离底座的距离不变。')
     else:
-        gaps = [abs(v - u) for v, _ in seen]
-        print(f'  最近的一集相差 {min(gaps):.0f} px（>8 才算新位置）')
+        print(f'  深度与已有数据一致（w={w:.0f} vs 中位 {mid:.0f}）✓')
 PY
 
 echo
