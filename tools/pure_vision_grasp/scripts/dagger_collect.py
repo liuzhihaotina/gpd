@@ -48,7 +48,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from load_dataset import action_vector, obs_vector           # noqa: E402
 from run_policy import ARM_AXES, load_model, predict         # noqa: E402
-from run_recorded_sequence import ch_axes, move_to, pull, read_axes  # noqa: E402
+from run_recorded_sequence import ID1_RANGE, ch_axes, move_to, pull, read_axes  # noqa: E402
 from step_client import StepChannel                          # noqa: E402
 
 CLOSE_TO = 530
@@ -98,10 +98,18 @@ def parse_correction(text, axes=None):
             raise ValueError(f'看不懂: {token}')
         axis, value = token.split('=', 1)
         axis = axis.lstrip('IDid')
-        if axis not in ARM_AXES:
-            raise ValueError(f'只能给 {ARM_AXES} 里的轴，收到 {token}')
+        if axis != '1' and axis not in ARM_AXES:
+            raise ValueError(f'只能给 1、{ARM_AXES} 里的轴，收到 {token}')
         number = int(float(value))
-        deltas[axis] = (number - int(val(axes, int(axis)))) if token_absolute else number
+        if axis == '1':
+            # ID1 是位置伺服，只能给绝对目标；命令走 open，不走 apply
+            target = number if token_absolute else int(val(axes, 1)) + number
+            low, high = ID1_RANGE
+            if not low <= target <= high:
+                raise ValueError(f'ID1={target} 超出安全区间 {low}..{high}')
+            deltas['1'] = target - int(val(axes, 1))
+        else:
+            deltas[axis] = (number - int(val(axes, int(axis)))) if token_absolute else number
     return deltas
 
 
@@ -185,7 +193,7 @@ def main(argv=None):
 
     print(f'DAgger 采集 → {out_dir}')
     print('输入规则：回车=采纳   6=-16=增量纠正   @6=480=直接给目标值   未写的轴沿用策略建议')
-    print('          k=不动   c=闭合   p=再看   q=退出\n')
+    print('          k=不动   c=闭合   ID1: 1=+50 张开 / @1=300 指定   p=再看   q=退出\n')
 
     last_action = {}
     human_steps = 0
@@ -246,13 +254,13 @@ def main(argv=None):
                     action = {}
                     actor = 'human_hold'
                 elif text in ('c', 'C'):
-                    action = {'1': CLOSE_TO}
+                    action = {'1': CLOSE_TO - int(val(record['axes'], 1))}
                     actor = 'human_close'
                 elif text == '':
                     action = {k: int(round(v)) for k, v in proposed.items() if abs(v) >= 1}
                     actor = 'policy'
                     if close_logit > 0.5:
-                        action['1'] = CLOSE_TO
+                        action['1'] = CLOSE_TO - int(val(record['axes'], 1))
                 else:
                     try:
                         overrides = parse_correction(text, record['axes'])
@@ -281,7 +289,9 @@ def main(argv=None):
 
             before = ch_axes(record['axes'])
             if '1' in action:
-                reply = channel.call({'cmd': 'open', 'to': int(action['1']), 'tolerance': 16})
+                want_id1 = int(before['1']) + int(action['1'])
+                print(f'  [ID1] 目标 {want_id1}')
+                reply = channel.call({'cmd': 'open', 'to': want_id1, 'tolerance': 16})
                 after = reply.get('after')
                 if not after:
                     after, why = read_axes(channel, quiet=True)
