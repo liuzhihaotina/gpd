@@ -237,7 +237,10 @@ def main(argv=None):
                 final_gap = max(abs(int(val(poses[-1], axis)) - int(val(record['axes'], int(axis))))
                                 for axis in ARM_AXES)
                 if final_gap <= 12:
-                    print(f'  ★ 已在抓取位（最大差 {final_gap} pulse）→ 敲 c 闭合')
+                    id1 = int(val(record['axes'], 1))
+                    state = '夹爪还开着' if id1 < 430 else '夹爪已闭合'
+                    print(f'  ★ 臂已在抓取位（最大差 {final_gap} pulse，{state}）'
+                          f'→ 再微调也没用（小于死区），敲 c 闭合')
             print(f'      策略建议 Δ3={proposed["3"]:+.1f} Δ4={proposed["4"]:+.1f} '
                   f'Δ5={proposed["5"]:+.1f} Δ6={proposed["6"]:+.1f} '
                   f'close={close_logit:+.2f}')

@@ -168,13 +168,20 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             print(f'  bus_silent: {why}', flush=True)
             return 'BUS_SILENT'
         need = {}
+        skipped = []
         for sid in pose:
             diff = int(pose[sid]) - int(axes[str(sid)])
             if str(sid) in stuck:
                 continue
-            if abs(diff) > tol_for(sid, tolerance, id1_tolerance):
+            tol = tol_for(sid, tolerance, id1_tolerance)
+            if abs(diff) > tol:
                 need[sid] = diff
+            elif diff:
+                skipped.append(f'ID{sid} 差 {diff:+d} < 容差 {tol}')
         if not need:
+            if skipped:
+                # 别静默跳过：告诉调用者「这些差值小于死区，物理上动不了」
+                print('  跳过（小于死区）：' + '，'.join(skipped), flush=True)
             return last
 
         if all(str(sid) == '1' for sid in need):
