@@ -272,6 +272,7 @@ def main(argv=None):
                     action = {k: int(round(v)) for k, v in proposed.items() if abs(v) >= 1}
                     inherited = dict(action)
                     action.update(overrides)
+                    action = {k: v for k, v in action.items() if int(v) != 0}
                     actor = 'human'
                     rest = {k: v for k, v in inherited.items() if k not in overrides}
                     if rest:
@@ -288,44 +289,46 @@ def main(argv=None):
                 continue
 
             before = ch_axes(record['axes'])
-            if '1' in action:
+            arm_action = {k: v for k, v in action.items() if k != '1'}
+            if arm_action:
+                status = move_to(channel,
+                                 {int(k): int(before[k]) + int(v) for k, v in arm_action.items()},
+                                 chunk=20, sink=None)
+                after_arm, why = read_axes(channel, quiet=True)
+                if after_arm is None:
+                    print(f'  !! 读不到位形（{why}），本集中止\n')
+                    write({'ts': time.strftime('%H:%M:%S'), 'kind': 'bus_silent',
+                           'at_step': step, 'reason': why})
+                    break
+                realised = {k: int(after_arm[k]) - int(before[k]) for k in arm_action}
+                written = {k: int(v) for k, v in arm_action.items()}
+                write({'ts': time.strftime('%H:%M:%S'), 'kind': 'action', 'actor': actor,
+                       'action': written, 'realised': realised,
+                       'before': before, 'after': after_arm, 'status': status})
+                print(f'  [腕部] {written} → 实际 {realised} ({status})')
+                before = ch_axes(after_arm)
+            if '1' in action and int(action['1']) != 0:
                 want_id1 = int(before['1']) + int(action['1'])
                 print(f'  [ID1] 目标 {want_id1}')
                 reply = channel.call({'cmd': 'open', 'to': want_id1, 'tolerance': 16})
                 after = reply.get('after')
                 if not after:
                     after, why = read_axes(channel, quiet=True)
-                if not after:
-                    status, after = 'BUS_SILENT', None
-                else:
-                    status = reply.get('status')
-                realised = {k: 0 for k in action if k != '1'}
-                if after:
-                    realised.update({k: int(after[k]) - int(before[k])
-                                     for k in action if k != '1'})
-                print(f'  [close] {status} ID1={None if not after else after["1"]}\n')
+                status = reply.get('status') if after else 'BUS_SILENT'
+                realised = {'1': (int(after['1']) - int(before['1'])) if after else 0}
                 write({'ts': time.strftime('%H:%M:%S'), 'kind': 'action', 'actor': actor,
-                       'action': {k: int(v) for k, v in action.items()},
-                       'realised': realised, 'before': before,
-                       'after': after, 'status': status})
-                break
-
-            written = {}
-            status = move_to(channel, {int(k): before[k] + int(v) for k, v in action.items()},
-                             chunk=20, sink=None)
-            after, why = read_axes(channel, quiet=True)
-            if after is None:
-                print(f'  !! 读不到位形（{why}），本集中止\n')
-                write({'ts': time.strftime('%H:%M:%S'), 'kind': 'bus_silent',
-                       'at_step': step, 'reason': why})
-                break
-            realised = {k: int(after[k]) - int(before[k]) for k in action}
-            written = {k: int(v) for k, v in action.items()}
-            write({'ts': time.strftime('%H:%M:%S'), 'kind': 'action', 'actor': actor,
-                   'action': written, 'realised': realised,
-                   'before': before, 'after': after, 'status': status})
-            print(f'  [action] {written} → 实际 {realised} ({status})\n')
+                       'action': {'1': int(action['1'])}, 'realised': realised,
+                       'before': before, 'after': after, 'status': status})
+                closing = want_id1 > int(before['1'])
+                print(f'  [{"闭合" if closing else "张开"}] {status} '
+                      f'ID1={None if not after else after["1"]}')
+                last_action = {'1': float(action['1'])}
+                if closing:
+                    print()
+                    break
+                print()
             last_action = {k: float(v) for k, v in written.items()}
+            print()
 
     (out_dir / 'dagger.json').write_text(json.dumps({
         'model': str(args.model), 'human_steps': human_steps,
