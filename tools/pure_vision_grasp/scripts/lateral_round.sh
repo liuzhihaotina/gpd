@@ -1,0 +1,65 @@
+#!/bin/bash
+# 横向覆盖采集：一集一集采，自动记录每集开头的 u（木块横向像素）。
+#
+#   bash scripts/lateral_round.sh            # 采一集
+#   bash scripts/lateral_round.sh 14         # 每集最多 14 步
+#
+# 设计要点
+#   * 不需要手写动作序列：采用模型建议，你随时用绝对值纠正（例如 6=505）
+#   * **闭合只能你敲 c**，脚本不会替你闭合
+#   * 每集开头先读一次 u，若与已有集的 u 相差 < 8 px 就提醒你换个位置再采，
+#     否则同样的画面配同样的动作，采 15 集也只等于 1 集
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT="$HERE/.."
+STEPS="${1:-14}"
+OUT="$ROOT/data/抓取红木块序列集合/位置3/采集_20261030_横向"
+MODEL="$ROOT/data/bc_v11/model.pt"
+mkdir -p "$OUT"
+
+read -r U W AXES < <(cd "$ROOT" && timeout 180 python3 - <<'PY'
+import sys
+sys.path.insert(0, 'scripts')
+from step_client import StepChannel
+with StepChannel() as ch:
+    f = ch.call({'cmd': 'features'})
+    s = ch.call({'cmd': 'state'})
+axes = s.get('axes') or {}
+print(f.get('u'), f.get('w'), ' '.join(f'{k}={axes.get(k)}' for k in ('1', '3', '4', '5', '6')))
+PY
+)
+
+if [ "$U" = "None" ] || [ -z "$U" ]; then
+  echo "!! 画面里看不到木块（u=None）。先把木块摆到相机视野内，或让机械臂回 home"
+  echo "   当前位形: $AXES"
+  exit 2
+fi
+
+echo "本集起点：u=$U  w=$W   位形 $AXES"
+cd "$ROOT" && python3 - "$OUT" "$U" <<'PY'
+import json, sys
+from pathlib import Path
+out, u = Path(sys.argv[1]), float(sys.argv[2])
+seen = []
+for label in out.glob('dagger_*/label.json'):
+    info = json.loads(label.read_text())
+    if info.get('start_u') is not None:
+        seen.append((info['start_u'], label.parent.name))
+if not seen:
+    print('  已有横向数据：无（这是第 1 集）')
+else:
+    seen.sort()
+    print('  已有起点 u：' + '  '.join(f'{v:.0f}' for v, _ in seen))
+    near = [v for v, _ in seen if abs(v - u) < 8]
+    if near:
+        print(f'  !! 与已有 {near[0]:.0f} 只差 {abs(near[0] - u):.0f} px —— 画面几乎一样，'
+              f'训练价值很低。建议移动木块 2 cm 以上再采。')
+    else:
+        gaps = [abs(v - u) for v, _ in seen]
+        print(f'  最近的一集相差 {min(gaps):.0f} px（>8 才算新位置）')
+PY
+
+echo
+echo "输入：回车=采纳策略   k=全不动   c=闭合   q=退出   例如 6=505（绝对值）"
+exec python3 "$HERE/dagger_collect.py" --model "$MODEL" --out-root "$OUT" \
+     --steps "$STEPS" --tag "u$(printf '%.0f' "$U")"
