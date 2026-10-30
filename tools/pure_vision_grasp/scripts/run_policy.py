@@ -40,6 +40,8 @@ from load_dataset import action_vector, obs_vector        # noqa: E402
 from run_recorded_sequence import move_to, read_axes      # noqa: E402
 from step_client import StepChannel                       # noqa: E402
 from train_bc import AXES, DELTA_SCALE, Policy            # noqa: E402
+from train_cnn_policy import ImagePolicy                  # noqa: E402
+from img_dataset import CROP_TOP, OUT_H, OUT_W, encode    # noqa: E402
 
 ARM_AXES = ('3', '4', '5', '6')
 OUT = Path('/ws/tools/pure_vision_grasp/data/policy_runs')
@@ -75,13 +77,43 @@ def load_model(path):
     blob = torch.load(path, weights_only=False)
     # Policy reads the module-global OBS_DIM at construction time; set it from the
     # checkpoint so a 16-dim model (obs + previous action) is built with 16 inputs.
+    if blob.get('kind') == 'cnn':
+        model = ImagePolicy(width=int(blob.get('width', 8)))
+        model.load_state_dict(blob['state_dict'])
+        model.eval()
+        model.kind = 'cnn'
+        return model
     import train_bc
     train_bc.OBS_DIM = int(blob.get('obs_dim', 11))
     model = Policy()
     model.load_state_dict(blob['state_dict'])
     model.eval()
+    model.kind = 'mlp'
     model.wants_prev_action = bool(blob.get('prev_action'))
     return model
+
+
+def grab_image(channel, cache_dir):
+    """Pull one wrist frame over the control channel and encode it like the
+    dataset does (2x75x160: grayscale + red).  Falls back to save_frame so the
+    script also works against an older server that has no ``rgb`` command."""
+    import base64
+    import io
+    import numpy as np
+    from PIL import Image
+    reply = channel.call({'cmd': 'rgb', 'quality': 85})
+    if reply.get('image_b64'):
+        raw = base64.b64decode(reply['image_b64'])
+        image = Image.open(io.BytesIO(raw)).convert('RGB')
+        path = Path(cache_dir) / f'frame_{time.strftime("%H%M%S_")}{int(time.time() * 1000) % 1000}.png'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        image.save(path)
+    else:
+        saved = channel.call({'cmd': 'save_frame', 'path': '/tmp/policy_frame.png'})
+        if not saved.get('ok'):
+            raise RuntimeError('no_frame:' + str(saved.get('reason')))
+        raise RuntimeError('server 没有 rgb 命令，需要重装 resident_step_server.py')
+    return encode(path), path
 
 
 def snapshot(channel, step_index):
@@ -95,6 +127,19 @@ def snapshot(channel, step_index):
               's': features.get('s'), 'du': features.get('du'),
               'dv': features.get('dv'), 'axes': axes}
     return record, features
+
+
+def predict_image(model, image, step_index, prev_action=None):
+    """CNN path: image tensor + [step, prev action] scalars."""
+    import numpy as np
+    step_scalar = min(step_index, 40) / 40.0
+    prev = [float((prev_action or {}).get(a, 0)) / 100.0 for a in ARM_AXES]
+    tensor = torch.from_numpy(np.ascontiguousarray(image, dtype=np.float32) / 255.0).unsqueeze(0)
+    scalars = torch.tensor([step_scalar] + prev, dtype=torch.float32).unsqueeze(0)
+    with torch.no_grad():
+        out = model(tensor, scalars)[0]
+    deltas = {axis: float(out[i]) * DELTA_SCALE for i, axis in enumerate(AXES)}
+    return deltas, float(out[len(AXES)])
 
 
 def predict(model, record, step_index, prev_action=None):
@@ -150,7 +195,13 @@ def main(argv=None):
         still_streak = 0
         for step in range(args.steps):
             record, features = snapshot(channel, step)
-            deltas, close = predict(model, record, step, last_action)
+            if getattr(model, 'kind', 'mlp') == 'cnn':
+                image, image_path = grab_image(channel, run_dir / 'frames')
+                row_image = str(image_path.relative_to(run_dir))
+                deltas, close = predict_image(model, image, step, last_action)
+            else:
+                row_image = None
+                deltas, close = predict(model, record, step, last_action)
             last_action = dict(deltas)
             if close > args.close_at:
                 last_action = dict(deltas, **{'1': 1})
@@ -158,7 +209,7 @@ def main(argv=None):
                   f'预测 Δ3={deltas["3"]:+.1f} Δ4={deltas["4"]:+.1f} '
                   f'Δ5={deltas["5"]:+.1f} Δ6={deltas["6"]:+.1f}  close={close:+.2f}',
                   flush=True)
-            row = {'step': step, 'axes_before': record['axes'],
+            row = {'step': step, 'axes_before': record['axes'], 'image': row_image,
                    'goal': {str(k): v for k, v in (goal or {}).items()},
                    'u': record['u'], 'v': record['v'], 'y_top': record['y_top'],
                    'w': record['w'], 'du': record['du'], 'dv': record['dv'],

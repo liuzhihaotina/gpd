@@ -47,7 +47,8 @@ import torch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from load_dataset import action_vector, obs_vector           # noqa: E402
-from run_policy import ARM_AXES, load_model, predict         # noqa: E402
+from run_policy import ARM_AXES, load_model, predict, predict_image  # noqa: E402
+from img_dataset import encode                               # noqa: E402
 from run_recorded_sequence import ID1_RANGE, ch_axes, move_to, pull, read_axes  # noqa: E402
 from step_client import StepChannel                          # noqa: E402
 
@@ -225,7 +226,11 @@ def main(argv=None):
     with StepChannel() as channel:
         for step in range(args.steps):
             record, image = snapshot(channel, out_dir)
-            proposed, close_logit = predict(model, record, step, last_action)
+            if getattr(model, 'kind', 'mlp') == 'cnn':
+                proposed, close_logit = predict_image(
+                    model, encode(out_dir / image), step, last_action)
+            else:
+                proposed, close_logit = predict(model, record, step, last_action)
             snap = {'ts': time.strftime('%H:%M:%S'), 'kind': 'snapshot',
                     'tag': f'step{step}', 'axes': record['axes'],
                     'u': record['u'], 'v': record['v'], 'y_top': record['y_top'],

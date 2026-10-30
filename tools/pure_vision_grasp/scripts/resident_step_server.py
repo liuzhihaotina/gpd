@@ -360,6 +360,23 @@ def main():
                 emit(ok=True, status='CONTACT' if contact else 'FREE',
                      contact=contact, stall_id1=previous, trail=trail,
                      loop_s=round(time.monotonic() - started, 4))
+            elif command == 'rgb':
+                # base64 JPEG of the wrist frame: the CNN policy needs the picture
+                # itself, and save_frame + docker cp costs ~0.5 s per step.
+                rgb, why = server.grab_rgb(float(request.get('max_age_s', 0.5)))
+                if rgb is None:
+                    emit(ok=False, status='NO_FRAME', reason=why)
+                    continue
+                import base64
+                import io
+                from PIL import Image as PILImage
+                buffer = io.BytesIO()
+                PILImage.fromarray(rgb).save(buffer, format='JPEG',
+                                           quality=int(request.get('quality', 85)))
+                emit(ok=True, status='RGB', width=int(rgb.shape[1]),
+                     height=int(rgb.shape[0]), encoding='jpeg',
+                     image_b64=base64.b64encode(buffer.getvalue()).decode('ascii'),
+                     loop_s=round(time.monotonic() - started, 4))
             elif command == 'save_frame':
                 rgb, why = server.grab_rgb()
                 if rgb is None:
