@@ -75,8 +75,17 @@ def snapshot(channel, out_dir):
     return record, name
 
 
-def parse_correction(text):
-    """'5=-30 3=+10' -> {'5': -30, '3': 10}; empty input -> {}."""
+def parse_correction(text, axes=None):
+    """'5=-30 3=+10' -> deltas; '@5=455 3=215' -> absolute targets as deltas.
+
+    ``axes`` is only needed for the absolute form, to turn targets into deltas.
+    """
+    text = text.strip()
+    absolute = text.startswith('@')
+    if absolute:
+        text = text[1:].strip()
+        if axes is None:
+            raise ValueError('绝对值需要当前位形')
     deltas = {}
     text = re.sub(r'\s*=\s*', '=', text)      # 容忍 "6 = -5"
     for token in text.replace(',', ' ').split():
@@ -86,7 +95,8 @@ def parse_correction(text):
         axis = axis.lstrip('IDid')
         if axis not in ARM_AXES:
             raise ValueError(f'只能给 {ARM_AXES} 里的轴，收到 {token}')
-        deltas[axis] = int(float(value))
+        number = int(float(value))
+        deltas[axis] = (number - int(val(axes, int(axis)))) if absolute else number
     return deltas
 
 
@@ -100,7 +110,9 @@ def val(mapping, key):
     """Servo dicts come with either int or str keys depending on the source."""
     if key in mapping:
         return mapping[key]
-    return mapping[str(key)]
+    if str(key) in mapping:
+        return mapping[str(key)]
+    return '-'            # 预测值只覆盖 3..6，ID1/ID2 原样带过
 
 
 def next_waypoint(poses, axes):
@@ -117,8 +129,17 @@ def next_waypoint(poses, axes):
     return best[0], best[1]
 
 
-def show_pose(axes, label):
-    print(f'  {label}  ' + '  '.join(f'{k}={val(axes, k)}' for k in (1, 2, 3, 4, 5, 6)))
+def show_pose(axes, label, tail=''):
+    body = '  '.join(f'{k}={val(axes, k)}' for k in (1, 2, 3, 4, 5, 6))
+    print(f'  {label}  {body}{tail}')
+
+
+def show_gap_inline(axes, goal):
+    """' ‖ 差 +93 +38 -102 -35' — same order as the printed axes 3,4,5,6."""
+    parts = []
+    for axis in (3, 4, 5, 6):
+        parts.append(f'{int(val(goal, axis)) - int(val(axes, axis)):+d}')
+    return '   ‖ 差 ' + ' '.join(parts)
 
 
 def show_gap(axes, goal, label):
@@ -158,7 +179,8 @@ def main(argv=None):
             handle.write(json.dumps(row, ensure_ascii=False) + '\n')
 
     print(f'DAgger 采集 → {out_dir}')
-    print('输入规则：回车=采纳   5=-30 3=+10=纠正   k=不动   c=闭合   p=再看   q=退出\n')
+    print('输入规则：回车=采纳   5=-30 3=+10=增量纠正   @5=455 3=215=直接给目标值')
+    print('          k=不动   c=闭合   p=再看   q=退出\n')
 
     last_action = {}
     human_steps = 0
@@ -174,13 +196,17 @@ def main(argv=None):
             write(snap)
             print(f'[{step:02d}]  u={record["u"]} y_top={record["y_top"]} '
                   f'w={record["w"]}')
-            show_pose(record['axes'], '当前  ')
+            show_pose(record['axes'], '当前    ')
+            predicted = {}
+            for axis in (1, 2, 3, 4, 5, 6):
+                current = int(val(record['axes'], axis))
+                predicted[axis] = (current + int(round(proposed[str(axis)]))
+                                   if str(axis) in ARM_AXES else current)
+            show_pose(predicted, '策略下一步')
             if poses:
+                show_pose(poses[-1], '抓取位  ', tail=show_gap_inline(record['axes'], poses[-1]))
                 index, waypoint = next_waypoint(poses, record['axes'])
-                show_pose(waypoint, f'台阶{index if index is not None else "全部到位"}')
-                show_gap(record['axes'], waypoint, '还差  ')
-                show_pose(poses[-1], '抓取位')
-                show_gap(record['axes'], poses[-1], '离抓取')
+                show_pose(waypoint, f'最近台阶{index}', tail=show_gap_inline(record['axes'], waypoint))
             print(f'      策略建议 Δ3={proposed["3"]:+.1f} Δ4={proposed["4"]:+.1f} '
                   f'Δ5={proposed["5"]:+.1f} Δ6={proposed["6"]:+.1f} '
                   f'close={close_logit:+.2f}')
@@ -213,7 +239,7 @@ def main(argv=None):
                         action['1'] = CLOSE_TO
                 else:
                     try:
-                        action = parse_correction(text)
+                        action = parse_correction(text, record['axes'])
                         actor = 'human'
                     except ValueError as exc:
                         print(f'  {exc}，再试一次')
