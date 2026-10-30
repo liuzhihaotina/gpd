@@ -51,6 +51,33 @@ from run_policy import ARM_AXES, load_model, predict         # noqa: E402
 from run_recorded_sequence import ID1_RANGE, ch_axes, move_to, pull, read_axes  # noqa: E402
 from step_client import StepChannel                          # noqa: E402
 
+# 策略可驱动的安全范围（比机械包络更紧）：来自实测成功/失败边界
+#   ID5：成功集 426–464，256 次里最深 426；2026-10-30 13:51 那次一路压到 383 直接怼桌
+#   ID3：抓取位 215，实测最大 246；到 243 时相机已看不到木块
+#   ID4：位置3 抓取位 867，从未超过 880
+#   ID6：训练范围 450–511
+SAFE_LIMITS = {'3': (90, 240), '4': (800, 890), '5': (425, 650), '6': (440, 540)}
+
+
+def clamp_policy_targets(action, axes):
+    """Clamp a policy action so the resulting pose stays inside SAFE_LIMITS.
+
+    Returns (action, notes) where notes lists what was clamped.
+    """
+    clamped = dict(action)
+    notes = []
+    for axis, delta in action.items():
+        if axis not in SAFE_LIMITS:
+            continue
+        low, high = SAFE_LIMITS[axis]
+        current = int(val(axes, int(axis)))
+        want = current + int(delta)
+        fixed = max(low, min(high, want))
+        if fixed != want:
+            clamped[axis] = fixed - current
+            notes.append(f'ID{axis}:{want}→{fixed}')
+    return clamped, notes
+
 CLOSE_TO = 530
 ENVELOPE = {'2': (140, 880), '3': (80, 250), '4': (740, 920), '5': (380, 650), '6': (300, 700)}
 SNAP = [0]
@@ -222,10 +249,17 @@ def main(argv=None):
     last_action = {}
     human_steps = 0
     still_streak = 0
+    lost_streak = 0
     with StepChannel() as channel:
         for step in range(args.steps):
             record, image = snapshot(channel, out_dir)
             proposed, close_logit = predict(model, record, step, last_action)
+            lost_streak = lost_streak + 1 if record.get('u') is None else 0
+            if lost_streak >= 2:
+                print('  !! 连续两帧看不到木块（u=None），中止本集，别再往下压')
+                write({'ts': time.strftime('%H:%M:%S'), 'kind': 'abort',
+                       'reason': 'block_out_of_view', 'at_step': step})
+                break
             snap = {'ts': time.strftime('%H:%M:%S'), 'kind': 'snapshot',
                     'tag': f'step{step}', 'axes': record['axes'],
                     'u': record['u'], 'v': record['v'], 'y_top': record['y_top'],
@@ -324,6 +358,11 @@ def main(argv=None):
                     rest = {k: v for k, v in inherited.items() if k not in overrides}
                     if rest:
                         print('  其余沿用策略：' + '  '.join(f'{k}={v:+d}' for k, v in rest.items()))
+            if actor == 'policy' and action:
+                action, notes = clamp_policy_targets(action, record['axes'])
+                if notes:
+                    print('  安全限幅（策略想走更远）：' + '  '.join(notes))
+
             if actor.startswith('human'):
                 human_steps += 1
 

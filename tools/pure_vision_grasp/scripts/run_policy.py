@@ -42,6 +42,8 @@ from step_client import StepChannel                       # noqa: E402
 from train_bc import AXES, DELTA_SCALE, Policy            # noqa: E402
 
 ARM_AXES = ('3', '4', '5', '6')
+SAFE_LIMITS = {'3': (90, 240), '4': (800, 890), '5': (425, 650), '6': (440, 540)}
+
 OUT = Path('/ws/tools/pure_vision_grasp/data/policy_runs')
 
 
@@ -179,7 +181,8 @@ def main(argv=None):
             target = {}
             for axis in ARM_AXES:
                 goal[int(axis)] = max(0, min(1000, goal[int(axis)] + deltas[axis]))
-                target[int(axis)] = int(round(goal[int(axis)]))
+                low, high = SAFE_LIMITS[axis]
+                target[int(axis)] = int(round(max(low, min(high, goal[int(axis)]))))
             if args.dry_run:
                 row['target'] = {str(k): v for k, v in target.items()}
             else:
