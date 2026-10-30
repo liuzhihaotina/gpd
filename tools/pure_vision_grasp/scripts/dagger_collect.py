@@ -231,6 +231,10 @@ def main(argv=None):
                 show_pose(poses[-1], '抓取位  ', tail=show_gap_inline(record['axes'], poses[-1]))
                 index, waypoint = next_waypoint(poses, record['axes'])
                 show_pose(waypoint, f'最近台阶{index}', tail=show_gap_inline(record['axes'], waypoint))
+                final_gap = max(abs(int(val(poses[-1], axis)) - int(val(record['axes'], int(axis))))
+                                for axis in ARM_AXES)
+                if final_gap <= 12:
+                    print(f'  ★ 已在抓取位（最大差 {final_gap} pulse）→ 敲 c 闭合')
             print(f'      策略建议 Δ3={proposed["3"]:+.1f} Δ4={proposed["4"]:+.1f} '
                   f'Δ5={proposed["5"]:+.1f} Δ6={proposed["6"]:+.1f} '
                   f'close={close_logit:+.2f}')
