@@ -150,42 +150,6 @@ def show_gap_inline(axes, goal):
     return '   ‖ 差 ' + ' '.join(parts)
 
 
-HOME_POSE = {2: 500, 3: 110, 4: 825, 5: 600, 6: 500}
-LIFT_DY_TOP = 40      # 抬 30 pulse 后 y_top 变化小于这个值 = 木块跟着夹爪
-
-
-def auto_verify_and_reset(channel, out_dir, snap_count):
-    """抬升自检（木块是否跟随）→ 写 label.json → 松爪回 home。
-
-    The lift test is the only criterion that ever matched the real outcome:
-    image pose checks are defeated by the arm shadow, ID1 alone only says "closed
-    on something".  Held block: y_top barely changes; block left on the table:
-    y_top jumps 60-110 px.
-    """
-    before = channel.call({'cmd': 'features'})
-    print('  [auto] 抬升自检：ID3 -30', flush=True)
-    channel.call({'cmd': 'apply', 'deltas': {'3': -30}})
-    time.sleep(0.6)
-    after = channel.call({'cmd': 'features'})
-    y0, y1 = before.get('y_top'), after.get('y_top')
-    if y0 is None or y1 is None:
-        verdict, detail = None, f'特征不可用 before={before.get("status")} after={after.get("status")}'
-    else:
-        delta = y1 - y0
-        verdict = abs(delta) <= LIFT_DY_TOP
-        detail = f'y_top {y0}→{y1} (Δ{delta:+d})'
-    print(f'  [auto] 判定: {verdict}  {detail}', flush=True)
-    label = {'kind': 'dagger_episode', 'success': verdict,
-             'label_source': 'auto_lift_test', 'model': None,
-             'detail': detail, 'steps': snap_count,
-             'note': '全自动模式：策略驱动 + 停滞/阈值闭合 + 抬升自检'}
-    (out_dir / 'label.json').write_text(json.dumps(label, ensure_ascii=False, indent=1))
-    print('  [auto] 复位：松爪 + 回 home', flush=True)
-    channel.call({'cmd': 'open', 'to': 300, 'tolerance': 16})
-    move_to(channel, HOME_POSE, chunk=20, sink=None, tolerance=12)
-    return verdict
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -196,9 +160,7 @@ def main(argv=None):
     parser.add_argument('--sequence', default=None,
                         help='本位置的动作序列 md，用于显示抓取位和下一台阶的目标值')
     parser.add_argument('--auto', action='store_true',
-                        help='全自动：采纳策略、自动闭合、抬升自检、自动复位、自动打标签（人只看不用敲）')
-    parser.add_argument('--auto-close', action='store_true',
-                        help='连续两步没动且已在抓取位时自动闭合（策略 close 常年 0.4 到不了 0.5）')
+                        help='半自动：每步自动采纳策略动作（不用按回车），但**闭合必须你敲 c**')
     parser.add_argument('--steps-override-hint', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--tag', default='dagger')
     args = parser.parse_args(argv)
@@ -277,7 +239,8 @@ def main(argv=None):
                 action = {k: int(round(v)) for k, v in proposed.items() if abs(v) >= 1}
                 actor = 'policy'
                 if close_logit > 0.5:
-                    action['1'] = CLOSE_TO - int(val(record['axes'], 1))
+                    # 策略想闭合也不替你按——闭合永远由人决定，否则数据的终点不可信
+                    print('  （策略想闭合，但按规矩闭合必须你敲 c）')
             while action is None:
                 try:
                     text = input('  你的选择 > ').strip()
@@ -374,8 +337,6 @@ def main(argv=None):
                            'u': s_record['u'], 'v': s_record['v'], 'y_top': s_record['y_top'],
                            'w': s_record['w'], 's': s_record['s'],
                            'du': s_record['du'], 'dv': s_record['dv'], 'image': s_image})
-                    if args.auto:
-                        auto_verify_and_reset(channel, out_dir, snap_count=SNAP[0])
                     print()
                     break
                 print()
@@ -385,28 +346,8 @@ def main(argv=None):
                                  for a in ARM_AXES) <= 15
             if still_streak >= 2 and near:
                 print(f'  ⚠ 连续 {still_streak} 步基本没动，且已在抓取位附近'
-                      f'（策略 close={close_logit:+.2f} 到不了阈值）')
-                if args.auto_close or args.auto:
-                    want = CLOSE_TO
-                    print(f'  → 自动闭合（--auto-close），ID1 目标 {want}')
-                    reply = channel.call({'cmd': 'open', 'to': want, 'tolerance': 16})
-                    after = reply.get('after') or (read_axes(channel, quiet=True)[0])
-                    write({'ts': time.strftime('%H:%M:%S'), 'kind': 'action',
-                           'actor': 'auto_close',
-                           'action': {'1': want - int(after_arm['1'])},
-                           'realised': {'1': (int(after['1']) - int(after_arm['1'])) if after else 0},
-                           'before': after_arm, 'after': after, 'status': reply.get('status')})
-                    print(f'  [auto_close] ID1={None if not after else after["1"]}')
-                    s_record, s_image = snapshot(channel, out_dir)
-                    write({'ts': time.strftime('%H:%M:%S'), 'kind': 'snapshot',
-                           'tag': 'after_close', 'axes': s_record['axes'],
-                           'u': s_record['u'], 'v': s_record['v'], 'y_top': s_record['y_top'],
-                           'w': s_record['w'], 's': s_record['s'],
-                           'du': s_record['du'], 'dv': s_record['dv'], 'image': s_image})
-                    if args.auto:
-                        auto_verify_and_reset(channel, out_dir, snap_count=SNAP[0])
-                    break
-                print('  → 建议直接敲 c 闭合（或加 --auto-close 让我自动做）')
+                      f'（策略 close={close_logit:+.2f}）')
+                print('  → 抓不抓由你定：想抓就敲 c，不抓就继续调或 q 退出')
             last_action = {k: float(v) for k, v in written.items()}
             print()
 
