@@ -113,7 +113,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--model', default='data/bc_v1/model.pt')
-    parser.add_argument('--steps', type=int, default=12)
+    parser.add_argument('--steps', type=int, default=20)
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--start-pose', action='store_true',
                         help='先走到本位置示范的起点位形，再开始跑策略')
@@ -147,6 +147,7 @@ def main(argv=None):
         # goal instead; the goal keeps advancing until it is worth moving.
         goal = None
         last_action = {}
+        still_streak = 0
         for step in range(args.steps):
             record, features = snapshot(channel, step)
             deltas, close = predict(model, record, step, last_action)

@@ -29,4 +29,4 @@ echo "序列: $SEQ"
 echo "输出: $OUT"
 echo
 exec python3 "$HERE/dagger_collect.py" --model "$MODEL" --out-root "$OUT" \
-     --sequence "$SEQ" --steps 12
+     --sequence "$SEQ" --steps 20 --auto-close

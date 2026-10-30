@@ -172,9 +172,11 @@ def main(argv=None):
     parser.add_argument('--model', default='data/bc_v4/model.pt')
     parser.add_argument('--out-root', required=True,
                         help='会话目录，例如 .../位置3/采集_20261029')
-    parser.add_argument('--steps', type=int, default=12)
+    parser.add_argument('--steps', type=int, default=20)
     parser.add_argument('--sequence', default=None,
                         help='本位置的动作序列 md，用于显示抓取位和下一台阶的目标值')
+    parser.add_argument('--auto-close', action='store_true',
+                        help='连续两步没动且已在抓取位时自动闭合（策略 close 常年 0.4 到不了 0.5）')
     parser.add_argument('--tag', default='dagger')
     args = parser.parse_args(argv)
 
@@ -200,6 +202,7 @@ def main(argv=None):
 
     last_action = {}
     human_steps = 0
+    still_streak = 0
     with StepChannel() as channel:
         for step in range(args.steps):
             record, image = snapshot(channel, out_dir)
@@ -345,6 +348,32 @@ def main(argv=None):
                     print()
                     break
                 print()
+            moved = max((abs(int(realised.get(k, 0))) for k in written), default=0)
+            still_streak = still_streak + 1 if moved <= 2 else 0
+            near = poses and max(abs(int(val(poses[-1], a)) - int(val(after_arm, a)))
+                                 for a in ARM_AXES) <= 15
+            if still_streak >= 2 and near:
+                print(f'  ⚠ 连续 {still_streak} 步基本没动，且已在抓取位附近'
+                      f'（策略 close={close_logit:+.2f} 到不了阈值）')
+                if args.auto_close:
+                    want = CLOSE_TO
+                    print(f'  → 自动闭合（--auto-close），ID1 目标 {want}')
+                    reply = channel.call({'cmd': 'open', 'to': want, 'tolerance': 16})
+                    after = reply.get('after') or (read_axes(channel, quiet=True)[0])
+                    write({'ts': time.strftime('%H:%M:%S'), 'kind': 'action',
+                           'actor': 'auto_close',
+                           'action': {'1': want - int(after_arm['1'])},
+                           'realised': {'1': (int(after['1']) - int(after_arm['1'])) if after else 0},
+                           'before': after_arm, 'after': after, 'status': reply.get('status')})
+                    print(f'  [auto_close] ID1={None if not after else after["1"]}')
+                    s_record, s_image = snapshot(channel, out_dir)
+                    write({'ts': time.strftime('%H:%M:%S'), 'kind': 'snapshot',
+                           'tag': 'after_close', 'axes': s_record['axes'],
+                           'u': s_record['u'], 'v': s_record['v'], 'y_top': s_record['y_top'],
+                           'w': s_record['w'], 's': s_record['s'],
+                           'du': s_record['du'], 'dv': s_record['dv'], 'image': s_image})
+                    break
+                print('  → 建议直接敲 c 闭合（或加 --auto-close 让我自动做）')
             last_action = {k: float(v) for k, v in written.items()}
             print()
 
