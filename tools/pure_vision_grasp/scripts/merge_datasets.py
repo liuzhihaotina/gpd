@@ -38,7 +38,7 @@ import re
 from pathlib import Path
 
 POSITION = re.compile(r'^位置(\d+)$')
-SESSION = re.compile(r'^采集_(\d{8})$')
+SESSION = re.compile(r'^采集_(\d{8})(?:_.+)?$')   # 允许 采集_20261030_横向 这类带说明的会话名
 
 
 def collect(root):

@@ -43,7 +43,7 @@ from train_bc import AXES, DELTA_SCALE, Policy            # noqa: E402
 from train_cnn_policy import ImagePolicy                  # noqa: E402
 from img_dataset import CROP_TOP, OUT_H, OUT_W, encode    # noqa: E402
 
-ARM_AXES = ('3', '4', '5', '6')
+ARM_AXES = ('3', '4', '5', '6')   # default; checkpoints may declare their own
 OUT = Path('/ws/tools/pure_vision_grasp/data/policy_runs')
 
 
@@ -95,10 +95,13 @@ def load_model(path):
         return model
     import train_bc
     train_bc.OBS_DIM = int(blob.get('obs_dim', 11))
+    # checkpoints trained before ID2 joined the action space have 4+1 outputs
+    train_bc.OUT_DIM = blob['state_dict']['net.4.weight'].shape[0]
     model = Policy()
     model.load_state_dict(blob['state_dict'])
     model.eval()
     model.kind = 'mlp'
+    model.axes = tuple(blob.get('axes') or ARM_AXES)
     model.mode = blob.get('mode', 'delta')
     model.gain = float(blob.get('gain', 0.4))
     model.tol = blob.get('tol') or {'3': 10, '4': 12, '5': 15, '6': 10}
@@ -155,7 +158,8 @@ def predict_image(model, image, step_index, prev_action=None, pose=None):
     the image 20 px changed nothing).
     """
     import numpy as np
-    prev = [float((prev_action or {}).get(a, 0)) / 100.0 for a in ARM_AXES]
+    prev = [float((prev_action or {}).get(a, 0)) / 100.0
+            for a in getattr(model, 'axes', ARM_AXES)]
     dim = getattr(model, 'scalar_dim', 5)
     values = []
     if dim in (5, 9):
@@ -179,7 +183,8 @@ def predict_residual(model, image, step_index, prev_action, axes):
     steps asked -92 of the 141 pulse needed and the arm hovered 57 pulse high).
     """
     import numpy as np
-    prev = [float((prev_action or {}).get(a, 0)) / 100.0 for a in ARM_AXES]
+    prev = [float((prev_action or {}).get(a, 0)) / 100.0
+            for a in getattr(model, 'axes', ARM_AXES)]
     dim = getattr(model, 'scalar_dim', 4)
     values = prev + ([float((axes or {}).get(a, 0)) / 1000.0 for a in ARM_AXES]
                      if dim >= 8 else [])
@@ -204,12 +209,13 @@ def predict_residual(model, image, step_index, prev_action, axes):
 def predict(model, record, step_index, prev_action=None):
     obs = obs_vector(record, step_index)
     if getattr(model, 'wants_prev_action', False):
-        obs = obs + action_vector(prev_action)
+        obs = obs + action_vector(prev_action, getattr(model, 'axes', None))
     vector = torch.tensor(obs, dtype=torch.float32).unsqueeze(0)
     with torch.no_grad():
         out = model(vector)[0]
-    deltas = {axis: float(out[i]) * DELTA_SCALE for i, axis in enumerate(AXES)}
-    close = float(out[len(AXES)])
+    axes = list(getattr(model, 'axes', AXES))
+    deltas = {axis: float(out[i]) * DELTA_SCALE for i, axis in enumerate(axes)}
+    close = float(out[len(axes)])
     return deltas, close
 
 
@@ -228,6 +234,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     model = load_model(args.model)
+    axes = list(getattr(model, 'axes', ARM_AXES))
+    print(f'动作轴: {axes}')
     stamp = time.strftime('%Y%m%d_%H%M%S')
     run_dir = OUT / f'run_{stamp}'
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -266,8 +274,9 @@ def main(argv=None):
                 residual, close = predict_residual(model, image, step, last_action,
                                                    record['axes'])
                 gain = getattr(model, 'gain', 0.4)
-                deltas = {axis: residual[axis] * gain for axis in ARM_AXES}
-                arrived = all(abs(residual[axis]) <= model.tol[axis] for axis in ARM_AXES)
+                deltas = {axis: residual[axis] * gain for axis in residual}
+                arrived = all(abs(residual[axis]) <= model.tol.get(axis, 15)
+                              for axis in residual)
                 if arrived:
                     close = max(close, 1.0)
                 print(f'  剩余量: ' + '  '.join(f'ID{a}={residual[a]:+6.1f}' for a in ARM_AXES)
@@ -301,9 +310,9 @@ def main(argv=None):
                 break
 
             if goal is None:
-                goal = {int(axis): int(record['axes'][axis]) for axis in ARM_AXES}
+                goal = {int(axis): int(record['axes'][axis]) for axis in axes}
             target = {}
-            for axis in ARM_AXES:
+            for axis in axes:
                 goal[int(axis)] = max(0, min(1000, goal[int(axis)] + deltas[axis]))
                 target[int(axis)] = int(round(goal[int(axis)]))
             if args.dry_run:

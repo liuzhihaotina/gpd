@@ -45,8 +45,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from load_dataset import action_vector, load_episode  # noqa: E402
 
-AXES = ('3', '4', '5', '6')
+AXES = ('2', '3', '4', '5', '6')
 OBS_DIM = 11
+OUT_DIM = None      # 动作轴数 + 1（闭合）；旧 checkpoint 是 4+1，ID2 加入后是 5+1
 SIGN_TOL = 10.0        # 只有真实增量 ≥10 pulse 的动作才算进「方向判对率」
 DELTA_SCALE = 100.0
 
@@ -127,7 +128,7 @@ class Policy(nn.Module):
         self.net = nn.Sequential(
             nn.Linear(OBS_DIM, hidden), nn.ReLU(),
             nn.Linear(hidden, hidden), nn.ReLU(),
-            nn.Linear(hidden, len(AXES) + 1))
+            nn.Linear(hidden, OUT_DIM or (len(AXES) + 1)))
 
     def forward(self, x):
         return self.net(x)
@@ -363,6 +364,7 @@ def main(argv=None):
 
     torch.save({'state_dict': model.state_dict(), 'axes': list(AXES),
                 'obs_dim': OBS_DIM, 'delta_scale': DELTA_SCALE,
+                'axes': list(AXES),
                 'prev_action': bool(args.prev_action),
                 'relative_obs': bool(args.relative_obs), 'obs_keys': args.obs}, out / 'model.pt')
     report = {'session': str(args.session_dir) if not cross else

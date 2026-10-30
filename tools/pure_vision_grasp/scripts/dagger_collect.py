@@ -47,13 +47,16 @@ import torch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from load_dataset import action_vector, obs_vector           # noqa: E402
-from run_policy import ARM_AXES, load_model, predict, predict_image  # noqa: E402
+from run_policy import ARM_AXES as MODEL_AXES, load_model, predict, predict_image  # noqa: E402
+
+# 人可以直接指定的轴；ID2 在 2026-10-30 加入（横向偏差大时用它让两指与木块平行）
+ARM_AXES = ('2', '3', '4', '5', '6')
 from img_dataset import encode                               # noqa: E402
 from run_recorded_sequence import ID1_RANGE, ch_axes, move_to, pull, read_axes  # noqa: E402
 from step_client import StepChannel                          # noqa: E402
 
 CLOSE_TO = 530
-ENVELOPE = {'2': (140, 880), '3': (80, 250), '4': (740, 920), '5': (380, 650), '6': (300, 700)}
+ENVELOPE = {'2': (430, 570), '3': (80, 250), '4': (740, 920), '5': (380, 650), '6': (300, 700)}
 SNAP = [0]
 
 
@@ -238,7 +241,7 @@ def main(argv=None):
                     'du': record['du'], 'dv': record['dv'], 'image': image}
             write(snap)
             clamped = []
-            for axis in ARM_AXES:
+            for axis in MODEL_AXES:
                 low, high = ENVELOPE[axis]
                 current = int(val(record['axes'], int(axis)))
                 want = current + int(round(proposed[axis]))
@@ -268,9 +271,9 @@ def main(argv=None):
                     state = '夹爪还开着' if id1 < 430 else '夹爪已闭合'
                     print(f'  ★ 臂已在抓取位（最大差 {final_gap} pulse，{state}）'
                           f'→ 再微调也没用（小于死区），敲 c 闭合')
-            print(f'      策略建议 Δ3={proposed["3"]:+.1f} Δ4={proposed["4"]:+.1f} '
-                  f'Δ5={proposed["5"]:+.1f} Δ6={proposed["6"]:+.1f} '
-                  f'close={close_logit:+.2f}')
+            print('      策略建议 ' + '  '.join(
+                f'Δ{a}={proposed[a]:+.1f}' for a in MODEL_AXES if a in proposed)
+                + f'  close={close_logit:+.2f}')
 
             action = None
             if args.auto:
@@ -288,8 +291,8 @@ def main(argv=None):
                 except EOFError:
                     text = 'q'
                 if text in ('p', 'P'):
-                    print(f'      策略建议 Δ3={proposed["3"]:+.1f} Δ4={proposed["4"]:+.1f} '
-                          f'Δ5={proposed["5"]:+.1f} Δ6={proposed["6"]:+.1f}')
+                    print('      策略建议 ' + '  '.join(
+                        f'Δ{a}={proposed[a]:+.1f}' for a in MODEL_AXES if a in proposed))
                     continue
                 if text in ('q', 'Q'):
                     print('  已放弃本集')
@@ -336,7 +339,7 @@ def main(argv=None):
                 write({'ts': time.strftime('%H:%M:%S'), 'kind': 'action', 'actor': actor,
                        'action': {}, 'realised': {}, 'before': ch_axes(record['axes']),
                        'after': ch_axes(record['axes']), 'status': 'NO_MOVE'})
-                last_action = {k: 0 for k in ARM_AXES}
+                last_action = {k: 0 for k in MODEL_AXES}
                 print('  （不动）\n')
                 continue
 

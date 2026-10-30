@@ -30,7 +30,8 @@ from step_client import StepChannel  # noqa: E402
 PAIR = re.compile(r'id:\s*(\d+),\s*position:\s*(\d+)')
 WS = HERE.parents[1]
 ID1_RANGE = (250, 545)
-ENVELOPE = {'2': (140, 880), '3': (80, 250), '4': (740, 920), '5': (380, 650), '6': (300, 700)}
+ENVELOPE = {'2': (430, 570),  # ID2: 横向偏差大时要靠它让两指与木块平行
+            '3': (80, 250), '4': (740, 920), '5': (380, 650), '6': (300, 700)}
 
 
 def parse_poses(path):

@@ -50,10 +50,13 @@ def obs_vector(snapshot, step_index=0):
     return vec
 
 
-PREDICT_AXES = ('3', '4', '5', '6')
+# ID2 joins the action space on 2026-10-30: when the block sits far to one
+# side the wrist has to roll so the jaws close parallel to it, and with ID2
+# pinned at 500 that correction was simply impossible to learn.
+PREDICT_AXES = ('2', '3', '4', '5', '6')
 
 
-def action_vector(action):
+def action_vector(action, axes=None):
     """Previous action as observation: Δ3..Δ6 (÷100) plus a close flag.
 
     Without this the policy cannot tell "I asked for -40 and nothing moved" from
@@ -61,7 +64,7 @@ def action_vector(action):
     then escalates (observed 2026-10-29 22:59: -40 → -50 → -77 → -146).
     """
     action = action or {}
-    return [float(action.get(axis, 0)) / 100.0 for axis in PREDICT_AXES] + \
+    return [float(action.get(axis, 0)) / 100.0 for axis in (axes or PREDICT_AXES)] + \
            [1.0 if '1' in action else 0.0]
 
 

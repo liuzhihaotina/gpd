@@ -14,7 +14,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT="$HERE/.."
 STEPS="${1:-14}"
 OUT="$ROOT/data/抓取红木块序列集合/位置3/采集_20261030_横向"
-MODEL="$ROOT/data/bc_v11/model.pt"
+MODEL="${MODEL:-$ROOT/data/bc_v13/model.pt}"   # v13 = 加入 ID2 后的模型
 mkdir -p "$OUT"
 
 read -r U W AXES < <(cd "$ROOT" && timeout 180 python3 - <<'PY'
@@ -71,6 +71,7 @@ if ws and w:
 PY
 
 echo
-echo "输入：回车=采纳策略   k=全不动   c=闭合   q=退出   例如 6=505（绝对值）"
+echo "输入：回车=采纳策略   k=全不动   c=闭合   q=退出   例如 6=505 或 2=520（绝对值）"
+echo "提示：木块偏一侧时两指可能不平行 → 用 2=xxx 转腕部让两指与木块对齐（安全区间 430–570）"
 exec python3 "$HERE/dagger_collect.py" --model "$MODEL" --out-root "$OUT" \
      --steps "$STEPS" --tag "u$(printf '%.0f' "$U")"
