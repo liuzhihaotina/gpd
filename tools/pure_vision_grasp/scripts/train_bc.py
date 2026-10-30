@@ -74,6 +74,29 @@ def episode_dirs(session_dir):
             if entry['bucket'] == 'episodes']
 
 
+NAMES = {'u': 0, 'y_top': 1, 'w': 2, 'du': 3, 'dv': 4, 's': 5}
+
+
+def transform(obs, step, *, drop_step=False, image_only=False,
+              with_prev_action=False, relative=False, obs_keys=None):
+    """One place that decides what the policy sees; used by training and by drift."""
+    obs = list(obs)
+    if drop_step:
+        obs = obs[:-1]
+    if image_only:
+        obs = obs[:6]
+    if relative:
+        obs = [obs[3], obs[4], obs[2], obs[5]]
+    if obs_keys:
+        picked = [obs[NAMES[k]] for k in obs_keys if k in NAMES]
+        picked += obs[6:10] if 'pose' in obs_keys else []
+        picked += [obs[10]] if 'step' in obs_keys else []
+        obs = picked
+    if with_prev_action:
+        obs = obs + action_vector(step.get('prev_action'))
+    return obs
+
+
 def build(dirs, drop_step=False, image_only=False, with_prev_action=False,
           relative=False, obs_keys=None):
     """Return X, Y, groups where Y = [Δ3, Δ4, Δ5, Δ6, close]."""
@@ -86,25 +109,9 @@ def build(dirs, drop_step=False, image_only=False, with_prev_action=False,
             action = step['action'] or {}
             delta = [float(action.get(axis, 0)) / DELTA_SCALE for axis in AXES]
             close = 1.0 if '1' in action else 0.0
-            obs = step['obs']
-            if drop_step:
-                obs = obs[:-1]          # 去掉 step/40
-            if image_only:
-                obs = obs[:6]           # 只留图像特征（u,y_top,w,du,dv,s），去掉位形
-            if obs_keys:
-                keys = obs_keys
-                names = {'u': 0, 'y_top': 1, 'w': 2, 'du': 3, 'dv': 4, 's': 5}
-                picked = [obs[names[k]] for k in keys if k in names]
-                picked += obs[6:10] if 'pose' in keys else []
-                picked += [obs[10]] if 'step' in keys else []
-                obs = picked
-            if relative:
-                # 位置不变特征：只留「木块相对指尖」的量和尺度，丢掉绝对 u/y_top 与位形。
-                # 绝对量会把三个位置变成三个独立簇，换个位置就落到簇外，
-                # 模型只能插值出「既深又偏前」的四不像动作（2026-10-30 实测）。
-                obs = [obs[3], obs[4], obs[2], obs[5]]        # du, dv, w, s
-            if with_prev_action:
-                obs = list(obs) + action_vector(step.get('prev_action'))
+            obs = transform(step['obs'], step, drop_step=drop_step,
+                            image_only=image_only, with_prev_action=with_prev_action,
+                            relative=relative, obs_keys=obs_keys)
             rows.append((obs, delta + [close], episode_id))
     X = torch.tensor([row[0] for row in rows], dtype=torch.float32)
     global OBS_DIM
@@ -183,7 +190,7 @@ def baseline(X, Y, X_val, Y_val):
             'signed_samples': signed}
 
 
-def episode_drift(model, dirs, with_prev_action=False):
+def episode_drift(model, dirs, with_prev_action=False, relative=False, obs_keys=None):
     """Sum the policy's own deltas along each episode vs the demonstrated sum.
 
     A per-step MAE can look fine while the errors all point the same way; what
@@ -196,8 +203,9 @@ def episode_drift(model, dirs, with_prev_action=False):
             episode = load_episode(path)
             if not episode['transitions']:
                 continue
-            rows = [list(step['obs']) + (action_vector(step.get('prev_action'))
-                                          if with_prev_action else [])
+            rows = [transform(step['obs'], step,
+                              with_prev_action=with_prev_action,
+                              relative=relative, obs_keys=obs_keys)
                     for step in episode['transitions']]
             obs = torch.tensor(rows, dtype=torch.float32)
             pred = model(obs)[:, :len(AXES)] * DELTA_SCALE
@@ -330,8 +338,8 @@ def main(argv=None):
     print('== 基线（恒预测训练均值）==')
     print(json.dumps(floor, ensure_ascii=False))
     drift = episode_drift(model, val_dirs, with_prev_action=args.prev_action,
-                relative=args.relative_obs,
-                obs_keys=(args.obs.split(',') if args.obs else None))
+                          relative=args.relative_obs,
+                          obs_keys=(args.obs.split(',') if args.obs else None))
     print('== 验证集终点漂移（累加策略输出 vs 示范总和，pulse）==')
     print(json.dumps(drift, ensure_ascii=False))
 
