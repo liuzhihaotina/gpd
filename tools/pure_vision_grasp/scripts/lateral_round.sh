@@ -61,11 +61,13 @@ else:
 ws = [x for _, x in seen if x]
 if ws and w:
     mid = statistics.median(ws)
-    if abs(w - mid) > 12:
-        print(f'  !! 深度变了：本集 w={w:.0f}，已有中位 {mid:.0f}。'
-              f'深度泛化是另一个未解决的问题，这轮请保持木块离底座的距离不变。')
+    shift = (w - mid) * -1.9          # 实测 ID5 = 460 - 1.9*(w-138)
+    if abs(w - mid) > 18:
+        print(f'  !! 深度偏得太多：本集 w={w:.0f}，已有中位 {mid:.0f}（相当于抓取位 ID5 差 {shift:+.0f} pulse）。'
+              f'把木块往底座方向挪 1–2 cm 再采。')
     else:
-        print(f'  深度与已有数据一致（w={w:.0f} vs 中位 {mid:.0f}）✓')
+        print(f'  深度 w={w:.0f} vs 中位 {mid:.0f}：可接受（约 ID5 {shift:+.0f} pulse，'
+              f'你现场纠正深度即可，这反而让模型学到"深度也看图像"）')
 PY
 
 echo
