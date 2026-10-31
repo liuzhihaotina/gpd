@@ -45,7 +45,9 @@ from step_client import StepChannel                           # noqa: E402
 OUT = Path('/ws/tools/pure_vision_grasp/data/probe_runs')
 OPEN_TO, CLOSE_TO = 300, 530
 GRIPPED_MAX = 509          # <= this means the jaws met an object
-DESCENT = 12               # pulse per probe step
+# 每次探针之间下降多少。ID5 的死区实测 15-25 pulse，用 12 时请求被跳过、深度原地不动
+# （2026-10-31 实测 4 次探针 ID5 一直是 469），必须大于死区。
+DESCENT = 25
 
 
 def targets_from(u0, w0):
