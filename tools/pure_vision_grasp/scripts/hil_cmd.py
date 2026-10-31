@@ -49,13 +49,14 @@ LOCK = Path('/tmp/hil_step_locked')
 IMAGE = Path('/tmp/hil_live.png')
 HOME = {'1': 300, '2': 500, '3': 113, '4': 830, '5': 595, '6': 500}
 
+# 与 run_recorded_sequence.ENVELOPE 保持一致：/ws/docs/舵机值变化参考.md 的机械极限，向内留 5 pulse
 ENVELOPE = {
-    '1': (240, 560),
-    '2': (140, 880),
-    '3': (80, 250),
-    '4': (740, 920),
-    '5': (380, 650),
-    '6': (300, 700),
+    '1': (165, 655),
+    '2': (145, 875),
+    '3': (145, 855),
+    '4': (135, 865),
+    '5': (135, 875),
+    '6': (125, 875),
 }
 NEAR_W = 170          # block wider than this => camera is in the near field
 NEAR_ID4_STEP = 6     # never take a bigger ID4 bite in the near field
