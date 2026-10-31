@@ -229,10 +229,6 @@ def main(argv=None):
                         help='先走到本位置示范的起点位形，再开始跑策略')
     parser.add_argument('--position', default=None,
                         help='配合 --start-pose，如 位置3')
-    parser.add_argument('--max-step', type=float, default=40.0,
-                        help='单步单轴最大 pulse。2026-10-31 实测 v15 在自相矛盾的观测上'
-                             '一步给出 Δ5=−126 直接压到桌面；这里只限幅、不反向，'
-                             '所以不会出现"限幅把命令变成后退"的问题')
     parser.add_argument('--close-at', type=float, default=0.5,
                         help='close when the model close logit exceeds this')
     args = parser.parse_args(argv)
@@ -289,22 +285,6 @@ def main(argv=None):
                 deltas, close = predict_image(model, image, step, last_action)
             else:
                 deltas, close = predict(model, record, step, last_action)
-            raw = dict(deltas)
-            capped = {axis: max(-args.max_step, min(args.max_step, v)) for axis, v in deltas.items()}
-            if capped != {k: v for k, v in deltas.items()}:
-                print('  限幅：' + '  '.join(f'{a}:{deltas[a]:+.0f}→{capped[a]:+.0f}'
-                                              for a in deltas if capped[a] != deltas[a]))
-            out_of_distribution = sum(1 for a in deltas if abs(deltas[a]) > 2 * args.max_step)
-            if out_of_distribution:
-                still_streak += 1
-            else:
-                still_streak = 0
-            if still_streak >= 3:
-                print('  !! 连续 3 步预测幅度超过限幅的 2 倍，观测超出训练分布，中止本集')
-                log.write(json.dumps({'step': step, 'aborted': 'out_of_distribution'},
-                                     ensure_ascii=False) + '\n')
-                break
-            deltas = capped
             last_action = dict(deltas)
             if close > args.close_at:
                 last_action = dict(deltas, **{'1': 1})
