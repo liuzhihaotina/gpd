@@ -86,6 +86,30 @@ def main(argv=None):
         f = channel.call({'cmd': 'features'})
         print(f'对位后 3={axes["3"]} 4={axes["4"]} 5={axes["5"]} 6={axes["6"]}  u={f.get("u")} w={f.get("w")}', flush=True)
 
+        # 前后方向闭环：dv = 木块中心相对指尖中点的纵向像素差。
+        # 成功集的抓取位 dv 在 21–51，这里瞄 30。dv/dID3 ≈ 1.6–2.0 px/pulse。
+        # 没有这一步时 2026-10-31 实测 dv=114：夹爪停在木块前方，连闭 5 次全空夹。
+        for round_ in range(8):
+            f = channel.call({'cmd': 'features'})
+            dv = f.get('dv')
+            if dv is None:
+                print('  dv 读不到，跳过前后闭环'); break
+            axes = read_axes(channel)[0]
+            err = dv - 30
+            if abs(err) <= 20:
+                print(f'  前后已到位 dv={dv:.0f}（目标 30±20）', flush=True)
+                break
+            step = int(round(err / 1.8 * 0.8))      # 0.8 的增益，避免来回
+            step = max(-40, min(40, step))
+            target = {'3': int(axes['3']) + step}
+            print(f'  dv={dv:.0f} → ID3 {axes["3"]}{step:+d}', flush=True)
+            status = move_to(channel, target, chunk=20, sink=None, tolerance=4)
+            if status == 'BUS_SILENT':
+                break
+        axes = read_axes(channel)[0]
+        f = channel.call({'cmd': 'features'})
+        print(f'前后闭环后 3={axes["3"]} dv={f.get("dv")} u={f.get("u")} w={f.get("w")}', flush=True)
+
         # 先降到最近距离附近，避免在半空就开始闭爪
         for _ in range(12):
             f = channel.call({'cmd': 'features'})
