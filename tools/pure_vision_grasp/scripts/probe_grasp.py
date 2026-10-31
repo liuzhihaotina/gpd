@@ -125,6 +125,12 @@ def main(argv=None):
         f = channel.call({'cmd': 'features'})
         print(f'前后闭环后 3={axes["3"]} dv={f.get("dv")} u={f.get("u")} w={f.get("w")}', flush=True)
 
+        # 对位后如果看不到木块，说明夹爪根本不在木块上方 —— 这时闭爪只会空夹，
+        # 继续下降只会压桌面。直接退出（2026-10-31 实测对位后 u/w 全为 None，仍闭了 4 次）。
+        if f.get('u') is None or f.get('w') is None:
+            raise SystemExit('对位后看不到木块：夹爪不在木块上方，停止。'
+                             '先确认木块位置，或降低 --pre-w 重试。')
+
         # 先降到最近距离附近，避免在半空就开始闭爪
         for _ in range(12):
             f = channel.call({'cmd': 'features'})
