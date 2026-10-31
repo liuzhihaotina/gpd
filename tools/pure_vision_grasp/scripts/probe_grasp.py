@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Grasp by probing with the gripper instead of estimating depth from the camera.
+
+Why this exists
+---------------
+Four attempts to decide "how deep is deep enough" from the wrist camera failed on
+2026-10-30/31: the width `w` saturates, `dv` breaks once the fingertips fill the
+frame, and the learned models either under-shoot (hover, empty close) or
+over-shoot (126 pulse in one step, straight into the table).  A monocular camera
+looking straight down at the object it is about to touch simply does not resolve
+the last centimetre.
+
+What the literature does instead (Agent Reach search, 2026-10-31): Robotiq's own
+grippers detect an object from **position and force feedback, no tactile sensor**,
+and "contact from motor current" work shows joint positions alone can reveal
+whether something is between the jaws.  We have no current sensor, but we do have
+the gripper position `ID1`, and in this project it separates cleanly:
+
+    ID1 503-508  -> closed on the object      (every successful episode)
+    ID1 513-516  -> closed on nothing         (every empty close)
+
+So depth becomes a binary search instead of a prediction: descend a fixed
+12 pulse, close, read ID1; if empty, open, descend again.  Worst case is 5 probes
+= 60 pulse of extra travel, versus the 110 pulse overshoot that hit the table.
+
+Usage
+-----
+    python3 scripts/probe_grasp.py --dry-run
+    python3 scripts/probe_grasp.py                 # stop after a gripped probe
+    python3 scripts/probe_grasp.py --lift 40       # also lift ID3 by 40 to verify
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from run_recorded_sequence import move_to, read_axes          # noqa: E402
+from step_client import StepChannel                           # noqa: E402
+
+OUT = Path('/ws/tools/pure_vision_grasp/data/probe_runs')
+OPEN_TO, CLOSE_TO = 300, 530
+GRIPPED_MAX = 509          # <= this means the jaws met an object
+DESCENT = 12               # pulse per probe step
+
+
+def targets_from(u0, w0):
+    return {'3': round(237 - 0.009 * u0), '4': 856,
+            '5': round(519 - 0.730 * w0), '6': round(710 - 0.590 * u0)}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--probes', type=int, default=5)
+    parser.add_argument('--lift', type=int, default=0)
+    parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--pre-w', type=float, default=140,
+                        help='先降到 w 到这个值再开始探针（避免从高空一路闭爪）')
+    args = parser.parse_args(argv)
+
+    run_dir = OUT / time.strftime('probe_%Y%m%d_%H%M%S')
+    run_dir.mkdir(parents=True, exist_ok=True)
+    log = (run_dir / 'steps.jsonl').open('a')
+
+    with StepChannel() as channel:
+        f = channel.call({'cmd': 'features'})
+        axes, why = read_axes(channel)
+        if axes is None:
+            raise SystemExit('bus_silent:' + str(why))
+        u0, w0 = f.get('u'), f.get('w')
+        if u0 is None or w0 is None:
+            raise SystemExit('看不到木块（u/w 为 None）')
+        goal = targets_from(u0, w0)
+        print(f'起点 u={u0:.1f} w={w0:.0f}  位形 {axes}')
+        print('横向/高度目标: ' + '  '.join(f'{k}={v}' for k, v in goal.items()), flush=True)
+        if args.dry_run:
+            print('(dry-run) 不动作'); return 0
+
+        move_to(channel, {int(k): v for k, v in goal.items()}, chunk=20, sink=None, tolerance=6)
+        axes = read_axes(channel)[0]
+        f = channel.call({'cmd': 'features'})
+        print(f'对位后 3={axes["3"]} 4={axes["4"]} 5={axes["5"]} 6={axes["6"]}  u={f.get("u")} w={f.get("w")}', flush=True)
+
+        # 先降到最近距离附近，避免在半空就开始闭爪
+        for _ in range(12):
+            f = channel.call({'cmd': 'features'})
+            w = f.get('w') or 0
+            if w >= args.pre_w:
+                break
+            axes = read_axes(channel)[0]
+            move_to(channel, {'5': int(axes['5']) - 15}, chunk=15, sink=None, tolerance=6)
+        print(f'进入探针阶段 w={f.get("w")}  ID5={read_axes(channel)[0]["5"]}', flush=True)
+
+        for probe in range(1, args.probes + 1):
+            reply = channel.call({'cmd': 'open', 'to': CLOSE_TO, 'tolerance': 16})
+            id1 = (reply.get('after') or {}).get('1')
+            axes = read_axes(channel)[0]
+            f = channel.call({'cmd': 'features'})
+            row = {'probe': probe, 'id1': id1, 'axes': axes, 'w': f.get('w'), 'u': f.get('u')}
+            log.write(json.dumps(row, ensure_ascii=False) + '\n')
+            print(f'探针 {probe}: 闭爪 ID1={id1}  ID5={axes["5"]}  w={f.get("w")}  '
+                  + ('→ 夹到物体' if id1 is not None and id1 <= GRIPPED_MAX else '→ 空夹'), flush=True)
+            if id1 is not None and id1 <= GRIPPED_MAX:
+                if args.lift:
+                    print(f'抬升验证：ID3 −{args.lift}')
+                    move_to(channel, {'3': int(axes['3']) - args.lift}, chunk=15, sink=None, tolerance=6)
+                    after = read_axes(channel)[0]
+                    f2 = channel.call({'cmd': 'features'})
+                    print(f'  抬升后 ID3={after["3"]}  y_top={f2.get("y_top")}（跟着动 = 抓到）')
+                print('结束：夹住了')
+                return 0
+            # 空夹：张开，再降 12 pulse 继续探
+            channel.call({'cmd': 'open', 'to': OPEN_TO, 'tolerance': 16})
+            move_to(channel, {'5': int(axes['5']) - DESCENT}, chunk=DESCENT, sink=None, tolerance=6)
+        print('探针用尽仍未夹到 —— 停下，交给人')
+    return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
