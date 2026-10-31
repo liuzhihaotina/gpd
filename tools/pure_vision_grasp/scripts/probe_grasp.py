@@ -70,6 +70,10 @@ def main(argv=None):
                         help='深度下限。手动对位实测 ID5=413，历史成功集最深 426')
     parser.add_argument('--min-id5-start', type=int, default=520,
                         help='起点 ID5 必须高于这个值，防止拿失败后的位形当起点')
+    parser.add_argument('--id2', type=int, default=None,
+                        help='腕部转角（绝对值）。木块转过 θ°，用 500 + 380*θ/90；'
+                             '500=0°、563=15°、627=30°、437=-15°、373=-30°。'
+                             '不转会导致指尖抓在棱边上（2026-10-31 实测左指抓棱边）')
     parser.add_argument('--pre-w', type=float, default=140,
                         help='先降到 w 到这个值再开始探针（避免从高空一路闭爪）')
     args = parser.parse_args(argv)
@@ -100,6 +104,10 @@ def main(argv=None):
         if args.dry_run:
             print('(dry-run) 不动作'); return 0
 
+        # ID2 必须在高处转：贴到木块高度再转腕，两指会扫过木块把它推走
+        if args.id2 is not None:
+            print(f'先转 ID2 → {args.id2}（{ (args.id2-500)*90/380:+.0f}°）', flush=True)
+            move_to(channel, {'2': args.id2}, chunk=15, sink=None, tolerance=6)
         move_to(channel, {int(k): v for k, v in goal.items()}, chunk=20, sink=None, tolerance=6)
         axes = read_axes(channel)[0]
         f = channel.call({'cmd': 'features'})
