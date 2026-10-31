@@ -56,7 +56,8 @@ from run_recorded_sequence import ID1_RANGE, ch_axes, move_to, pull, read_axes  
 from step_client import StepChannel                          # noqa: E402
 
 CLOSE_TO = 530
-ENVELOPE = {'2': (430, 570), '3': (80, 250), '4': (740, 920), '5': (380, 650), '6': (300, 700)}
+ENVELOPE = {'2': (300, 700),  # 500=水平, 380 pulse=90°
+            '3': (80, 250), '4': (740, 920), '5': (380, 650), '6': (300, 700)}
 SNAP = [0]
 
 

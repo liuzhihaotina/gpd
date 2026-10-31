@@ -72,6 +72,6 @@ PY
 
 echo
 echo "输入：回车=采纳策略   k=全不动   c=闭合   q=退出   例如 6=505 或 2=520（绝对值）"
-echo "提示：木块偏一侧时两指可能不平行 → 用 2=xxx 转腕部让两指与木块对齐（安全区间 430–570）"
+echo "提示：木块偏一侧时两指可能不平行 → 用 2=xxx 转腕部让两指与木块对齐（安全区间 300–700，500=水平，±47°）"
 exec python3 "$HERE/dagger_collect.py" --model "$MODEL" --out-root "$OUT" \
      --steps "$STEPS" --tag "u$(printf '%.0f' "$U")"
