@@ -163,6 +163,7 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
     * ID1 is only commanded once every other axis is either arrived or stuck, so
       the gripper still closes even when an arm axis sits a few pulses off.
     """
+    pose = {str(k): v for k, v in pose.items()}      # 调用方有时用 int 键，统一成字符串
     last = 'ALREADY_THERE'
     stuck = set()
     # 死区不是「卡死」：舵机带负载时会忽略小指令（实测 ID5 请求 -20 走 0，
@@ -178,7 +179,7 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
         need = {}
         skipped = []
         for sid in pose:
-            diff = int(pose[sid]) - int(axes[str(sid)])
+            diff = int(pose[str(sid)]) - int(axes[str(sid)])
             if str(sid) in stuck:
                 continue
             tol = tol_for(sid, tolerance, id1_tolerance)
@@ -193,7 +194,7 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             return last
 
         if all(str(sid) == '1' for sid in need):
-            want = max(ID1_RANGE[0], min(ID1_RANGE[1], int(pose[1])))
+            want = max(ID1_RANGE[0], min(ID1_RANGE[1], int(pose['1'])))
             before_open = ch_axes(axes)
             reply = channel.call({'cmd': 'open', 'to': want, 'tolerance': id1_tolerance})
             last = reply['status']
@@ -244,11 +245,12 @@ def move_to(channel, pose, tolerance=8, chunk=20, sink=None,
             # 动作已经发出去了，但读不回来：既不能算 realised，也不能假装成功
             print(f'  bus_silent after apply: {why}', flush=True)
             return 'BUS_SILENT'
-        realised = {s: after[s] - int(axes[s]) for s in chunked}
+        after = {str(k): v for k, v in after.items()}      # 键类型不统一，统一成字符串
+        realised = {s: after[str(s)] - int(axes[str(s)]) for s in chunked}
         if sink:
             sink(dict(chunked), realised, reply, before_apply)
         for sid, value in chunked.items():
-            remaining = int(pose[int(sid)]) - int(after[sid])
+            remaining = int(pose[str(sid)]) - int(after[str(sid)])
             if remaining and (remaining > 0) != (value > 0):
                 overshot.add(str(sid))
             if abs(realised[sid]) < deadband and abs(value) >= deadband:
@@ -331,9 +333,9 @@ def main(argv=None):
                     write_row({'ts': time.strftime('%H:%M:%S'), 'kind': 'bus_silent',
                                'stage': 'pose0_check', 'reason': why})
                     break
-                worst = max(abs(int(axes[str(sid)]) - int(pose[sid])) for sid in pose)
-                id1_gap = abs(int(axes['1']) - int(pose[1]))
-                rest = max(abs(int(axes[str(sid)]) - int(pose[sid]))
+                worst = max(abs(int(axes[str(sid)]) - int(pose[str(sid)])) for sid in pose)
+                id1_gap = abs(int(axes['1']) - int(pose['1']))
+                rest = max(abs(int(axes[str(sid)]) - int(pose[str(sid)]))
                            for sid in pose if sid != 1)
                 if rest <= args.home_tol and id1_gap <= args.home_tol_id1:
                     print(f'pose 0 skipped: already home (worst={worst}, id1={id1_gap})',

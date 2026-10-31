@@ -59,6 +59,10 @@ def main(argv=None):
     parser.add_argument('--probes', type=int, default=5)
     parser.add_argument('--lift', type=int, default=0)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--min-id5', type=int, default=420,
+                        help='深度下限。历史成功集最深 426，低于 420 基本就是压桌面')
+    parser.add_argument('--min-id5-start', type=int, default=520,
+                        help='起点 ID5 必须高于这个值，防止拿失败后的位形当起点')
     parser.add_argument('--pre-w', type=float, default=140,
                         help='先降到 w 到这个值再开始探针（避免从高空一路闭爪）')
     args = parser.parse_args(argv)
@@ -75,7 +79,15 @@ def main(argv=None):
         u0, w0 = f.get('u'), f.get('w')
         if u0 is None or w0 is None:
             raise SystemExit('看不到木块（u/w 为 None）')
+
+        # 起点闸门：公式假设从 home 起步（那时 w≈100、ID5≈595）。
+        # 2026-10-31 用上一次失败留下的位形（w=271、ID5=333）当起点，
+        # 目标被算成 ID5=321，直接把夹爪压进桌面。
+        if w0 > 150 or int(axes['5']) < int(args.min_id5_start):
+            raise SystemExit(f'起点不对：w={w0:.0f}（应 ≤150）、ID5={axes["5"]}（应 ≥{args.min_id5_start}）。'
+                             f'先把机械臂回 home 再跑。')
         goal = targets_from(u0, w0)
+        goal['5'] = max(goal['5'], args.min_id5)      # 对位阶段也不许低于深度下限
         print(f'起点 u={u0:.1f} w={w0:.0f}  位形 {axes}')
         print('横向/高度目标: ' + '  '.join(f'{k}={v}' for k, v in goal.items()), flush=True)
         if args.dry_run:
@@ -92,6 +104,9 @@ def main(argv=None):
         for round_ in range(8):
             f = channel.call({'cmd': 'features'})
             dv = f.get('dv')
+            if (f.get('w') or 0) >= 150:
+                print(f'  w={f.get("w")} 已近距，停止用 ID3 调 dv（避免继续下压）', flush=True)
+                break
             if dv is None:
                 print('  dv 读不到，跳过前后闭环'); break
             axes = read_axes(channel)[0]
@@ -100,7 +115,7 @@ def main(argv=None):
                 print(f'  前后已到位 dv={dv:.0f}（目标 30±20）', flush=True)
                 break
             step = int(round(err / 1.8 * 0.8))      # 0.8 的增益，避免来回
-            step = max(-40, min(40, step))
+            step = max(-20, min(20, step))
             target = {'3': int(axes['3']) + step}
             print(f'  dv={dv:.0f} → ID3 {axes["3"]}{step:+d}', flush=True)
             status = move_to(channel, target, chunk=20, sink=None, tolerance=4)
@@ -117,7 +132,11 @@ def main(argv=None):
             if w >= args.pre_w:
                 break
             axes = read_axes(channel)[0]
-            move_to(channel, {'5': int(axes['5']) - 15}, chunk=15, sink=None, tolerance=6)
+            goal5 = int(axes['5']) - 15
+            if goal5 < args.min_id5:
+                print(f'  已到深度下限 ID5={axes["5"]}（下限 {args.min_id5}），不再下压', flush=True)
+                break
+            move_to(channel, {'5': goal5}, chunk=15, sink=None, tolerance=6)
         print(f'进入探针阶段 w={f.get("w")}  ID5={read_axes(channel)[0]["5"]}', flush=True)
 
         for probe in range(1, args.probes + 1):
@@ -140,7 +159,11 @@ def main(argv=None):
                 return 0
             # 空夹：张开，再降 12 pulse 继续探
             channel.call({'cmd': 'open', 'to': OPEN_TO, 'tolerance': 16})
-            move_to(channel, {'5': int(axes['5']) - DESCENT}, chunk=DESCENT, sink=None, tolerance=6)
+            next5 = int(axes['5']) - DESCENT
+            if next5 < args.min_id5:
+                print(f'  已到深度下限 ID5={axes["5"]}，停止探针', flush=True)
+                break
+            move_to(channel, {'5': next5}, chunk=DESCENT, sink=None, tolerance=6)
         print('探针用尽仍未夹到 —— 停下，交给人')
     return 1
 
