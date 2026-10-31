@@ -49,7 +49,12 @@ DESCENT = 12               # pulse per probe step
 
 
 def targets_from(u0, w0):
-    return {'3': round(237 - 0.009 * u0), '4': 856,
+    """Ground truth from three manual alignments on 2026-10-31 (data/ground_truth):
+    the aligned pose was ID3 273-274 in all three, independent of lateral offset and
+    of ID2, while ID6 followed 710 - 0.590*u (measured 536 where the law predicted
+    541).  The older ID3 formula (237 - 0.009*u ~ 234) was 39 pulse too low and left
+    the jaws in front of the block."""
+    return {'3': 273, '4': 856,
             '5': round(519 - 0.730 * w0), '6': round(710 - 0.590 * u0)}
 
 
@@ -59,8 +64,8 @@ def main(argv=None):
     parser.add_argument('--probes', type=int, default=5)
     parser.add_argument('--lift', type=int, default=0)
     parser.add_argument('--dry-run', action='store_true')
-    parser.add_argument('--min-id5', type=int, default=420,
-                        help='深度下限。历史成功集最深 426，低于 420 基本就是压桌面')
+    parser.add_argument('--min-id5', type=int, default=405,
+                        help='深度下限。手动对位实测 ID5=413，历史成功集最深 426')
     parser.add_argument('--min-id5-start', type=int, default=520,
                         help='起点 ID5 必须高于这个值，防止拿失败后的位形当起点')
     parser.add_argument('--pre-w', type=float, default=140,
