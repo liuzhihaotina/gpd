@@ -142,9 +142,20 @@ def next_waypoint(poses, axes):
     return best[0], best[1]
 
 
+def id2_angle(value):
+    """ID2 in degrees.  From the calibration table: 500 = level, 380 pulse = 90°,
+    positive = clockwise seen from above."""
+    return (float(value) - 500) * 90.0 / 380.0
+
+
 def show_pose(axes, label, tail=''):
-    body = '  '.join(f'{k}={val(axes, k)}' for k in (1, 2, 3, 4, 5, 6))
-    print(f'  {label}  {body}{tail}')
+    parts = []
+    for k in (1, 2, 3, 4, 5, 6):
+        text = f'{k}={val(axes, k)}'
+        if k == 2:
+            text += f'({id2_angle(val(axes, 2)):+.0f}°)'
+        parts.append(text)
+    print(f'  {label}  ' + '  '.join(parts) + tail)
 
 
 def show_gap_inline(axes, goal):
@@ -275,6 +286,10 @@ def main(argv=None):
             print('      策略建议 ' + '  '.join(
                 f'Δ{a}={proposed[a]:+.1f}' for a in MODEL_AXES if a in proposed)
                 + f'  close={close_logit:+.2f}')
+            if '2' in proposed and abs(proposed['2']) >= 8:
+                now = val(record['axes'], 2)
+                print(f'      ID2 现在 {now}（{id2_angle(now):+.0f}°）→ 建议转到 '
+                      f'{int(round(now + proposed["2"]))}（{id2_angle(now + proposed["2"]):+.0f}°）')
 
             action = None
             if args.auto:
