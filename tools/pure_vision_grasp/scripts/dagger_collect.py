@@ -52,12 +52,12 @@ from run_policy import ARM_AXES as MODEL_AXES, load_model, predict, predict_imag
 # 人可以直接指定的轴；ID2 在 2026-10-30 加入（横向偏差大时用它让两指与木块平行）
 ARM_AXES = ('2', '3', '4', '5', '6')
 from img_dataset import encode                               # noqa: E402
-from run_recorded_sequence import ID1_RANGE, ch_axes, move_to, pull, read_axes  # noqa: E402
+from run_recorded_sequence import (ENVELOPE, ID1_RANGE, ch_axes, move_to,  # noqa: E402
+                                   pull, read_axes)
 from step_client import StepChannel                          # noqa: E402
 
 CLOSE_TO = 530
-ENVELOPE = {'2': (300, 700),  # 500=水平, 380 pulse=90°
-            '3': (80, 250), '4': (740, 920), '5': (380, 650), '6': (300, 700)}
+from run_recorded_sequence import ENVELOPE  # noqa: E402  包络只在一处定义
 SNAP = [0]
 
 
