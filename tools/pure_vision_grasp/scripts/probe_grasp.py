@@ -50,6 +50,35 @@ GRIPPED_MAX = 509          # <= this means the jaws met an object
 DESCENT = 25
 
 
+def estimate_block_angle(image_bytes):
+    """Red-block principal axis, folded into (-45, 45].
+
+    A parallel jaw is symmetric under 180°, and the block's own outline is
+    symmetric under 90°, so only the angle modulo 90 matters.  Measured
+    2026-10-31: the raw PCA angle was -58.5 deg, which is +31.5 deg after folding.
+    """
+    import io
+    import math
+    import numpy as np
+    from PIL import Image
+    image = Image.open(io.BytesIO(image_bytes)).convert('RGB')
+    a = np.asarray(image).astype(np.int16)
+    mask = (a[:, :, 0] > 90) & (a[:, :, 0] - a[:, :, 1] > 40) & (a[:, :, 0] - a[:, :, 2] > 40)
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 500:
+        return None
+    x = xs - xs.mean()
+    y = ys - ys.mean()
+    vals, vecs = np.linalg.eigh(np.cov(np.stack([x, y])))
+    v = vecs[:, int(np.argmax(vals))]
+    angle = math.degrees(math.atan2(v[1], v[0]))
+    while angle > 45:
+        angle -= 90
+    while angle <= -45:
+        angle += 90
+    return angle
+
+
 def targets_from(u0, w0):
     """Ground truth from three manual alignments on 2026-10-31 (data/ground_truth):
     the aligned pose was ID3 273-274 in all three, independent of lateral offset and
@@ -70,6 +99,8 @@ def main(argv=None):
                         help='深度下限。手动对位实测 ID5=413，历史成功集最深 426')
     parser.add_argument('--min-id5-start', type=int, default=520,
                         help='起点 ID5 必须高于这个值，防止拿失败后的位形当起点')
+    parser.add_argument('--id2-auto', action='store_true',
+                        help='从图像估计木块转角并自动设 ID2（折叠到 ±45°，平行夹爪只需模 90）')
     parser.add_argument('--id2', type=int, default=None,
                         help='腕部转角（绝对值）。木块转过 θ°，用 500 + 380*θ/90；'
                              '500=0°、563=15°、627=30°、437=-15°、373=-30°。'
@@ -105,6 +136,16 @@ def main(argv=None):
             print('(dry-run) 不动作'); return 0
 
         # ID2 必须在高处转：贴到木块高度再转腕，两指会扫过木块把它推走
+        if args.id2_auto:
+            import base64
+            reply = channel.call({'cmd': 'rgb'})
+            angle = estimate_block_angle(base64.b64decode(reply['image_b64'])) \
+                if reply.get('image_b64') else None
+            if angle is None:
+                print('  估角失败（红色像素不足），ID2 保持不动')
+            else:
+                args.id2 = int(round(500 + 380 * angle / 90))
+                print(f'  图像估木块转角 {angle:+.1f}° → ID2 {args.id2}', flush=True)
         if args.id2 is not None:
             print(f'先转 ID2 → {args.id2}（{ (args.id2-500)*90/380:+.0f}°）', flush=True)
             move_to(channel, {'2': args.id2}, chunk=15, sink=None, tolerance=6)
