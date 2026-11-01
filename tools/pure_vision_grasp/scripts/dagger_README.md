@@ -73,7 +73,7 @@ python3 scripts/dagger_collect.py \
 | `p` | 重看策略建议 |
 | `q` | 放弃本集 |
 
-范围限制：以 `run_recorded_sequence.ENVELOPE` 为准（ID4 已于 2026-11-01 放到 135–995）。
+范围限制：以 `run_recorded_sequence.ENVELOPE` 为准（ID4 已于 2026-11-01 放到 135–1000）。
 超了直接拒绝并提示。
 
 **不再需要 `@`**，也不需要算增量——显示里「抓取位」那行的数字可以直接抄。
