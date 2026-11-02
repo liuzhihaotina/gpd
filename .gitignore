@@ -62,3 +62,6 @@ models/lenet/3channels/
 *.bak
 .opencode
 docs/真机/tmp
+# separate git repos
+/tools/diffusion_grasp/
+/openvla/
