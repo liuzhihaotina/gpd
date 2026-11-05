@@ -53,7 +53,7 @@ import sys
 import time
 
 ALLOWED_AXES = (2, 3, 4, 5, 6)
-ID1_BOUNDS = (175, 560)
+ID1_BOUNDS = (175, 660)      # 175 = nearly wide open (physical limit 160), 660 = fully closed
 MIN_PULSE, MAX_PULSE = 0, 1000
 MAX_STEP = 60
 PUB_TOPIC = '/servo_controller'

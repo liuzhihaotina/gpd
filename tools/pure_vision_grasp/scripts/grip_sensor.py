@@ -39,7 +39,7 @@ MOVE = HD / 'servo_delta_move.py'
 CAPTURE = HD / 'capture_around_move.py'
 OUT = REPO / 'tools/pure_vision_grasp/data/grip_sensor_20261028'
 
-ID1_BOUNDS = (175, 560)      # stay off both mechanical stops (open 129, closed ~590)
+ID1_BOUNDS = (175, 660)      # 175 = nearly wide open (physical limit 160), 660 = fully closed      # stay off both mechanical stops (open 129, closed ~590)
 ID1_OPEN = 240          # start close from here: 185 wastes 8 moves of free travel
 MAX_STEP = 60                # per command
 CLOSE_STEP = 50              # gentle contact
