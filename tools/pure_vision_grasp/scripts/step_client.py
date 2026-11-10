@@ -20,6 +20,7 @@ Usage as a library
 
 Usage from the shell
 --------------------
+    python3 scripts/step_client.py kill     # clear a leftover server / its lock
     python3 scripts/step_client.py ping
     python3 scripts/step_client.py bench --count 20
 """
@@ -188,6 +189,26 @@ def bench(count=20):
         return {name: stats(v) for name, v in rows.items() if v}
 
 
+def kill_stale(verbose=True):
+    """Kill a leftover resident server inside the container (it holds /tmp/servo_delta_move.lock).
+
+    Every StepChannel now spawns its own server, so one that outlived a Ctrl-C / crashed
+    run blocks the next one with `another_instance_running`.
+    """
+    target, password = load_connection()
+    inner = (f'docker exec -u {REMOTE_USER} {CONTAINER} /bin/zsh -lc '
+             + shlex.quote('pkill -f resident_step_server.py; sleep 0.3; '
+                           'pgrep -af resident_step_server.py || echo no_server'))
+    argv = [shutil.which('sshpass'), '-e', shutil.which('ssh'), '-T',
+            '-o', 'StrictHostKeyChecking=accept-new', target, inner]
+    proc = subprocess.run(argv, env=dict(os.environ, SSHPASS=password),
+                          capture_output=True, text=True, timeout=30)
+    out = (proc.stdout or '').strip()
+    if verbose:
+        print(f'kill_stale: {out or proc.stderr.strip()[:200] or "no output"}')
+    return out
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -195,6 +216,9 @@ def main(argv=None):
     parser.add_argument('--count', type=int, default=20)
     parser.add_argument('--deltas', default='')
     args = parser.parse_args(argv)
+    if args.command == 'kill':
+        kill_stale()
+        return 0
     if args.command == 'bench':
         print(json.dumps(bench(args.count), indent=1))
         return 0
