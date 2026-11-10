@@ -206,9 +206,10 @@ class Server:
             message.position.append(entry)
         self.pub.publish(message)
 
-    def move_to(self, targets, tolerance=4, timeout_s=None):
+    def move_to(self, targets, tolerance=4, timeout_s=None, duration=None):
         """Publish absolute targets, poll hardware until arrival."""
-        duration = max(0.15, min(1.2, max(abs(v) for v in targets.values()) / 300.0))
+        if duration is None:
+            duration = max(0.15, min(1.2, max(abs(v) for v in targets.values()) / 300.0))
         before, why, _ = self.read_hw()
         if before is None:
             return None, 'pre_read_failed:' + why, None
@@ -312,7 +313,8 @@ def main():
                     continue
                 targets = {sid: before[sid] + v for sid, v in clamped.items()}
                 after, why, pre = server.move_to(targets, tolerance=int(request.get('tolerance', 4)),
-                                                 timeout_s=request.get('timeout_s'))
+                                                 timeout_s=request.get('timeout_s'),
+                                                 duration=request.get('duration'))
                 emit(ok=after is not None and why is None,
                      status='MOVED' if why is None else 'NOT_REACHED',
                      requested=clamped, targets=targets, before=pre, after=after,
