@@ -299,7 +299,10 @@ def main():
                 if bad:
                     emit(ok=False, status='REFUSED', reason='axis_not_allowed', axes=bad)
                     continue
-                clamped = {sid: max(-MAX_STEP, min(MAX_STEP, v)) for sid, v in deltas.items() if v}
+                # callers may ask for a bigger single move (e.g. going HOME); the default
+                # stays 60 so collection keeps its small steps
+                step_limit = int(request.get('max_step', MAX_STEP))
+                clamped = {sid: max(-step_limit, min(step_limit, v)) for sid, v in deltas.items() if v}
                 if not clamped:
                     emit(ok=False, status='REFUSED', reason='no_nonzero_delta')
                     continue
