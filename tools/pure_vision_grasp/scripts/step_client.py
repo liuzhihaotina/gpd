@@ -204,8 +204,10 @@ def kill_stale(verbose=True):
     proc = subprocess.run(argv, env=dict(os.environ, SSHPASS=password),
                           capture_output=True, text=True, timeout=30)
     out = (proc.stdout or '').strip()
+    err = (proc.stderr or '').strip()
     if verbose:
-        print(f'kill_stale: {out or proc.stderr.strip()[:200] or "no output"}')
+        print(f'kill_stale: rc={proc.returncode} out={out or "-"} '
+              + (f'err={err[:200]}' if err else ''))
     return out
 
 
