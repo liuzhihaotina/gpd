@@ -59,3 +59,23 @@ models/lenet/3channels/
 *.tmp
 *.bak
 .opencode
+
+# 数据、模型权重和生成物（不入 Git；备份清单见 docs/数据备份清单.md）
+/tools/diffusion_grasp/data/
+/tools/diffusion_grasp/models/**/*.pth
+/tools/diffusion_grasp/.pydeps/
+/tools/pure_vision_grasp/data/
+/tools/arm_visual_servo_external/data/
+/docs/真机/tmp/data/
+/docs/真机/tmp/check_imgs/
+/docs/厂家资料/
+/docs/doxygen/
+/docs/*.zip
+/models/**
+!/models/README.md
+/generated-images/
+/gpd_screenshots/
+/aurora930_ros2_pcd_bridge/pcd/*
+!/aurora930_ros2_pcd_bridge/pcd/.gitkeep
+/cloud_backup/
+*.pth
