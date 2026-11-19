@@ -79,3 +79,4 @@ models/lenet/3channels/
 !/aurora930_ros2_pcd_bridge/pcd/.gitkeep
 /cloud_backup/
 *.pth
+/tools/arm_visual_servo_external/agent_context/data/
