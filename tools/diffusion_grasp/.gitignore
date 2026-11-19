@@ -1,0 +1,6 @@
+__pycache__/
+.pydeps/
+docs/服务器登录.md
+.venv*/
+data/collect/_preview/
+cloud_backup/

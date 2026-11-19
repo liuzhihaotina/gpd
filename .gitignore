@@ -25,19 +25,17 @@ __pycache__/
 *.pyd
 *.egg-info/
 .pytest_cache/
+.pydeps/
+**/.pydeps/
+.venv*/
 
 # ROS
 devel/
 logs/
 
-# 数据文件（运行时生成）
+# 运行时生成的临时采集目录
 captured_data/
 test_captures/
-aurora930_ros2_pcd_bridge/pcd/*.pcd
-aurora930_ros2_pcd_bridge/pcd/*.png
-!aurora930_ros2_pcd_bridge/pcd/.gitkeep
-/gpd_screenshots/*
-!/gpd_screenshots/.gitkeep
 
 # 设备本地标定和实验数据
 
@@ -61,7 +59,3 @@ models/lenet/3channels/
 *.tmp
 *.bak
 .opencode
-docs/真机/tmp
-# separate git repos
-/tools/diffusion_grasp/
-/openvla/

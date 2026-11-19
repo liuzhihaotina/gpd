@@ -1,0 +1,1 @@
+https://www.waveshare.net/wiki/Raspberry_Pi_AI_HAT+_2#.E8.AF.86.E5.88.AB.E8.AE.BE.E5.A4.87
