@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Switch the cloud policy server to a checkpoint and re-open the tunnel.
+#   ./scripts/serve_ours4.sh              # ours4/9999
+#   ./scripts/serve_ours4.sh ours3        # back to ours3/9999
+set -uo pipefail
+TAG="${1:-ours4/14999}"          # <exp>/<step>, e.g. ours4/14999 or ours3/9999
+HOST=root@connect.bjb2.seetacloud.com
+PORT=14354
+CKPT=/root/autodl-tmp/sla/ckpt/train_ours/$TAG
+LOG=/root/autodl-tmp/sla/logs/serve_${TAG//\//_}.log
+
+echo "== 检查 $CKPT"
+if ! ssh -p "$PORT" "$HOST" "test -f $CKPT/_CHECKPOINT_METADATA && echo 存档 OK"; then
+  echo "!! 没有这个 checkpoint"; exit 1
+fi
+
+echo "== 停旧服务（按监听端口，避免 pkill 匹配到自己的命令行）"
+ssh -p "$PORT" "$HOST" '
+  PID=$(ss -ltnp 2>/dev/null | grep ":8000 " | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2)
+  if [ -n "${PID:-}" ]; then kill "$PID"; sleep 6; echo "   killed $PID"; else echo "   端口 8000 上没有进程"; fi
+  nvidia-smi --query-gpu=memory.used --format=csv,noheader
+'
+
+echo "== 启动 $TAG"
+ssh -p "$PORT" "$HOST" "cd /root/sla/SLA && setsid nohup env PYTHONPATH=src:/root/sla/SLA/packages/openpi-client/src \
+  /root/autodl-tmp/sla/venv/bin/python scripts/serve_policy.py --port 8000 policy:checkpoint \
+  --policy.config=train_ours --policy.dir=$CKPT > $LOG 2>&1 < /dev/null & sleep 6; echo    launched"
+
+echo "== 等服务就绪（最多 240 s）"
+for i in $(seq 1 48); do
+  sleep 5
+  if ssh -p "$PORT" "$HOST" "grep -q 'server listening' $LOG 2>/dev/null"; then
+    echo "   就绪（$((i*5)) s）"; ready=1; break
+  fi
+done
+[ "${ready:-0}" = 1 ] || { echo "!! 超时，看 $LOG"; ssh -p "$PORT" "$HOST" "tail -5 $LOG"; exit 1; }
+
+echo "== 显存"; ssh -p "$PORT" "$HOST" 'nvidia-smi --query-gpu=memory.used --format=csv,noheader'
+
+echo "== 记录当前模型"; mkdir -p data; echo "$TAG" > data/served_model.txt; echo "   data/served_model.txt = $TAG"
+
+echo "== 开隧道"; ./scripts/tunnel.sh
+
+echo "== 自检"; python3 scripts/health.py --no-arm

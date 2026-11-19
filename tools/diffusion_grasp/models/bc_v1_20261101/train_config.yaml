@@ -1,0 +1,35 @@
+# Simplified Behavior Cloning config for 4-axis robotic grasping
+name: diffusion_grasp_baseline
+
+# Dataset
+dataset:
+  path: ~/diffusion_data/data/converted
+  horizon: 8
+  image_size: [224, 224]
+  train_ratio: 0.9
+
+# Model
+model:
+  type: bc_resnet
+  obs_dim:
+    image: [3, 224, 224]
+  action_dim: 4
+  hidden_dim: 256
+  
+# Training
+training:
+  batch_size: 64
+  num_epochs: 200
+  learning_rate: 0.0001
+  weight_decay: 0.00001
+  grad_clip: 10.0
+  
+  optimizer: adam
+  lr_scheduler: cosine
+  warmup_steps: 500
+  
+  save_freq: 10
+  eval_freq: 5
+  
+  device: cuda
+  num_workers: 4
