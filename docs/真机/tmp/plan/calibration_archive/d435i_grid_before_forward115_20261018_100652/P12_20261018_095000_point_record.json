@@ -1,0 +1,50 @@
+{
+  "schema": "d435i-grid-calibration-point-v1",
+  "point_id": "P12",
+  "dataset_role": "holdout_validation_only",
+  "training_eligible": false,
+  "grid_forward_mm": 125.0,
+  "grid_left_mm": 60.0,
+  "grid_coordinate_status": "user_confirmed_placement_at_requested_coordinate",
+  "grid_origin": "same upper-left corner of robot base plate",
+  "axes": "forward +X, left +Y",
+  "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P12_20261018_095000/capture/report.json",
+  "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P12_20261018_095000/capture/synchronized_frame.npz",
+  "arm_state_before": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P12_20261018_095000/arm_state_before.txt",
+  "observation_id6_to_id1": [
+    500,
+    620,
+    785,
+    50,
+    500,
+    300
+  ],
+  "frames_requested": 10,
+  "frames_collected": 10,
+  "errors": [],
+  "bbox_median": [
+    214.0,
+    172.0,
+    331.0,
+    290.0
+  ],
+  "center_px_median": [
+    274.87344186071664,
+    230.12594838059726
+  ],
+  "center_px_mad": [
+    0.05251950113816406,
+    0.06191279026046459
+  ],
+  "depth_valid_red_fraction_median": 0.7879381685954483,
+  "height_separation_median_mm": 29.68357532222219,
+  "height_separation_mad_mm": 0.020903913017983555,
+  "support_plane_rms_median_mm": 0.40927645945467084,
+  "header_stamps_equal_all": true,
+  "target_not_clipped_all": true,
+  "accepted": true,
+  "acceptance_scope": "sensor sampling and grid label only; not calibration deployment",
+  "validation_eligible": true,
+  "fit_eligible": false,
+  "servo_command_sent": false
+}

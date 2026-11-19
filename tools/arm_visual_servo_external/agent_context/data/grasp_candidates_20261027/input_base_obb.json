@@ -1,0 +1,30 @@
+{
+  "schema": "base-frame-obb-demo-v1",
+  "frame": "base",
+  "source": "archived online_red_object_base_v1; 28 mm red block dimensions; top assumed at center_base_m",
+  "source_quality_flags": [],
+  "center_xyz": [
+    0.25860637593312535,
+    -0.09781377310118744,
+    0.05356798391757221
+  ],
+  "top_center_xyz": [
+    0.25860637593312535,
+    -0.09781377310118744,
+    0.06856798391757221
+  ],
+  "long_axis_xyz": [
+    -0.9428943465597949,
+    0.33309195611058723,
+    0.0
+  ],
+  "short_axis_xyz": [
+    -0.33309195611058723,
+    -0.9428943465597949,
+    0.0
+  ],
+  "long_side_m": 0.028,
+  "short_side_m": 0.028,
+  "height_m": 0.03,
+  "quality_flags": []
+}

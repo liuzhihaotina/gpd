@@ -1,0 +1,12 @@
+{
+  "schema": "d435i-handeye-marker-size-sensitivity-v1",
+  "nominal_marker_size_m": 0.02475,
+  "tested_marker_sizes_m": [0.0246, 0.02475, 0.0249],
+  "conservative_uncertainty_m": 0.0005,
+  "results": "PENDING_CALIBRATION_DATA",
+  "acceptance": {
+    "held_out_board_position_change_mm": 5.0,
+    "table_height_change_mm": 5.0,
+    "hand2cam_translation_change_mm": 5.0
+  }
+}

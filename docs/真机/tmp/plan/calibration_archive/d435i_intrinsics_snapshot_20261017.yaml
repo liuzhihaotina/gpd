@@ -1,0 +1,24 @@
+schema: d435i-intrinsics-snapshot-v1
+source_report: /ws/docs/真机/tmp/data/d435i_candidate_pose_audit_20261017_103445/report.json
+topic: /camera/camera/color/camera_info
+frame_id: camera_color_optical_frame
+width: 848
+height: 480
+camera_matrix:
+- - 604.6893920898438
+  - 0.0
+  - 428.54327392578125
+- - 0.0
+  - 604.7068481445312
+  - 260.94061279296875
+- - 0.0
+  - 0.0
+  - 1.0
+dist_coeffs:
+- 0.0
+- 0.0
+- 0.0
+- 0.0
+- 0.0
+hand2cam_tf_matrix: PENDING_D435I_CALIBRATION
+aurora930_matrix_reuse: FORBIDDEN

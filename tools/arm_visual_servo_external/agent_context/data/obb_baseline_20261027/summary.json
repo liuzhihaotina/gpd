@@ -1,0 +1,65 @@
+{
+  "schema": "object-obb-baseline-run-v1",
+  "results": [
+    {
+      "pcd": "/ws/aurora930_ros2_pcd_bridge/pcd/aurora930_1790344766_778000000.pcd",
+      "result": "agent_context/data/obb_baseline_20261027/aurora930_1790344766_778000000.json",
+      "status": "NO_OBJECT",
+      "clusters": 0,
+      "selected_center_xyz": null,
+      "long_side_m": null,
+      "short_side_m": null,
+      "height_m": null,
+      "yaw_camera_xy_deg": null,
+      "point_count": null,
+      "quality_flags": null
+    },
+    {
+      "pcd": "/ws/docs/真机/tmp/data/aurora930_1791375733_092000000_raw.pcd",
+      "result": "agent_context/data/obb_baseline_20261027/aurora930_1791375733_092000000_raw.json",
+      "status": "OK",
+      "clusters": 3,
+      "selected_center_xyz": [
+        0.03151360672297296,
+        0.010663334106197114,
+        0.18362909794404078
+      ],
+      "long_side_m": 0.0062791131540676365,
+      "short_side_m": 0.005270985433063411,
+      "height_m": 0.02864750093738668,
+      "yaw_camera_xy_deg": 110.31479523030482,
+      "point_count": 166,
+      "quality_flags": [
+        "sparse_points_lt_300",
+        "short_side_lt_8mm"
+      ]
+    },
+    {
+      "pcd": "/ws/docs/真机/tmp/data/aurora930_1790821974_406000000_raw.pcd",
+      "result": "agent_context/data/obb_baseline_20261027/aurora930_1790821974_406000000_raw.json",
+      "status": "OK",
+      "clusters": 3,
+      "selected_center_xyz": [
+        -0.021479428963095383,
+        -0.024358756253770823,
+        0.20418172644224591
+      ],
+      "long_side_m": 0.02877606930735873,
+      "short_side_m": 0.026775377787381593,
+      "height_m": 0.028599965730699086,
+      "yaw_camera_xy_deg": 1.1061373192201245,
+      "point_count": 2717,
+      "quality_flags": []
+    }
+  ],
+  "robot_contacted": false,
+  "motion_sent": false,
+  "status": "OFFLINE_BASELINE_ONLY",
+  "finding": "OBB works on dense object depth; sparse red-block top patch is flagged; one PCD has no object depth and returns NO_OBJECT.",
+  "quality_policy": "Only quality_flags=[] OBBs are eligible for candidate generation; sparse patches require reobserve/known-height mode.",
+  "overlay_files": [
+    "agent_context/data/obb_baseline_20261027/aurora930_1791375733_092000000_raw_overlay.png",
+    "agent_context/data/obb_baseline_20261027/aurora930_1790821974_406000000_raw_overlay.png"
+  ],
+  "tests_passed": 395
+}

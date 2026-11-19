@@ -1,0 +1,29 @@
+{
+  "schema": "base-frame-obb-demo-near-v1",
+  "frame": "base",
+  "source": "archived trial13_approx_base; 28 mm block; top=center_base_m",
+  "center_xyz": [
+    0.16878955279909189,
+    -0.018874742365019622,
+    0.02975500287788392
+  ],
+  "top_center_xyz": [
+    0.16878955279909189,
+    -0.018874742365019622,
+    0.04375500287788392
+  ],
+  "long_axis_xyz": [
+    -0.9275281752752881,
+    -0.3737532395451504,
+    0
+  ],
+  "short_axis_xyz": [
+    0.3737532395451504,
+    -0.9275281752752881,
+    0
+  ],
+  "long_side_m": 0.028,
+  "short_side_m": 0.028,
+  "height_m": 0.028,
+  "quality_flags": []
+}

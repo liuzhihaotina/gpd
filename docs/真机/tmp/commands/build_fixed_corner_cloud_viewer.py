@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Build offline self-contained canvas 3D viewer; coordinate changes visual only."""
+import argparse,json,hashlib,math
+from pathlib import Path
+import numpy as np
+import yaml
+from PIL import Image,ImageDraw
+from audit_aurora_hardware_fk_sensitivity import archived_matrix
+from audit_depth_tabletop_readonly import fit_support
+
+
+def main():
+ p=argparse.ArgumentParser();p.add_argument('--capture',type=Path,required=True);a=p.parse_args();f=a.capture
+ record=json.loads((f/'capture.json').read_text());camera=Path('/ws/docs/真机/received/camera_info.yaml');config=yaml.safe_load(camera.read_text());H=np.array(config['hand2cam_tf_matrix']);E=archived_matrix(record['cached_fk_xyz_wxyz']);T=E@H
+ with np.load(f/'frame.npz') as z:cloud=z['points'].copy();rgb=z['rgb'].copy();K=z['K'].copy()
+ valid=np.isfinite(cloud).all(axis=1)&(cloud[:,2]>.06)&(cloud[:,2]<.8);cloud=cloud[valid]
+ uv=np.rint(cloud[:,:2]/cloud[:,2,None]*np.array([K[0,0],K[1,1]])+K[:2,2]).astype(int);good=(uv[:,0]>=0)&(uv[:,0]<rgb.shape[1])&(uv[:,1]>=0)&(uv[:,1]<rgb.shape[0]);cloud=cloud[good];uv=uv[good];colors=rgb[uv[:,1],uv[:,0]]
+ red=(colors[:,0]>90)&(colors[:,0]>1.35*colors[:,1])&(colors[:,0]>1.35*colors[:,2])&(colors[:,0].astype(float)-colors[:,1]>25)
+ n,d,rms,fraction=fit_support(cloud[~red],iterations=160)
+ nb=T[:3,:3]@n;db=d-nb@T[:3,3]
+ if nb[2]<0:nb=-nb;db=-db
+ # Previous fixed point XY is a fitted prior, not an independent base survey.
+ F=np.array([.04542548833,.03617133410,0.]);projected=F.copy();projected[2]=-(db+nb[:2]@F[:2])/nb[2]
+ x=np.array([1.,0,0]);x-=nb*(nb@x);x/=np.linalg.norm(x);y=np.cross(nb,x);B=np.column_stack((x,y,nb))
+ base=cloud@T[:3,:3].T+T[:3,3];raw=(base-F)*1000;table=(base-projected)@B*1000
+ with (f/'coordinate_layers.npz').open('xb') as stream:np.savez_compressed(stream,camera_points_m=cloud,base_model_points_m=base,rgb=colors,sdk_corner_prior_points_mm=raw,table_diagnostic_points_mm=table,table_basis_columns_base=B,virtual_corner_base_m=F,table_projected_corner_base_m=projected)
+ np.savetxt(f/'points_sdk_corner_mm.csv',np.column_stack((raw,colors)),delimiter=',',header='forward_X_mm,left_Y_mm,SDK_Z_minus_assumed_cornerZ0_mm,R,G,B',comments='',fmt=['%.3f']*3+['%d']*3)
+ np.savetxt(f/'points_table_diagnostic_mm.csv',np.column_stack((table,colors)),delimiter=',',header='projected_forward_mm,projected_left_mm,above_fitted_table_mm,R,G,B',comments='',fmt=['%.3f']*3+['%d']*3)
+ # Stable decimation by pixel grid, retain all observed red returns. Missing
+ # object depths are never filled with a synthetic cube.
+ take=((uv[:,0]%3==0)&(uv[:,1]%3==0))|red;indices=np.flatnonzero(take)
+ layers={'sdk':np.round(raw[indices],2).tolist(),'table':np.round(table[indices],2).tolist(),'colors':colors[indices].tolist()}
+ report={'schema':'fixed-corner-pointcloud-visualization-v1','capture':str(f),'point_count':len(cloud),'viewer_point_count':len(indices),'observed_red_depth_return_count':int(red.sum()),'capture_cache_id6_to_id1':record['cache_id6_to_id1'],'capture_fk_is_model_not_measurement':True,'hardware_queries':0,'servo_command_sent':False,'production_calibration_changed':False,'empirical_xy_correction_applied':False,'why_no_xy_correction':'old2D object-center correction is not a rigid3D cloud transform','sdk_layer':{'origin_base_m':F.tolist(),'origin_Z_assumed_not_measured':0,'axes':'SDK model +X forward,+Y left,+Z up','origin_XY_is_old_fitted_prior_not_independent_truth':True},'table_layer':{'origin_base_m':projected.tolist(),'origin_is_virtual_table_intersection_at_prior_base_XY':True,'not_measured_physical_corner':True,'basis_columns_base':B.tolist(),'normal_base':nb.tolist(),'plane_d_base_m':float(db),'table_plane_rms_mm':float(rms*1000),'plane_inlier_fraction':float(fraction),'tilt_to_sdk_vertical_deg':float(np.degrees(np.arccos(np.clip(nb[2],-1,1)))),'not_handeye_calibration':True},'source_hashes':{str(path):hashlib.sha256(path.read_bytes()).hexdigest() for path in [f/'frame.npz',f/'capture.json',camera]}}
+ (f/'visualization.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+ for mode,points in [('sdk',raw),('table',table)]:
+  W,Hpix=1200,880;im=Image.new('RGB',(W,Hpix),'#131d2b');draw=ImageDraw.Draw(im);xr=(-50,350);yr=(-200,200)
+  def pixel(x,y):return ((x-xr[0])/(xr[1]-xr[0])*(W-160)+90,Hpix-90-(y-yr[0])/(yr[1]-yr[0])*(Hpix-170))
+  for v in range(-200,351,10):
+   if xr[0]<=v<=xr[1]:
+    draw.line([pixel(v,yr[0]),pixel(v,yr[1])],fill='#415064' if v%50==0 else '#263547')
+    if v%50==0:draw.text(pixel(v,yr[0]-12),str(v),fill='white')
+   if yr[0]<=v<=yr[1]:
+    draw.line([pixel(xr[0],v),pixel(xr[1],v)],fill='#415064' if v%50==0 else '#263547')
+    if v%50==0:draw.text(pixel(xr[0]-18,v),str(v),fill='white')
+  for i in indices:
+   xx,yy=pixel(*points[i,:2])
+   if 85<=xx<W-65 and 65<=yy<Hpix-85:draw.point((xx,yy),fill=tuple(map(int,colors[i])))
+  O=pixel(0,0);draw.line([O,pixel(80,0)],fill='#ff6666',width=3);draw.line([O,pixel(0,80)],fill='#66ff88',width=3);draw.ellipse([O[0]-5,O[1]-5,O[0]+5,O[1]+5],outline='yellow',width=2)
+  draw.text((30,12),f'{mode.upper()} TOP VIEW / millimeters / X forward (right), Y left (up)',fill='white');draw.text((30,32),'ORIGIN XY = old fitted corner prior; origin Z is NOT measured. No XY correction or point filling.',fill='#ffd166');draw.text((30,50),'Table view: normal-aligned diagnostic only, NOT a calibrated physical corner frame.',fill='#ffd166');im.save(f/f'top_{mode}.png')
+ html=HTML.replace('__DATA__',json.dumps(layers,separators=(',',':'))).replace('__META__',json.dumps(report,ensure_ascii=False)).replace('__NS__',str(f))
+ (f/'pointcloud_3d.html').write_text(html);print(json.dumps(report,ensure_ascii=False,indent=2))
+
+
+HTML=r'''<!doctype html><html lang="zh"><meta charset="utf-8"><title>固定点点云对照（仅显示）</title><style>body{margin:0;background:#131d2b;color:#ddd;font:14px sans-serif}header{padding:12px;background:#202e41}button,input,select{margin:3px}canvas{display:block;width:100%;height:68vh;touch-action:none}.warn{color:#ffd166}a{color:#8bd2ff}details{padding:12px}pre{white-space:pre-wrap}</style><header><b>固定点点云 · 毫米刻度 · 仅对照，不改机器人</b><div class="warn">O的XY为旧拟合先验，Z未实测。桌面轴为诊断，不是已标定固定点。深度缺失处不补点、不画假木块。</div><label>坐标层<select id="mode"><option value="sdk">SDK轴 / 固定点XY先验 / Z假设0</option><option value="table">桌面诊断轴 / O′为拟合平面交点</option></select></label><button id="top">俯视 XY</button><button id="front">侧视 XZ</button><button id="side">侧视 YZ</button><button id="iso">3D</button><button id="reset">复位</button><button id="export">导出显示调整</button><br>仅显示原点平移(mm)：X<input id="dx" type="number" value="0" step="1" size="5">Y<input id="dy" type="number" value="0" step="1">Z<input id="dz" type="number" value="0" step="1"> 绕Z轴旋转(°)<input id="yaw" type="number" value="0" step="0.5">刻度<select id="tick"><option>10</option><option selected>20</option><option>50</option></select>显示点大小<input id="size" type="range" min="1" max="4" value="2"><div>拖动旋转；Shift+拖动平移；滚轮缩放；点击附近点看毫米坐标。调整仅改变显示，不代表标定，也不写文件到机器人。</div><div id="readout">点击点云查看坐标。</div></header><canvas id="c"></canvas><details><summary>坐标与来源说明 / 必须保留</summary><p>物理固定点：此前底座平板左上拐角。旧base XY=[45.4255,36.1713]mm来自FK/TCP拟合，不是独立测量。SDK层Z暂取0，因此原点不保证落在真实拐角上。桌面层O′为相同base XY与本帧拟合桌面的交点，不是对真实固定点的测量。桌面层X为SDK X投影到桌面，Y与之正交，Z为拟合桌面法向。</p><p>这张图只用原FK×原手眼变换。旧物体中心二维校正没有套到整张点云；那不是刚体变换。RGB仅按已有registered点投影着色，边缘可能有遮挡串色。缺点不能解释成该处没有物体。</p><p>实测对照：先指出实际固定点、木块哪一条边/哪一角，提供相同特征的前/左/高度。不要把木块顶面、轮廓中心和物体体积中心混用。一个点最多约束平移，不能同时修好轴方向和尺度。</p><a href="rgb.png">本帧RGB</a> | <a href="top_sdk.png">SDK俯视图</a> | <a href="top_table.png">桌面诊断俯视</a> | <a href="points_sdk_corner_mm.csv">SDK坐标全点CSV</a> | <a href="points_table_diagnostic_mm.csv">桌面诊断全点CSV</a><pre id="meta"></pre><p>__NS__</p></details><script>const D=__DATA__,M=__META__;document.getElementById('meta').textContent=JSON.stringify(M,null,2);const $=x=>document.getElementById(x),c=$('c'),ctx=c.getContext('2d');let az=-.9,el=.7,scale=2,panX=0,panY=0,screen=[],drag=null,moved=false;function coords(p){let x=p[0]-Number($('dx').value),y=p[1]-Number($('dy').value),z=p[2]-Number($('dz').value),a=-Number($('yaw').value)*Math.PI/180;return [x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a),z]}function project(q){let [x,y,z]=q;let u=x*Math.cos(az)-y*Math.sin(az),v=x*Math.sin(az)+y*Math.cos(az);return [c.width/2+panX+u*scale,c.height/2+panY-(v*Math.sin(el)+z*Math.cos(el))*scale,v*Math.cos(el)-z*Math.sin(el)]}function line(a,b,col,w=1){a=project(a);b=project(b);ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}function text(p,s,col){p=project(p);ctx.fillStyle=col;ctx.fillText(s,p[0]+3,p[1]-3)}function draw(){c.width=c.clientWidth;c.height=c.clientHeight;ctx.fillStyle='#131d2b';ctx.fillRect(0,0,c.width,c.height);ctx.font='12px sans-serif';const tick=Number($('tick').value);for(let v=-200;v<=350;v+=tick){if(v>=-60){line([v,-180,0],[v,180,0],'#304158');text([v,-180,0],v,'#94a7bc')}if(v<=180){line([-60,v,0],[350,v,0],'#304158');text([-60,v,0],v,'#94a7bc')}}let points=D[$('mode').value];screen=[];for(let i=0;i<points.length;i++){let q=coords(points[i]),p=project(q);screen.push({p,q,i})}screen.sort((a,b)=>b.p[2]-a.p[2]);let size=Number($('size').value);for(let a of screen){let col=D.colors[a.i];ctx.fillStyle=`rgb(${col[0]},${col[1]},${col[2]})`;ctx.fillRect(a.p[0],a.p[1],size,size)}for(let [end,col,label]of[[[120,0,0],'#ff7777','+X forward'],[[0,120,0],'#77ff99','+Y left'],[[0,0,120],'#77bbff','+Z up']]){line([0,0,0],end,col,3);text(end,label,col);for(let v=tick;v<=120;v+=tick){let p=end.map(t=>t?v:0);text(p,v,col)}}text([0,0,0],$('mode').value==='sdk'?'O? Z assumed':'O′ virtual plane origin','#ffd166')}c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY];moved=false};c.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(Math.abs(dx)+Math.abs(dy)>2)moved=true;if(e.shiftKey){panX+=dx;panY+=dy}else{az+=dx*.008;el=Math.max(-1.55,Math.min(1.57,el+dy*.008))}drag=[e.clientX,e.clientY];draw()};c.onpointerup=e=>{drag=null;if(moved)return;let box=c.getBoundingClientRect(),x=e.clientX-box.left,y=e.clientY-box.top,best=null,dist=100;for(let a of screen){let dd=(a.p[0]-x)**2+(a.p[1]-y)**2;if(dd<dist){best=a;dist=dd}}$('readout').textContent=best?`点 ${best.i}: X=${best.q[0].toFixed(2)} Y=${best.q[1].toFixed(2)} Z=${best.q[2].toFixed(2)} mm（${$('mode').value}，显示调整后）`:'点击处无附近实测深度点'};c.onwheel=e=>{e.preventDefault();scale*=Math.exp(-e.deltaY*.001);scale=Math.max(.15,Math.min(20,scale));draw()};$('top').onclick=()=>{az=0;el=Math.PI/2;draw()};$('front').onclick=()=>{az=0;el=0;draw()};$('side').onclick=()=>{az=-Math.PI/2;el=0;draw()};$('iso').onclick=()=>{az=-.9;el=.7;draw()};$('reset').onclick=()=>{for(let x of ['dx','dy','dz','yaw'])$(x).value=0;panX=panY=0;scale=2;az=-.9;el=.7;draw()};for(let x of ['mode','tick','size','dx','dy','dz','yaw'])$(x).oninput=draw;$('export').onclick=()=>{let data={display_only:true,calibration_applied:false,source_capture:M.capture,layer:$('mode').value,origin_translation_mm:['dx','dy','dz'].map(x=>Number($(x).value)),yaw_deg:Number($('yaw').value)};let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='display_adjustment_not_calibration.json';a.click()};window.onresize=draw;draw();</script></html>'''
+
+if __name__=='__main__':main()

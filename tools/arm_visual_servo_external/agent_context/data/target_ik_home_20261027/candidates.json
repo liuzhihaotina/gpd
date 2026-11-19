@@ -1,0 +1,1244 @@
+{
+  "schema": "topdown-grasp-candidates-v1",
+  "status": "OK",
+  "frame": "base",
+  "obb": {
+    "center_xyz": [
+      0.2304975812,
+      -0.0556441902,
+      0.0254801856
+    ],
+    "top_center_xyz": [
+      0.2304975812,
+      -0.0556441902,
+      0.0394801856
+    ],
+    "long_side_m": 0.028,
+    "short_side_m": 0.028,
+    "height_m": 0.028,
+    "quality_flags": []
+  },
+  "config": {
+    "table_z_m": 0.0114801856,
+    "gripper_max_opening_m": 0.062,
+    "gripper_margin_m": 0.004,
+    "pregrasp_clearance_m": 0.06,
+    "pregrasp_clearances_m": [
+      0.03,
+      0.045,
+      0.06
+    ],
+    "pitches_deg": [
+      40.0,
+      45.0,
+      50.0,
+      55.0
+    ],
+    "min_table_clearance_m": 0.005,
+    "workspace": null,
+    "require_clean_obb": true,
+    "tool_tcp_endpoint_m": [
+      -0.0407363218,
+      0.00908331415,
+      -0.03106667297
+    ],
+    "tool_rotation_convention": "Rz(radial_yaw) @ Ry(pitch)"
+  },
+  "candidate_count": 12,
+  "accepted_count": 12,
+  "rejected_count": 0,
+  "candidates": [
+    {
+      "id": 9,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 55.0,
+      "pregrasp_clearance_m": 0.03,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0694801856
+      ],
+      "grasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.00993005589213175
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.05393005589213175
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.9497,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 10,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 55.0,
+      "pregrasp_clearance_m": 0.045,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.08448018560000001
+      ],
+      "grasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.00993005589213175
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.06893005589213176
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.94955,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 11,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 55.0,
+      "pregrasp_clearance_m": 0.06,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.09948018559999999
+      ],
+      "grasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.00993005589213175
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.08393005589213175
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.9494,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 6,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 50.0,
+      "pregrasp_clearance_m": 0.03,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0694801856
+      ],
+      "grasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.014243625111303237
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.05824362511130323
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.8997,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 7,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 50.0,
+      "pregrasp_clearance_m": 0.045,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.08448018560000001
+      ],
+      "grasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.014243625111303237
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.07324362511130325
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.899549999999998,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 8,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 50.0,
+      "pregrasp_clearance_m": 0.06,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.09948018559999999
+      ],
+      "grasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.014243625111303237
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.08824362511130324
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.8994,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 3,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 45.0,
+      "pregrasp_clearance_m": 0.03,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0694801856
+      ],
+      "grasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.018642711340614435
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.06264271134061443
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.8497,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 4,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 45.0,
+      "pregrasp_clearance_m": 0.045,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.08448018560000001
+      ],
+      "grasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.018642711340614435
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.07764271134061444
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.849549999999997,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 5,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 45.0,
+      "pregrasp_clearance_m": 0.06,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.09948018559999999
+      ],
+      "grasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.018642711340614435
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.09264271134061443
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.8494,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 0,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 40.0,
+      "pregrasp_clearance_m": 0.03,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0694801856
+      ],
+      "grasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.023093834877619394
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.06709383487761938
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.799699999999998,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 1,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 40.0,
+      "pregrasp_clearance_m": 0.045,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.08448018560000001
+      ],
+      "grasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.023093834877619394
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.0820938348776194
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.799549999999996,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 2,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 40.0,
+      "pregrasp_clearance_m": 0.06,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.09948018559999999
+      ],
+      "grasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.023093834877619394
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.09709383487761938
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.7994,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    }
+  ],
+  "accepted": [
+    {
+      "id": 9,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 55.0,
+      "pregrasp_clearance_m": 0.03,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0694801856
+      ],
+      "grasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.00993005589213175
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.05393005589213175
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.9497,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 10,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 55.0,
+      "pregrasp_clearance_m": 0.045,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.08448018560000001
+      ],
+      "grasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.00993005589213175
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.06893005589213176
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.94955,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 11,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 55.0,
+      "pregrasp_clearance_m": 0.06,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.09948018559999999
+      ],
+      "grasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.00993005589213175
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27581665011535617,
+        -0.07592886761620128,
+        0.08393005589213175
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.9494,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 6,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 50.0,
+      "pregrasp_clearance_m": 0.03,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0694801856
+      ],
+      "grasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.014243625111303237
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.05824362511130323
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.8997,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 7,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 50.0,
+      "pregrasp_clearance_m": 0.045,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.08448018560000001
+      ],
+      "grasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.014243625111303237
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.07324362511130325
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.899549999999998,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 8,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 50.0,
+      "pregrasp_clearance_m": 0.06,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.09948018559999999
+      ],
+      "grasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.014243625111303237
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27695352381324084,
+        -0.07620331915686011,
+        0.08824362511130324
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.8994,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 3,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 45.0,
+      "pregrasp_clearance_m": 0.03,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0694801856
+      ],
+      "grasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.018642711340614435
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.06264271134061443
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.8497,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 4,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 45.0,
+      "pregrasp_clearance_m": 0.045,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.08448018560000001
+      ],
+      "grasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.018642711340614435
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.07764271134061444
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.849549999999997,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 5,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 45.0,
+      "pregrasp_clearance_m": 0.06,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.09948018559999999
+      ],
+      "grasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.018642711340614435
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.27772061726782465,
+        -0.0763885024193734,
+        0.09264271134061443
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.8494,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 0,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 40.0,
+      "pregrasp_clearance_m": 0.03,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0694801856
+      ],
+      "grasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.023093834877619394
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.06709383487761938
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.799699999999998,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 1,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 40.0,
+      "pregrasp_clearance_m": 0.045,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.08448018560000001
+      ],
+      "grasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.023093834877619394
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.0820938348776194
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.799549999999996,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    },
+    {
+      "id": 2,
+      "grasp_axis": "square_symmetric",
+      "yaw_deg": 0.0,
+      "pitch_deg": 40.0,
+      "pregrasp_clearance_m": 0.06,
+      "width_m": 0.028,
+      "opening_required_m": 0.032,
+      "opening_clearance_m": 0.03,
+      "grasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0254801856
+      ],
+      "pregrasp_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.09948018559999999
+      ],
+      "grasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.023093834877619394
+      ],
+      "pregrasp_endpoint_xyz": [
+        0.2781120924347345,
+        -0.07648300804729669,
+        0.09709383487761938
+      ],
+      "tool_offset_applied": true,
+      "tool_yaw_radial_deg": -13.572041721353255,
+      "top_center_xyz": [
+        0.2304975812,
+        -0.0556441902,
+        0.0394801856
+      ],
+      "table_clearance_m": 0.014,
+      "approach_axis_xyz": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "score": 31.7994,
+      "accepted": true,
+      "rejection_reasons": [],
+      "ik_status": "NOT_EVALUATED",
+      "ik_reason": "geometry-only; exact SDK IK probe required"
+    }
+  ],
+  "rejected": [],
+  "reachability": {
+    "status": "NOT_EVALUATED",
+    "sdk_ik_available": false,
+    "collision_model_available": false,
+    "reason": "SDK IK exists in the robot container but is not called by this geometry generator",
+    "required_next": "run 13_ik_check_candidates.py (pure get_ik) then add tool offset and collision"
+  },
+  "note": "Geometry candidates only; not a robot pose or motion authorization. When tool_tcp_endpoint_m is supplied, endpoint targets are computed with radial yaw; this is not a validated physical TCP model.",
+  "input": {
+    "path": "/tmp/target_ik_home/base_obb_home.json",
+    "schema": "base-frame-obb-home-known-height-v1",
+    "selection": "root"
+  },
+  "parameters": {
+    "table_z_m": 0.0114801856,
+    "gripper_max_opening_m": 0.062,
+    "margin_m": 0.004,
+    "pregrasp_clearance_m": 0.06,
+    "pregrasp_clearances_m": [
+      0.03,
+      0.045,
+      0.06
+    ],
+    "pitches": [
+      40.0,
+      45.0,
+      50.0,
+      55.0
+    ],
+    "workspace": null,
+    "require_clean_obb": true,
+    "tool_tcp_endpoint": [
+      -0.0407363218,
+      0.00908331415,
+      -0.03106667297
+    ]
+  }
+}

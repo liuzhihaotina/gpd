@@ -1,0 +1,117 @@
+{
+  "schema": "d435i-view-update-v1",
+  "status": "OFFLINE_VIEW_BASELINE_ONLY",
+  "captured_at": "2026-10-27T10:18:59+00:00",
+  "data_dir": "/ws/docs/真机/tmp/data/d435i_raw_cloud_20261027_101859",
+  "html": "/ws/docs/真机/tmp/data/d435i_raw_cloud_20261027_101859.html",
+  "cloud_source": "aligned_depth + color reconstruction; not the raw PointCloud2 topic",
+  "topic_pointcloud": "/camera/camera/depth/color/points",
+  "topic_pointcloud_rate_hz": 25,
+  "topic_pointcloud_points": 165811,
+  "topic_pointcloud_frame": "camera_depth_optical_frame",
+  "valid_depth_pixels": 336347,
+  "valid_depth_fraction": 0.826,
+  "cloud_points": 336371,
+  "red_valid_depth_fraction": 0.892,
+  "red_median_depth_m": 0.239,
+  "red_obb": {
+    "point_count": 6399,
+    "long_side_mm": 32.25,
+    "short_side_mm": 28.05,
+    "height_mm": 30.01,
+    "top_center_xyz_m": [
+      -0.009371,
+      0.001212,
+      0.242514
+    ],
+    "quality_flags": []
+  },
+  "repeat_4_frames": {
+    "long_side_mm": {
+      "mean": 33.078,
+      "std": 0.631,
+      "min": 32.156,
+      "max": 33.832
+    },
+    "short_side_mm": {
+      "mean": 26.753,
+      "std": 0.967,
+      "min": 25.683,
+      "max": 28.22
+    },
+    "height_mm": {
+      "mean": 29.334,
+      "std": 0.847,
+      "min": 28.353,
+      "max": 30.364
+    },
+    "top_center_std_mm": [
+      0.37,
+      0.15,
+      0.45
+    ],
+    "top_center_range_mm": [
+      1.02,
+      0.36,
+      1.27
+    ]
+  },
+  "findings": [
+    "Current adjusted view is stable for the red block; top-center repeat range <=1.3 mm over 4 frames.",
+    "Red block OBB has no sparse/short-side flags; height ~30 mm, short side ~28 mm, long side ~32 mm (edge spread).",
+    "Blind best selection picks a ~77 mm tall arm/power-strip cluster; production needs red mask/ROI or explicit target seed.",
+    "D435i is camera-frame only; do not use for base transform or absolute grasp pose.",
+    "Direct PointCloud2 topic (~166k points) was less stable for blind OBB in this scene; aligned RGB-D reconstruction (~336k points) is the current offline source."
+  ],
+  "limitations": [
+    "oblique view, not top-down",
+    "target selection not automated",
+    "no base extrinsics",
+    "no robot contact"
+  ],
+  "robot_contacted": false,
+  "motion_sent": false,
+  "target_selection": {
+    "camera_k": [
+      604.6893920898438,
+      604.7068481445312,
+      428.54327392578125,
+      260.94061279296875
+    ],
+    "roi_uv": [
+      340,
+      235,
+      460,
+      360
+    ],
+    "roi_result": "OK",
+    "roi_selected_index": 2,
+    "roi_point_count": 6340,
+    "roi_long_side_mm": 32.28,
+    "roi_short_side_mm": 28.01,
+    "roi_height_mm": 29.75,
+    "roi_quality_flags": [],
+    "roi_overlap": 1.0,
+    "seed_uv": [
+      405,
+      265
+    ],
+    "seed_result": "OK",
+    "seed_selected_index": 2,
+    "seed_inside": true,
+    "seed_distance_px": 1.19,
+    "reject_seed_uv": [
+      10,
+      10
+    ],
+    "reject_result": "TARGET_NOT_FOUND",
+    "reject_reason": "seed_not_inside_or_near_top_rectangle",
+    "note": "Target selection is explicit; global best remains diagnostic only.",
+    "front_face_seed_uv": [
+      402,
+      298
+    ],
+    "front_face_seed_result": "seed_nearest, distance 34.3 px, warning; prefer top-face seed"
+  },
+  "tests_passed": 395
+}

@@ -1,0 +1,78 @@
+{
+  "boot_id": "eb530c38-8628-499d-b494-6aeb02f56e5c",
+  "device_opened": false,
+  "execution_allowed": false,
+  "gap_count": 1,
+  "gap_types": {
+    "fd_FileNotFoundError": 1
+  },
+  "hardware_queries": 0,
+  "module_identity_attested": false,
+  "observed_fd": 17,
+  "owner_chain": [
+    {
+      "argv_sha256": "a5d7ba075a0b212b680526bb12f9f4fb594571b2cc5351d5a01dbc3fce0d791c",
+      "boot_id": "eb530c38-8628-499d-b494-6aeb02f56e5c",
+      "cgroup_sha256": "bf0dab3fa62bf9bb4fd4922d59b761d25c97e7c7c4dceed70651eff069f1a550",
+      "exe_sha256": "90627e08e5e0a61421a8c03c4484c729ae71af272a6bb70b7b6721932015afac",
+      "loaded_module_attested": false,
+      "nspid": [
+        4917,
+        2112
+      ],
+      "parent_pid": 4916,
+      "pid": 4917,
+      "start_ticks": 8393
+    },
+    {
+      "argv_sha256": "08c14588e8256265f39205ea4da05267a777c64a502e75a6ec887b5b0e487b18",
+      "boot_id": "eb530c38-8628-499d-b494-6aeb02f56e5c",
+      "cgroup_sha256": "bf0dab3fa62bf9bb4fd4922d59b761d25c97e7c7c4dceed70651eff069f1a550",
+      "exe_sha256": "90627e08e5e0a61421a8c03c4484c729ae71af272a6bb70b7b6721932015afac",
+      "loaded_module_attested": false,
+      "nspid": [
+        4916,
+        2111
+      ],
+      "parent_pid": 4486,
+      "pid": 4916,
+      "start_ticks": 8341
+    },
+    {
+      "argv_sha256": "b2682ce12ea81ad62678185b0e51e19dd4c71cbf728c5580cf9d85b0bce5722e",
+      "boot_id": "eb530c38-8628-499d-b494-6aeb02f56e5c",
+      "cgroup_sha256": "bf0dab3fa62bf9bb4fd4922d59b761d25c97e7c7c4dceed70651eff069f1a550",
+      "exe_sha256": "21f909957e2df987118704b1d5ca57886f1eda6738103ff493cb404a14c5e16c",
+      "loaded_module_attested": false,
+      "nspid": [
+        4486,
+        1681
+      ],
+      "parent_pid": 2077,
+      "pid": 4486,
+      "start_ticks": 7771
+    },
+    {
+      "argv_sha256": "b81df4f4323f2723599732aff86908478ce60cc5b2731b983d71de538679741e",
+      "boot_id": "eb530c38-8628-499d-b494-6aeb02f56e5c",
+      "cgroup_sha256": "2dca4d170480d1885fd90d4153e1a26bf0c836165f70aee83e5e3043bed11902",
+      "exe_sha256": "c63f606f6836740594d8e1aa2100f5a6f4a88dc47890f7190cd73559f9a248a5",
+      "loaded_module_attested": false,
+      "nspid": [
+        2077
+      ],
+      "parent_pid": 1,
+      "pid": 2077,
+      "start_ticks": 2099
+    }
+  ],
+  "owner_pid": 4917,
+  "respawn_control_proven": false,
+  "scan_complete": false,
+  "schema": "aurora-host-owner-ancestry-v1",
+  "serial_exclusivity_proven": false,
+  "signals_sent": false,
+  "status": "HOLD",
+  "remote_connected": true,
+  "static_read_allowed": false
+}

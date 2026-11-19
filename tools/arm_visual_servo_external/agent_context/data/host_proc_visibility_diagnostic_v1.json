@@ -1,0 +1,13 @@
+{
+  "device_opened": false,
+  "euid": 1000,
+  "execution_allowed": false,
+  "gid_count": 18,
+  "hardware_queries": 0,
+  "proc_mount_options": "rw,relatime",
+  "schema": "host_proc_visibility_diagnostic_v1",
+  "signals_sent": false,
+  "status": "HOLD",
+  "sudo_noninteractive_policy_exit": 0,
+  "sudo_noninteractive_policy_listable": true
+}

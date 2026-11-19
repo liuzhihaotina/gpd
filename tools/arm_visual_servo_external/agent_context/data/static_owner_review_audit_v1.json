@@ -1,0 +1,15 @@
+{
+  "schema": "aurora-static-owner-review-audit-v1",
+  "archive_valid": true,
+  "import_closure_complete": true,
+  "missing_modules": [],
+  "denial_markers_present": true,
+  "audit_gaps": [],
+  "go_for_offline_review": true,
+  "go_for_deployment": false,
+  "go_for_hardware_io": false,
+  "go_for_motion": false,
+  "robot_contacted": false,
+  "ssh_connected": false,
+  "physical_serial_opened": false
+}

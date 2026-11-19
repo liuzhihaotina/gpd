@@ -1,0 +1,336 @@
+{
+  "schema": "aurora-factory-calibration-c0a-provenance-v1",
+  "created_utc": "2026-10-27",
+  "status": "PARTIAL_PROVENANCE",
+  "robot_contacted": false,
+  "ssh_connected": false,
+  "motion_sent": false,
+  "matrix_written": false,
+  "factory_source": {
+    "npz_path": "/tmp/ArmPiUltra/software/hand2cam_tf_matrix_software/calibration/config/nuw.npz",
+    "npz_sha256": "98de4d531cfc6170bbf8a71281b839c5ddcbfd69c54880780d36d6f321a1eb15",
+    "npz_size": 11034,
+    "vendor_solver_path": "/tmp/ArmPiUltra/software/hand2cam_tf_matrix_software/calibration/handeye_calibration.py",
+    "vendor_solver_sha256": "f7086bce8967883920988bc71e38d1ae96f2dbba994a805a6d28020f892c18cd",
+    "vendor_main_path": "/tmp/ArmPiUltra/software/hand2cam_tf_matrix_software/calibration/main.py",
+    "vendor_main_sha256": "19a08fe0bd91967e245fa563990c36381fc501c7b1cad39405b46ecc5a1fef99",
+    "samples": 68,
+    "fields": [
+      "hand",
+      "cam",
+      "pulse",
+      "fmd",
+      "delimiter"
+    ],
+    "timestamps_present": false,
+    "camera_serial_present": false,
+    "intrinsics_present": false
+  },
+  "committed_matrix": {
+    "path": "/ws/aurora930_ros2_pcd_bridge/camera_info.yaml",
+    "sha256": "0a4f633ce64a4254f864b2a85f664d8c0f657d3bdecd49a442b57ace0755949f",
+    "matrix": [
+      [
+        -0.032567423677380525,
+        -0.03320975668067622,
+        0.9989176517492464,
+        -0.06515254975098021
+      ],
+      [
+        -0.9832729440194432,
+        0.18026360236345962,
+        -0.026064366907442682,
+        -0.04790025900283798
+      ],
+      [
+        -0.17920290308573517,
+        -0.9830575495484275,
+        -0.03852497633335972,
+        0.0790471599604247
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "git": {
+      "commit": "7f22ef63ab1db678a4930ebd854ea6e2b6a1beca",
+      "commit_subject": "feat: 应用厂家手眼标定（68组样本）",
+      "commit_body": "- 替换用户7月标定为厂家2025-11标定\n- 平移差异: X-40mm, Y+55mm, Z-44mm\n- 备份用户标定至 camera_info.yaml.user_backup\n- 移除 camera_info.yaml gitignore 规则以纳入版本管理",
+      "commit_date": "2026-10-27 04:13:38 +0000",
+      "status_porcelain": ""
+    }
+  },
+  "expected_backup": {
+    "path": "/ws/aurora930_ros2_pcd_bridge/camera_info.yaml.user_backup",
+    "exists": false,
+    "note": "commit message says backup to camera_info.yaml.user_backup, but file is absent"
+  },
+  "old_matrix": {
+    "path": "/ws/docs/真机/received/camera_info.yaml",
+    "sha256": "15b374fddb09ce2dedb61a0f5571016db5ea42e2f353a82e87a99483815e5c46",
+    "matrix": [
+      [
+        -0.05562848879263549,
+        0.11988811773435987,
+        0.9912276784174057,
+        -0.10559407179331687
+      ],
+      [
+        -0.9912190165384509,
+        -0.1259076443150744,
+        -0.04039958360645368,
+        0.007343837365054893
+      ],
+      [
+        0.119959711933606,
+        -0.9847710923504716,
+        0.12583943413598653,
+        0.03498082170764597
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "mirror_path": "/ws/tools/arm_visual_servo_external/data/calibration/extrinsics/camera_info_from_robot.yaml",
+    "mirror_sha256": "15b374fddb09ce2dedb61a0f5571016db5ea42e2f353a82e87a99483815e5c46"
+  },
+  "factory_vs_old": {
+    "translation_delta_mm": [
+      40.44152204233666,
+      -55.24409636789287,
+      44.066338252778735
+    ],
+    "translation_norm_mm": 81.42032335734208,
+    "rotation_delta_deg": 19.718621161490276,
+    "max_abs_element_diff": 0.306171246678534
+  },
+  "rounded_reference": {
+    "source": "/ws/factory_calibration_comparison.md",
+    "source_sha256": "fd4a6f9664e7b14a06333c374e14f8147438fed9108158f4a7986b58858e3da9",
+    "matrix": [
+      [
+        -0.0326,
+        -0.0332,
+        0.9989,
+        -0.0652
+      ],
+      [
+        -0.9833,
+        0.1803,
+        -0.0261,
+        -0.0479
+      ],
+      [
+        -0.1792,
+        -0.9831,
+        -0.0385,
+        0.079
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "vs_committed": {
+      "translation_delta_mm": [
+        -0.047450249019781454,
+        0.00025900283798230284,
+        -0.04715996042470305
+      ],
+      "translation_norm_mm": 0.0669003369331494,
+      "rotation_delta_deg": 0.0,
+      "max_abs_element_diff": 4.7450249019781454e-05
+    }
+  },
+  "old_plane_correction": {
+    "path": "/ws/docs/真机/tmp/data/perception_plane_correction_v1.json",
+    "sha256": "555dec6f0d7c65f6942d1cfa4cc8ee00705d7cfdc7b85f7cfafd8b4e325113c6",
+    "scale": 1.089564965615891,
+    "translation_m": [
+      -0.05958501720314774,
+      0.024332692925826217
+    ],
+    "rotation_deg": -0.557220141008898,
+    "valid_for_factory_validation": false
+  },
+  "camera_chain": {
+    "factory_vendor_topics": [
+      "/depth_cam/rgb/image_raw",
+      "/depth_cam/rgb/camera_info"
+    ],
+    "factory_tag_size_m": 0.025,
+    "factory_tag_id": 100,
+    "current_visual_servo_topic": "/depth_cam/rgb/image_raw",
+    "d435i_topics": [
+      "/camera/camera/color/image_raw",
+      "/camera/camera/aligned_depth_to_color/image_raw",
+      "/camera/camera/color/camera_info"
+    ],
+    "source_paths": [
+      "/ws/tools/arm_visual_servo_external/src/human_direct/resident_servo_node.py",
+      "/ws/tools/arm_visual_servo_external/src/human_direct/d435i_snapshot.py"
+    ],
+    "archived_camera_info": {
+      "path": "/ws/docs/真机/tmp/commands/query_camera_info_full.log",
+      "sha256": "90842ffa5d3c991a707b4fa69c6a000a069497aba56cd66f075ba95db8642176",
+      "rgb": {
+        "width": 640,
+        "height": 400,
+        "frame_id": "rgb_camera_link",
+        "K": [
+          418.42498779296875,
+          0.0,
+          328.4870910644531,
+          0.0,
+          419.2416687011719,
+          183.36000061035156,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "D": [
+          0.005806580185890198,
+          -0.04376459866762161,
+          0.00017141499847639352,
+          4.280539997125743e-06,
+          0.025967100635170937
+        ]
+      },
+      "depth": {
+        "width": 640,
+        "height": 400,
+        "frame_id": "depth_camera_link",
+        "K": [
+          424.6554870605469,
+          0.0,
+          318.5880126953125,
+          0.0,
+          425.4775085449219,
+          191.70249938964844,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "D": [
+          0.061861198395490646,
+          -0.11970300227403641,
+          2.1073899915791117e-05,
+          -0.00038743900950066745,
+          0.06381230056285858
+        ]
+      }
+    },
+    "identity_evidence": "AURORA_640x400_CHAIN_BY_LOCAL_CODE_AND_ARCHIVED_CAMERA_INFO",
+    "serial_number": null,
+    "install_geometry": null,
+    "live_effective_config": "UNVERIFIED_C0B_REQUIRED"
+  },
+  "sample_stats": {
+    "n": 68,
+    "finite": true,
+    "unique_combined_rows": 68,
+    "duplicate_rows": 0,
+    "hand_xyz_min_m": [
+      -0.06277692563154107,
+      -0.18711372452018862,
+      -0.007738887197847544
+    ],
+    "hand_xyz_max_m": [
+      0.06855659924382532,
+      -0.08837941326063539,
+      0.13807718897584154
+    ],
+    "hand_xyz_span_m": [
+      0.13133352487536637,
+      0.09873431125955323,
+      0.14581607617368908
+    ],
+    "hand_euler_min_deg": [
+      -179.9999999999998,
+      39.83999999999999,
+      -115.92000000000007
+    ],
+    "hand_euler_max_deg": [
+      179.99999999999997,
+      89.52000000000511,
+      105.84000000000073
+    ],
+    "hand_euler_span_deg": [
+      359.9999999999998,
+      49.68000000000512,
+      221.7600000000008
+    ],
+    "cam_xyz_min_m": [
+      -0.10204738080881641,
+      -0.042432264350936874,
+      0.09752422099106405
+    ],
+    "cam_xyz_max_m": [
+      0.12884334373937972,
+      0.11597693282149191,
+      0.2719898577729661
+    ],
+    "cam_xyz_span_m": [
+      0.23089072454819615,
+      0.1584091971724288,
+      0.17446563678190202
+    ],
+    "cam_euler_min_deg": [
+      129.57806607726405,
+      -15.282838033250401,
+      -20.068346554584828
+    ],
+    "cam_euler_max_deg": [
+      178.5911604832299,
+      14.936506864127011,
+      32.49887462984601
+    ],
+    "cam_euler_span_deg": [
+      49.01309440596586,
+      30.21934489737741,
+      52.567221184430835
+    ],
+    "pulse_min": [
+      200.0,
+      500.0,
+      50.0,
+      597.0,
+      288.0,
+      17.0
+    ],
+    "pulse_max": [
+      201.0,
+      500.0,
+      224.0,
+      849.0,
+      655.0,
+      269.0
+    ],
+    "pulse_span": [
+      1.0,
+      0.0,
+      174.0,
+      252.0,
+      367.0,
+      252.0
+    ]
+  },
+  "open_items": [
+    "factory camera serial and installation geometry not recorded",
+    "factory K/D file not found in npz or vendor config",
+    "live effective hand2cam and duplicate TF not verified (C0b)",
+    "backup file claimed by commit is absent",
+    "archived camera_info is not a live capture",
+    "npz has no timestamps, session IDs, marker IDs/sizes, or hand-pose source metadata"
+  ],
+  "c0a_pass": false,
+  "c1_offline_allowed": true
+}

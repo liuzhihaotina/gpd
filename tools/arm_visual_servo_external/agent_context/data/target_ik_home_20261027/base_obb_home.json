@@ -1,0 +1,13 @@
+{
+  "schema": "base-frame-obb-home-known-height-v1",
+  "frame": "base",
+  "source": "Aurora home RGB red centroid + top plane height 28mm; factory hand-eye; home FK",
+  "center_xyz": [0.2304975812, -0.0556441902, 0.0254801856],
+  "top_center_xyz": [0.2304975812, -0.0556441902, 0.0394801856],
+  "long_axis_xyz": [1.0, 0.0, 0.0],
+  "short_axis_xyz": [0.0, 1.0, 0.0],
+  "long_side_m": 0.028,
+  "short_side_m": 0.028,
+  "height_m": 0.028,
+  "quality_flags": []
+}

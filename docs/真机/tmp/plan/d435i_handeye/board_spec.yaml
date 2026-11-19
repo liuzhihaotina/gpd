@@ -1,0 +1,33 @@
+schema: d435i-handeye-board-spec-v1
+marker_family: APRILTAG_36h11
+marker_id: 100
+marker_size_nominal_m: 0.02475
+marker_size_measurements_m:
+  x: 0.0246
+  y: 0.0249
+measurement_method: 1mm-ruler-with-estimated-tenth-mm
+estimated_size_uncertainty_m: 0.0005
+measurement_note: >-
+  User measured black marker outer edge as 24.6 mm along x and 24.9 mm along y.
+  Decimal digit is estimated because ruler resolution is 1 mm. Use 24.75 mm as
+  nominal value, then solve sensitivity at 24.6, 24.75, and 24.9 mm. Do not
+  claim sub-millimeter absolute scale accuracy.
+board_material: thin-paper
+flatness_control: two_additional_edge_weights_added_at_outer_edges
+occlusion_rule: weights_outside_black_marker_and_detection_margin
+inspection:
+  rgb_frames: 8
+  marker_detected_frames: 8
+  detected_dictionary: APRILTAG_36h11
+  detected_id: 100
+  corner_max_drift_px: 0.75
+  depth_plane_fit_frames: 8
+  depth_plane_rms_median_mm: 0.485
+  depth_plane_p95_abs_residual_median_mm: 0.916
+  conclusion: acceptable_for_handeye_with_mm_level_flatness_limit
+validation_required:
+  - marker_detected_in_all_calibration_frames
+  - board_fixed_during_capture
+  - leave_out_pose_validation
+  - physical_table_height_validation
+  - marker_size_sensitivity_report

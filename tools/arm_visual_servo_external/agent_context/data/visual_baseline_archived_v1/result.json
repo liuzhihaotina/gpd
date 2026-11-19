@@ -1,0 +1,41 @@
+{
+  "schema": "aurora-rgb-static-baseline-offline-audit-v1",
+  "status": "HOLD",
+  "reasons": [
+    "same_session_monotonic_rgb_capture_record_missing",
+    "six_axis_static_read_record_missing"
+  ],
+  "image_file_sha256": "5d64e64400d4ecd3fabe9998df8873a92eed885a71dcf3ee537bb711f29bc6af",
+  "object_center_xy_px": [
+    407.5943076242442,
+    262.44226515263233
+  ],
+  "gripper_proxy_center_xy_px": [
+    393.9471199121348,
+    390.14282343218173
+  ],
+  "proxy_error_xy_px": [
+    13.647187712109428,
+    -127.7005582795494
+  ],
+  "proxy_complete_visible": false,
+  "proxy_is_grasp_or_contact_center": false,
+  "six_reads_sequential_not_synchronous": true,
+  "camera_and_hardware_provenance_authenticated": false,
+  "current_live_freshness_proven": false,
+  "local_jacobian_qualified": false,
+  "motion_authorized": false,
+  "tracking_execution_allowed": false,
+  "descent_allowed": false,
+  "close_allowed": false,
+  "grasp_allowed": false,
+  "robot_contacted": false,
+  "hardware_queried": false,
+  "object_definition": "red_silhouette_centroid_not_verified_top_center",
+  "gripper_definition": "dark_bottom_components_gripper_proxy_not_contact_geometry",
+  "contact_geometry_status": "INCOMPLETE_OR_UNVERIFIED",
+  "input_source": "local_files_only_untrusted_metadata",
+  "image_path": "/ws/docs/真机/tmp/data/visual_approach_observation_20261023_123202/rgb.png",
+  "capture_record_supplied": false,
+  "static_read_record_supplied": false
+}

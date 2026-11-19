@@ -1,0 +1,277 @@
+{
+  "schema": "arm-visual-servo-agent-context-v1",
+  "status": "offline_only",
+  "root": "/ws/tools/arm_visual_servo_external/agent_context",
+  "source_root": "/ws/tools/arm_visual_servo_external/src",
+  "test_root": "/ws/tools/arm_visual_servo_external/tests",
+  "last_local_regression": {
+    "tests_passed": 395,
+    "layout": "src_and_tests_plus_agent_context",
+    "python_syntax": "passed",
+    "bytecode_written": false,
+    "robot_contacted": true,
+    "ssh_connected": true,
+    "physical_serial_opened": false,
+    "hardware_read": false,
+    "motion_sent": false
+  },
+  "runtime_readiness": {
+    "external_owner_fake_lifecycle": "validated_synthetic_only",
+    "production_remote_ops": "production_constructors_hard_denied_fake_only",
+    "read_only_observation_service": "local_fake_regular_file_only_real_device_denied",
+    "production_control_plane_helper": "synthetic_fake_only_real_HostOps_missing",
+    "agent_context_docs": "curated",
+    "remote_end_to_end": "fake_ssh_runner_unix_socket_regular_file_passed_only",
+    "real_static_read": "NO_GO_original_owner_present_fd_race_no_live_backend",
+    "visual_servo": "archived_rgb_baseline_and_action_pair_HOLD_no_authenticated_model"
+  },
+  "calibration_validation": {
+    "status": "SUSPENDED_BY_USER_AFTER_C0A_C1",
+    "executed": true,
+    "completed": false,
+    "executed_phases": [
+      "C0a",
+      "C1"
+    ],
+    "pending_phases": [],
+    "motion_authorized": false,
+    "robot_contacted": false,
+    "ssh_connected": false,
+    "factory_calibration_reported_restored": true,
+    "factory_matrix_committed": true,
+    "factory_matrix_reproduced": true,
+    "effective_live_config_verified": false,
+    "physical_accuracy_validated": false,
+    "deployment_allowed": false,
+    "c0a_status": "PARTIAL_PROVENANCE",
+    "c1_status": "OFFLINE_AUDIT_COMPLETE_WITH_WARNINGS",
+    "c1_median_residual_translation_mm": 18.889175888838846,
+    "c1_median_residual_rotation_deg": 4.797186532985716,
+    "c1_holdout_median_translation_mm": 17.932845800539212,
+    "c1_holdout_median_rotation_deg": 5.063408374259811,
+    "c1_independent_diff_translation_mm": 15.626818806851798,
+    "c1_independent_diff_rotation_deg": 5.2650148305394335,
+    "old_plane_correction_valid": false,
+    "single_pose_scope_only": true,
+    "plan": "/ws/tools/arm_visual_servo_external/agent_context/docs/calibration_validation_plan_20261027.md",
+    "plan_json": "/ws/tools/arm_visual_servo_external/agent_context/data/calibration_validation_plan_v1.json",
+    "research": "/ws/tools/arm_visual_servo_external/agent_context/docs/precision_grasping_research_20261027.md",
+    "results": "/ws/tools/arm_visual_servo_external/agent_context/data/calibration_validation_20261027/summary.json",
+    "scope": "factory_calibration_provenance_offline_solver_audit",
+    "validation_suspended_by_user": true,
+    "validation_suspended_date": "2026-10-27",
+    "factory_calibration_accepted_as_best_available": true,
+    "c2_required_for_absolute_accuracy_claim": true,
+    "c2_executed": false,
+    "precision_strategy": "relative_visual_servo_and_side_view_check",
+    "absolute_accuracy_validated": false
+  },
+  "evidence": [
+    {
+      "path": "/ws/docs/真机/tmp/data/external_static_owner_fake_acceptance_v1/result.json",
+      "kind": "synthetic_fake_serial",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/docs/真机/tmp/data/external_owner_startup_side_effects_v1/result.json",
+      "kind": "archived_sdk_ast_and_fake_serial_audit",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/visual_action_pair_archived_v1/result.json",
+      "kind": "archived_RGB_high_probe_pair_offline_audit",
+      "status": "HOLD",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/visual_baseline_archived_v1/result.json",
+      "kind": "archived_RGB_static_baseline_audit",
+      "status": "HOLD",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/fake_remote_static_chain_v8/result.json",
+      "kind": "current_synthetic_fake_ssh_socket_regular_file",
+      "status": "FAKE_REMOTE_STATIC_CHAIN_PASSED",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/docs/真机/tmp/data/external_owner_fake_remote_control_acceptance_v5/result.json",
+      "kind": "fake_ssh_runner_unix_socket_fake_bus",
+      "status": "FAKE_REMOTE_STATIC_CHAIN_PASSED",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/static_read_no_go_v1.json",
+      "kind": "real_static_read_no_go_decision",
+      "status": "NO_GO_FOR_STATIC_HARDWARE_READ",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/host_owner_ancestry_readonly_v1.json",
+      "kind": "host_readonly_parent_chain",
+      "status": "HOLD",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/host_rrc_sudo_readonly_observation_v1.json",
+      "kind": "root_host_readonly_ssh_observation",
+      "status": "HOLD",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/live_static_read_hold_v1.json",
+      "kind": "host_readonly_ssh_observation",
+      "status": "HOLD",
+      "hardware_acceptance": false
+    },
+    {
+      "path": "/ws/docs/真机/tmp/data/external_owner_static_authorization_readiness_v2.json",
+      "kind": "local_readiness",
+      "status": "BLOCKED"
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/calibration_validation_20261027/c0a_local_provenance.json",
+      "kind": "factory_calibration_provenance_audit",
+      "status": "PARTIAL_PROVENANCE",
+      "hardware_acceptance": false,
+      "motion_sent": false
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/calibration_validation_20261027/c1_factory_solver_audit.json",
+      "kind": "factory_calibration_solver_audit",
+      "status": "OFFLINE_AUDIT_COMPLETE_WITH_WARNINGS",
+      "hardware_acceptance": false,
+      "motion_sent": false
+    },
+    {
+      "path": "/ws/tools/arm_visual_servo_external/agent_context/data/calibration_validation_20261027/summary.json",
+      "kind": "calibration_validation_summary",
+      "status": "C0A_PARTIAL_C1_OFFLINE_WARN",
+      "hardware_acceptance": false,
+      "motion_sent": false
+    }
+  ],
+  "secrets": "not_stored",
+  "authorization": "not_granted_by_this_manifest",
+  "grasp_architecture": {
+    "status": "DESIGN_ONLY",
+    "doc": "/ws/tools/arm_visual_servo_external/agent_context/docs/optimal_arbitrary_grasp_architecture_20261027.md",
+    "precision_strategy": "relative_visual_servo_with_side_view_check",
+    "factory_calibration_role": "coarse_pregrasp_only",
+    "gpu_required": false,
+    "motion_authorized": false,
+    "phase_status": {
+      "phase0_cleanup": "COMPLETE_OFFLINE",
+      "phase1_obb_baseline": "COMPLETE_OFFLINE_WITH_D435I_VIEW_VALIDATED",
+      "phase2_candidate_ik": "GEOMETRY_DONE_SDK_IK_FOUND_PROBE_ONLY",
+      "robot_contacted": false,
+      "motion_authorized": false,
+      "robot_contacted_for_sdk_ik": true
+    },
+    "obb_baseline": {
+      "summary": "/ws/tools/arm_visual_servo_external/agent_context/data/obb_baseline_20261027/summary.json",
+      "clean_obb_case": "aurora930_1790821974_406000000_raw.pcd: 28.8 x 26.8 x 28.6 mm",
+      "sparse_case": "aurora930_1791375733_092000000_raw.pcd: 166 points, 6.3 x 5.3 x 28.6 mm, flagged",
+      "no_object_case": "aurora930_1790344766_778000000.pcd: red block depth absent, rejected",
+      "tests_passed": 395
+    },
+    "cleanup_complete": [
+      "gpd_pose_to_arm.py retired OFFSET removed; explicit tool_offset default 0",
+      "run_online_perception_plan_readonly.py plane correction opt-in; raw center fallback in planner",
+      "grasp_after_servo.py descend/grip required, no fixed defaults"
+    ],
+    "cleanup_remaining": [
+      "independent T_tool_tcp config",
+      "unify Aurora/D435i frame/topic/time provenance",
+      "target-specific depth recovery for sparse targets; D435i current view is clean"
+    ],
+    "d435i_view_20261027": {
+      "summary": "/ws/tools/arm_visual_servo_external/agent_context/data/d435i_view_20261027/summary.json",
+      "html": "/ws/docs/真机/tmp/data/d435i_raw_cloud_20261027_101859.html",
+      "red_obb": "32.2 x 28.1 x 30.0 mm, 6399 points, no flags",
+      "repeatability": "top-center range <=1.3 mm over 4 frames",
+      "limitation": "camera frame only; blind best selects 77 mm arm; target seed/ROI required",
+      "target_selection": "ROI/seed select red cluster 2; far seed rejected"
+    },
+    "next_action": "Validate generic T_tool_tcp and ID2/path collision; near pitch55 30/45/60mm passes strict IK. To test actual near target, move block to base x~0.18-0.24m, best 0.20m, y~0, reobserve; no robot motion.",
+    "target_selector": {
+      "module": "src/arm_visual_servo_external/vision/object_geometry.py",
+      "function": "select_target_row",
+      "cli": [
+        "--camera-k FX FY CX CY",
+        "--target-seed U V",
+        "--target-roi U0 V0 U1 V1"
+      ],
+      "status": "IMPLEMENTED_OFFLINE",
+      "red_roi_result": "cluster 2, 6340 pts, 32.3 x 28.0 x 29.7 mm, flags [], overlap 1.0",
+      "seed_result": "cluster 2, seed_inside=true, distance 1.19 px",
+      "reject_result": "TARGET_NOT_FOUND for far seed",
+      "policy": "Explicit target only; global best is diagnostic."
+    },
+    "grasp_candidates": {
+      "module": "src/arm_visual_servo_external/planning/grasp_candidates.py",
+      "cli": "src/arm_visual_servo_external/tools/audit/grasp_candidates.py",
+      "tests": "tests/test_grasp_candidates.py",
+      "demo": "agent_context/data/grasp_candidates_20261027/",
+      "status": "GEOMETRY_ONLY_PLUS_SDK_IK_PROBE",
+      "accepted_demo_candidates": 4,
+      "ik_status": "NOT_EVALUATED",
+      "gates": [
+        "opening+margin",
+        "table clearance",
+        "optional workspace",
+        "OBB quality flags",
+        "pitch 40..55"
+      ],
+      "missing": [
+        "SDK strict IK",
+        "joint limits",
+        "path collision",
+        "TCP/hand-eye transform"
+      ],
+      "strict_ik_probe": "far 0/4; near multi 3/12 all pitch55; center-only 2/4 false positive",
+      "x_reachability_scan": {
+        "fixed_y_m": -0.01887,
+        "fixed_top_z_m": 0.04376,
+        "reachable_x_band_m": [
+          0.18,
+          0.24
+        ],
+        "best_x_m": 0.2,
+        "strict_ik_counts": {
+          "0.14": 0,
+          "0.16": 0,
+          "0.18": 6,
+          "0.20": 11,
+          "0.22": 8,
+          "0.24": 4,
+          "0.26": 0
+        },
+        "caveat": "synthetic fixed-y/z scan; not full workspace"
+      }
+    },
+    "sdk_ik": {
+      "path": "/home/ubuntu/ros2_ws/install/kinematics/lib/python3.10/site-packages/kinematics",
+      "callable": "inverse_kinematics.get_ik; forward_kinematics.ForwardKinematics",
+      "sha256": {
+        "inverse_kinematics.so": "49dc231be7cc2a021988347b5708fa4d113d583cf296ba9e2ceb9e816bd2f1ba",
+        "forward_kinematics.so": "97ad0b041ddf5dd01906d35f20138b9a38ae1dffef734ec44055a2e7be61d713",
+        "transform.py": "88199a56a9440cdfbfdf5dcf5c186e4f9fedaf4a6b8a3cd409cb90836923e402"
+      },
+      "validation": "home and x+69 pulse match historical logs within ~1-2 pulse",
+      "probe": "far 0/4; near 30mm 1/4 at margin80; near multi-clearance 30/45/60 x pitch40-55: 3/12, all pitch55",
+      "missing": [
+        "generic T_tool_tcp",
+        "ID2 mapping",
+        "joint/path collision",
+        "multi-clearance candidate generation"
+      ],
+      "motion_sent": false,
+      "servo_publish": false,
+      "tool_offset_probe": "END_TCP_M far target r~0.326m all rejected; near demo 3/4 accepted",
+      "joint_margin_probe": "pitch55 grasp margin 102; pregrasp margins 188/222/182 for 30/45/60mm; pitch50/45/40 fail",
+      "multi_clearance_probe": "near 30/45/60mm x pitch 40/45/50/55: 3/12 strict IK, all pitch55; margins 102/188-222"
+    }
+  }
+}

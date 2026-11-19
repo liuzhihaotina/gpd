@@ -1,0 +1,135 @@
+{
+  "schema": "d435i-grid-calibration-dataset-v2",
+  "observation_id6_to_id1": [
+    500,
+    620,
+    785,
+    50,
+    500,
+    300
+  ],
+  "grid_origin": "historical upper-left robot base plate corner",
+  "axes": "forward +X, left +Y",
+  "training": [
+    {
+      "point_id": "P1",
+      "grid_forward_mm": 100.0,
+      "grid_left_mm": 80.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P1_20261018_072819/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P1_20261018_072819/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P1_20261018_072819/synchronized_frame.npz"
+    },
+    {
+      "point_id": "P2",
+      "grid_forward_mm": 100.0,
+      "grid_left_mm": 0.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P2_20261018_075745/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P2_20261018_075745/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P2_20261018_075745/synchronized_frame.npz"
+    },
+    {
+      "point_id": "P3",
+      "grid_forward_mm": 100.0,
+      "grid_left_mm": -80.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P3_20261018_080928/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P3_20261018_080928/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P3_20261018_080928/synchronized_frame.npz"
+    },
+    {
+      "point_id": "P4",
+      "grid_forward_mm": 150.0,
+      "grid_left_mm": -80.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P4_repeat_20261018_083930/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P4_repeat_20261018_083930/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P4_repeat_20261018_083930/capture/synchronized_frame.npz"
+    },
+    {
+      "point_id": "P5",
+      "grid_forward_mm": 150.0,
+      "grid_left_mm": 0.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P5_20261018_082816/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P5_20261018_082816/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P5_20261018_082816/capture/synchronized_frame.npz"
+    },
+    {
+      "point_id": "P6",
+      "grid_forward_mm": 150.0,
+      "grid_left_mm": 80.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P6_20261018_084704/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P6_20261018_084704/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P6_20261018_084704/capture/synchronized_frame.npz"
+    }
+  ],
+  "holdout_validation": [
+    {
+      "point_id": "P10",
+      "grid_forward_mm": 125.0,
+      "grid_left_mm": -60.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P10_20261018_094210/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P10_20261018_094210/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P10_20261018_094210/capture/synchronized_frame.npz"
+    },
+    {
+      "point_id": "P11",
+      "grid_forward_mm": 125.0,
+      "grid_left_mm": 0.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P11_20261018_094504/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P11_20261018_094504/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P11_20261018_094504/capture/synchronized_frame.npz"
+    },
+    {
+      "point_id": "P12",
+      "grid_forward_mm": 125.0,
+      "grid_left_mm": 60.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P12_20261018_095000/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P12_20261018_095000/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P12_20261018_095000/capture/synchronized_frame.npz"
+    }
+  ],
+  "excluded": [
+    {
+      "point_id": "P4",
+      "grid_forward_mm": 150.0,
+      "grid_left_mm": -80.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P4_20261018_081448/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P4_20261018_081448/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P4_20261018_081448/capture/synchronized_frame.npz",
+      "reason": "uncertain_grid_measurement_superseded"
+    },
+    {
+      "point_id": "P7",
+      "grid_forward_mm": 200.0,
+      "grid_left_mm": -80.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P7_20261018_090113/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P7_20261018_090113/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P7_20261018_090113/capture/synchronized_frame.npz",
+      "reason": "clipped_target"
+    },
+    {
+      "point_id": "P8",
+      "grid_forward_mm": 200.0,
+      "grid_left_mm": 0.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P8_20261018_091421/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P8_20261018_091421/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P8_20261018_091421/capture/synchronized_frame.npz",
+      "reason": "clipped_target"
+    },
+    {
+      "point_id": "P9",
+      "grid_forward_mm": 200.0,
+      "grid_left_mm": 80.0,
+      "point_record": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P9_20261018_092428/point_record.json",
+      "source_report": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P9_20261018_092428/capture/report.json",
+      "source_npz": "/ws/docs/真机/tmp/data/d435i_grid_calibration_P9_20261018_092428/capture/synchronized_frame.npz",
+      "reason": "clipped_target"
+    }
+  ],
+  "deployment_allowed": false,
+  "servo_command_sent": false,
+  "limitations": [
+    "absolute grid-to-base origin is historical TCP/FK estimate, not independent survey",
+    "ten-frame scalar audit; only first synchronized RGB-D/cloud saved per capture",
+    "holdout points lie on X=125mm row inside training span X=100..150mm; no X=200mm validation",
+    "sensor acceptance does not establish geometric-center or TCP accuracy"
+  ]
+}

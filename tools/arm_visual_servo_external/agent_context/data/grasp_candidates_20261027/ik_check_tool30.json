@@ -1,0 +1,169 @@
+{
+  "schema": "sdk-ik-check-v1",
+  "package": "/home/ubuntu/ros2_ws/install/kinematics/lib/python3.10/site-packages/kinematics/__init__.py",
+  "link_lengths_m": [
+    0.094605,
+    0.10048,
+    0.1,
+    0.055,
+    0.115
+  ],
+  "joint_ranges_deg": [
+    [
+      -120.2,
+      120.2
+    ],
+    [
+      -180.2,
+      0.2
+    ],
+    [
+      -120.2,
+      120.2
+    ],
+    [
+      -200.2,
+      20.2
+    ],
+    [
+      -120.2,
+      120.2
+    ]
+  ],
+  "candidate_count": 4,
+  "accepted_count": 0,
+  "results": [
+    {
+      "id": 3,
+      "pitch_deg": 55.0,
+      "yaw_deg": 160.54344752185392,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.30104991733141495,
+            -0.12357870932866188,
+            0.038017854209703966
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        },
+        "pregrasp": {
+          "position": [
+            0.30104991733141495,
+            -0.12357870932866188,
+            0.08301785420970396
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        }
+      },
+      "ik_status": "STRICT_IK_REJECTED",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 2,
+      "pitch_deg": 50.0,
+      "yaw_deg": 160.54344752185392,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.30214381687791697,
+            -0.123992459537453,
+            0.04233142342887545
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        },
+        "pregrasp": {
+          "position": [
+            0.30214381687791697,
+            -0.123992459537453,
+            0.08733142342887545
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        }
+      },
+      "ik_status": "STRICT_IK_REJECTED",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 1,
+      "pitch_deg": 45.0,
+      "yaw_deg": 160.54344752185392,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.3028819139802206,
+            -0.1242716330970022,
+            0.04673050965818665
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        },
+        "pregrasp": {
+          "position": [
+            0.3028819139802206,
+            -0.1242716330970022,
+            0.09173050965818665
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        }
+      },
+      "ik_status": "STRICT_IK_REJECTED",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 0,
+      "pitch_deg": 40.0,
+      "yaw_deg": 160.54344752185392,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.303258591273702,
+            -0.12441410532795173,
+            0.0511816331951916
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        },
+        "pregrasp": {
+          "position": [
+            0.303258591273702,
+            -0.12441410532795173,
+            0.0961816331951916
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        }
+      },
+      "ik_status": "STRICT_IK_REJECTED",
+      "tool_offset_applied": true
+    }
+  ],
+  "robot_contacted": true,
+  "motion_sent": false,
+  "servo_publish": false,
+  "note": "pure SDK get_ik only; candidate centers used directly; T_tool_tcp not applied"
+}

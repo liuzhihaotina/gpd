@@ -1,0 +1,741 @@
+{
+  "schema": "sdk-ik-check-v1",
+  "package": "/home/ubuntu/ros2_ws/install/kinematics/lib/python3.10/site-packages/kinematics/__init__.py",
+  "link_lengths_m": [
+    0.094605,
+    0.10048,
+    0.1,
+    0.055,
+    0.115
+  ],
+  "joint_ranges_deg": [
+    [
+      -120.2,
+      120.2
+    ],
+    [
+      -180.2,
+      0.2
+    ],
+    [
+      -120.2,
+      120.2
+    ],
+    [
+      -200.2,
+      20.2
+    ],
+    [
+      -120.2,
+      120.2
+    ]
+  ],
+  "candidate_count": 12,
+  "accepted_count": 9,
+  "results": [
+    {
+      "id": 9,
+      "pitch_deg": 55.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.2488137229607265,
+            -0.00908331415,
+            0.037017870292131744
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.289,
+              371.319,
+              757.22,
+              281.734,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              55.0,
+              -2.0907
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 242.78
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.2488137229607265,
+            -0.00908331415,
+            0.08101787029213176
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.289,
+              335.943,
+              591.434,
+              151.324,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              55.0,
+              -2.0907
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 151.324
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        }
+      },
+      "ik_status": "STRICT_IK_OK",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 10,
+      "pitch_deg": 55.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.2488137229607265,
+            -0.00908331415,
+            0.037017870292131744
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.289,
+              371.319,
+              757.22,
+              281.734,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              55.0,
+              -2.0907
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 242.78
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.2488137229607265,
+            -0.00908331415,
+            0.09601787029213175
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        }
+      },
+      "ik_status": "STRICT_IK_REJECTED",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 11,
+      "pitch_deg": 55.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.2488137229607265,
+            -0.00908331415,
+            0.037017870292131744
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.289,
+              371.319,
+              757.22,
+              281.734,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              55.0,
+              -2.0907
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 242.78
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.2488137229607265,
+            -0.00908331415,
+            0.11101787029213177
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        }
+      },
+      "ik_status": "STRICT_IK_REJECTED",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 6,
+      "pitch_deg": 50.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.24998325511210673,
+            -0.00908331415,
+            0.04133143951130323
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.329,
+              397.281,
+              806.7,
+              326.086,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              50.0,
+              -2.081
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 193.3
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.24998325511210673,
+            -0.00908331415,
+            0.08533143951130323
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.329,
+              386.459,
+              684.64,
+              214.848,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              50.0,
+              -2.081
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 214.848
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        }
+      },
+      "ik_status": "STRICT_IK_OK",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 7,
+      "pitch_deg": 50.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.24998325511210673,
+            -0.00908331415,
+            0.04133143951130323
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.329,
+              397.281,
+              806.7,
+              326.086,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              50.0,
+              -2.081
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 193.3
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.24998325511210673,
+            -0.00908331415,
+            0.10033143951130324
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.329,
+              359.937,
+              603.612,
+              160.342,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              50.0,
+              -2.081
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 160.342
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        }
+      },
+      "ik_status": "STRICT_IK_OK",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 8,
+      "pitch_deg": 50.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.24998325511210673,
+            -0.00908331415,
+            0.04133143951130323
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.329,
+              397.281,
+              806.7,
+              326.086,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              50.0,
+              -2.081
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 193.3
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.24998325511210673,
+            -0.00908331415,
+            0.11533143951130326
+          ],
+          "solution_count": 0,
+          "best": null,
+          "strict_ok": false,
+          "rejection_reason": "no_solution"
+        }
+      },
+      "ik_status": "STRICT_IK_REJECTED",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 3,
+      "pitch_deg": 45.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.25077238451136924,
+            -0.00908331415,
+            0.04573052574061443
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.357,
+              418.843,
+              850.219,
+              368.876,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              45.0,
+              -2.0744
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 149.781
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.25077238451136924,
+            -0.00908331415,
+            0.08973052574061444
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.357,
+              420.553,
+              746.589,
+              263.536,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              45.0,
+              -2.0744
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 253.411
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        }
+      },
+      "ik_status": "STRICT_IK_OK",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 4,
+      "pitch_deg": 45.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.25077238451136924,
+            -0.00908331415,
+            0.04573052574061443
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.357,
+              418.843,
+              850.219,
+              368.876,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              45.0,
+              -2.0744
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 149.781
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.25077238451136924,
+            -0.00908331415,
+            0.10473052574061444
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.357,
+              407.558,
+              691.323,
+              221.265,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              45.0,
+              -2.0744
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 221.265
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        }
+      },
+      "ik_status": "STRICT_IK_OK",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 5,
+      "pitch_deg": 45.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.25077238451136924,
+            -0.00908331415,
+            0.04573052574061443
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.357,
+              418.843,
+              850.219,
+              368.876,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              45.0,
+              -2.0744
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 149.781
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.25077238451136924,
+            -0.00908331415,
+            0.11973052574061445
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.357,
+              378.426,
+              606.875,
+              165.949,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              45.0,
+              -2.0744
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 165.949
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        }
+      },
+      "ik_status": "STRICT_IK_OK",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 0,
+      "pitch_deg": 40.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.2511751054072962,
+            -0.00908331415,
+            0.05018164927761939
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.37,
+              436.523,
+              889.533,
+              411.344,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              40.0,
+              -2.0711
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 110.467
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.2511751054072962,
+            -0.00908331415,
+            0.09418164927761939
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.37,
+              448.057,
+              797.369,
+              307.645,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              40.0,
+              -2.0711
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 202.631
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        }
+      },
+      "ik_status": "STRICT_IK_OK",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 1,
+      "pitch_deg": 40.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.2511751054072962,
+            -0.00908331415,
+            0.05018164927761939
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.37,
+              436.523,
+              889.533,
+              411.344,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              40.0,
+              -2.0711
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 110.467
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.2511751054072962,
+            -0.00908331415,
+            0.10918164927761939
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.37,
+              440.775,
+              751.878,
+              269.436,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              40.0,
+              -2.0711
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 248.122
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        }
+      },
+      "ik_status": "STRICT_IK_OK",
+      "tool_offset_applied": true
+    },
+    {
+      "id": 2,
+      "pitch_deg": 40.0,
+      "yaw_deg": 0.0,
+      "width_m": 0.028,
+      "stages": {
+        "grasp": {
+          "position": [
+            0.2511751054072962,
+            -0.00908331415,
+            0.05018164927761939
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.37,
+              436.523,
+              889.533,
+              411.344,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              40.0,
+              -2.0711
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 110.467
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        },
+        "pregrasp": {
+          "position": [
+            0.2511751054072962,
+            -0.00908331415,
+            0.1241816492776194
+          ],
+          "solution_count": 1,
+          "best": {
+            "pulse_id6_to_id2": [
+              491.37,
+              425.246,
+              693.453,
+              226.54,
+              500.0
+            ],
+            "rpy_deg": [
+              0.0,
+              40.0,
+              -2.0711
+            ],
+            "strict_ok": true,
+            "joint_margin_pulse": 226.54
+          },
+          "strict_ok": true,
+          "rejection_reason": null
+        }
+      },
+      "ik_status": "STRICT_IK_OK",
+      "tool_offset_applied": true
+    }
+  ],
+  "robot_contacted": true,
+  "motion_sent": false,
+  "servo_publish": false,
+  "min_joint_margin_pulse": 80.0,
+  "note": "pure SDK get_ik only; uses grasp_endpoint_xyz when supplied, else center"
+}
