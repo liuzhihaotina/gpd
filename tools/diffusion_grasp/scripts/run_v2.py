@@ -1344,6 +1344,7 @@ def main():
                         print(f'    → 按计划走 {j_close} 步到闭爪位形（指尖 z {zc:.0f} mm），'
                               f'中途不重规划', flush=True)
                     ok = True
+                    plan_cmd_max = 0        # what the plan-walk actually commanded
                     cur = {k: int(axes[k]) for k in AXES}
                     for step_b in range(1, j_close + 1):
                         wp = {}
@@ -1354,6 +1355,8 @@ def main():
                             lo, hi = ENVELOPE[a]
                             wp[a] = int(round(max(lo, min(hi, want))))
                         before = {k: int(v) for k, v in cur.items()}
+                        plan_cmd_max = max(plan_cmd_max,
+                                           max(abs(wp[k] - before[k]) for k in wp))
                         if not args.dry_run:
                             try:
                                 move_to(channel, wp, chunk=20, sink=None)
@@ -1378,6 +1381,10 @@ def main():
                     if ok:
                         plan_done = approach_close = True
                         move = {a: 0.0 for a in AXES}          # already walked it; do not re-move
+                        # The stall watchdog compares last_cmd with the observed motion; leaving
+                        # the model's chunk command here made it see "commanded 41, moved 5" and
+                        # lift on a perfectly fine pose (2026-11-21 08:35, two false positives).
+                        last_cmd = float(plan_cmd_max)
                         z_now = K.fk({k: float(axes[k]) for k in AXES})[2] * 1000.0
                         print(f'       到位检查：按计划到达，指尖 z {z_now:.0f} mm', flush=True)
                     else:
