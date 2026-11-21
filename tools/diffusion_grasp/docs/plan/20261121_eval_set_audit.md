@@ -1,40 +1,53 @@
-# 评测集审计（2026-11-21）
+# 评测集审计与干净基线（2026-11-21）
 
-## 发现：213 集里有 162 集是训练数据（泄漏）
+## 发现：213 集里有 162 集是训练数据（数据泄漏）
 
-`data/real_runs/v2_*` 里的目录不只来自验证，采集（`collect_ext.sh`）也会写同一个目录。
-把“成功的 run”直接转成评测集，就把训练集的内容又算作考试题了。
+`data/real_runs/v2_*` 不只来自验证，**采集（collect_ext.sh）也写同一个目录**。
+把“成功的 run”转成评测集，等于把训练内容当考题。
+
+`promote_run.py` 原来的泄漏判定比对完整 id（`v2_xxx` vs `xxx_dagger` 永不相等），等于没检查。
 
 已修：
-- `promote_run.py` 的泄漏判定原来比对完整 id（`v2_xxx` vs `xxx_dagger` 永远不相等，等于没检查），
-  改成比对时间戳（`v2_20261119_130806` ↔ `20261119_130806_dagger`）
-- 新增 `promote_run.py --prune` 批量剔除
-- 结果：213 → **51 集**（红 28 / 绿 14 / 蓝 5 / 圆柱 4）
-
-## 当前评测集
 
 ```text
-51 集 / 27 MB，外部帧完整 51/51，缺目录 0
-由“真正的验证 run”构成：这些 run 不产生 DAgger 数据，因此不在训练集里
+判定改为比对时间戳：v2_20261119_130806 ↔ 20261119_130806_dagger
+新增 promote_run.py --prune 批量剔除
+213 → 51 集（红 28 / 绿 14 / 蓝 5 / 圆柱 4）
+50 集外部帧完整，缺目录 0；已重新上传服务器
 ```
 
-已重新上传到服务器 `/root/autodl-tmp/sla/dg/eval_episodes`（旧目录先删除）。
+## 干净基线：ours6 on 51 集
 
-## 影响
-
-之前 ours6 的离线基线（213 集，per-step ID4 13.8 / net ID4 86）**包含了 162 集训练数据**，
-数字偏乐观。需要在 51 集上重跑一次才有可比基线。
-
-```bash
-# 服务器（先停 serve）
-PYTHONPATH=src:packages/openpi-client/src /root/autodl-tmp/sla/venv/bin/python \
-  /root/autodl-tmp/sla/dg/eval_ours.py --ckpt .../ours6/24999 \
-  --data /root/autodl-tmp/sla/dg/eval_episodes --all
+```text
+per-step MAE (pulses)  ID2   6.4  ID3  13.7  ID4  11.6  ID5  13.2  ID6   6.8  ID1  10.7
+open-loop net MAE     ID2  26.1  ID3  95.0  ID4  38.3  ID5  61.9  ID6  18.4  ID1  58.8
 ```
+
+按物体（net = 模型累计 − 录像累计，正负都是偏差）：
+
+| 物体 | 集数 | 平均步数 | net ID4 中位 | net ID5 中位 |
+|---|---|---|---|---|
+| 红木块 | 28 | 7.5 | −33 | +4 |
+| 绿木块 | 14 | 8.7 | +4 | −4 |
+| 蓝长方体 | 5 | 6.0 | −11 | 0 |
+| 红圆柱 | 4 | 7.8 | +6 | −18 |
+
+## 与“含泄漏”的旧基线对比
+
+| 指标 | 213 集（76% 是训练数据） | 51 集（干净） |
+|---|---|---|
+| per-step ID4 | 13.8 | **11.6** |
+| per-step ID5 | 15.3 | **13.2** |
+| net ID4 | 86 | **38.3** |
+| net ID5 | 99 | **61.9** |
+
+**旧的 net 数字偏悲观**（训练数据里模型被驱动得更像示范），新的更接近真实水平。
+以后一律用 51 集这套数字做版本对比。
 
 ## 以后每轮
 
 ```text
-真机验证成功 → promote_run --run ... （现在会拒绝训练集里的时间戳）
-新增评测集前 → promote_run --prune（顺手清一遍）
+真机验证成功 → promote_run --run <dir>      # 现在会拒绝训练集里的时间戳
+新增前顺手   → promote_run --prune
+跑基线       → eval_ours --data eval_episodes --all
 ```
