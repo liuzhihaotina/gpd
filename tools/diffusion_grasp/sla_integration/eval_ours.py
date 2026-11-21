@@ -111,9 +111,10 @@ def main():
         err = np.abs(pred - true)
         per_step_err.append(err)
         net_err.append(np.abs(pred.sum(0) - true.sum(0)))
+        net = pred.sum(0) - true.sum(0)          # ORDER = 2,3,4,5,6,1
         print(f'{r["id"]}  n={len(steps):2d}  step MAE ID1 {err[:, 5].mean():5.1f}  '
-              f'ID5 {err[:, 4].mean():5.1f}  net ID1 {pred.sum(0)[5] - true.sum(0)[5]:+6.0f}  '
-              f'net ID5 {pred.sum(0)[4] - true.sum(0)[4]:+6.0f}', flush=True)
+              f'ID4 {err[:, 2].mean():5.1f}  ID5 {err[:, 4].mean():5.1f}  '
+              f'net ID4 {net[2]:+6.0f}  net ID5 {net[4]:+6.0f}  net ID1 {net[5]:+6.0f}', flush=True)
 
     step = np.concatenate(per_step_err)
     net = np.array(net_err)

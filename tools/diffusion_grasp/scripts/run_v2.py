@@ -1288,6 +1288,13 @@ def main():
             j_close = next((j for j in range(len(deltas)) if deltas[j][i1] > 30), None)
             approach_close = False
             if j_close is not None and 1 <= j_close <= args.close_lookahead:
+                # Close from the pose BEFORE the plan starts closing, not from the closing step
+                # itself: every demonstration closes from that pose (the recorded close frame is
+                # the last one with the jaws still open). Going to plan[j_close] means one extra
+                # descent step, which is exactly the 15-25 mm low close we kept seeing
+                # (offline: net ID4 -18 / net ID5 -2 -> the model's trajectory is NOT deep-low,
+                # the extra step was ours).
+                j_close = max(0, j_close - 1)
                 # Go to the pose the model intends to close at, then close there. Executing only
                 # the first chunk and re-planning meant that pose was never reached: each new
                 # plan put the close 3-6 steps away again, so the arm kept descending and closed
