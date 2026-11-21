@@ -1287,38 +1287,55 @@ def main():
             # pose (z 24 in the plan, 9.5 in reality).
             j_close = next((j for j in range(len(deltas)) if deltas[j][i1] > 30), None)
             approach_close = False
+            plan_done = False
             if j_close is not None and 1 <= j_close <= args.close_lookahead:
-                # Close from the pose BEFORE the plan starts closing, not from the closing step
-                # itself: every demonstration closes from that pose (the recorded close frame is
-                # the last one with the jaws still open). Going to plan[j_close] means one extra
-                # descent step, which is exactly the 15-25 mm low close we kept seeing
-                # (offline: net ID4 -18 / net ID5 -2 -> the model's trajectory is NOT deep-low,
-                # the extra step was ours).
+                # Close from the pose BEFORE the plan starts closing (that is where every
+                # demonstration closes: the recorded close frame is the last one with open jaws).
                 j_close = max(0, j_close - 1)
-                # Go to the pose the model intends to close at, then close there. Executing only
-                # the first chunk and re-planning meant that pose was never reached: each new
-                # plan put the close 3-6 steps away again, so the arm kept descending and closed
-                # 15-25 mm below its own plan (2026-11-19: plan z 24 mm, actual 9.5 mm).
-                close_pose = {a: float(axes[a]) + float(deltas[j_close][AXES.index(a)]) for a in AXES}
+                axis0 = {a: float(axes[a]) for a in AXES}
+                close_pose = {a: axis0[a] + float(deltas[j_close][AXES.index(a)]) for a in AXES}
                 zc = K.fk(close_pose)[2] * 1000.0
-                need = {a: close_pose[a] - float(axes[a]) for a in ('3', '4', '5')}
-                reachable = (abs(need['4']) <= CAP['4'] and abs(need['5']) <= args.id5_step
-                             and abs(need['3']) <= CAP['3'])
                 if 15.0 <= zc <= 42.0 and start_id5 - int(axes['5']) >= args.min_approach:
-                    move = {a: max(-CAP[a], min(CAP[a], close_pose[a] - float(axes[a]))) for a in AXES}
-                    move['5'] = max(-args.id5_step, min(args.id5_step, move['5']))
-                    move['1'] = 0.0
-                    if reachable:
-                        approach_close = True
-                        print(f'    → 计划的闭爪位形在第 {j_close} 步（指尖 z {zc:.0f} mm）：'
-                              f'先去那里再闭', flush=True)
+                    # Policy B: walk the model's OWN waypoints (plan[1]..plan[j_close]) and then
+                    # close. No re-inference in between, so the pose the model chose is the pose we
+                    # close at. Re-planning every step made each new plan put the close 3-6 steps
+                    # ahead again; the arm never got there and closed 15-25 mm low.
+                    print(f'    → 按计划走 {j_close} 步到闭爪位形（指尖 z {zc:.0f} mm），中途不重规划',
+                          flush=True)
+                    ok = True
+                    cur = {k: int(axes[k]) for k in AXES}
+                    for step_b in range(1, j_close + 1):
+                        wp = {}
+                        for a in AXES:
+                            if a == '1':
+                                continue
+                            want = axis0[a] + float(deltas[step_b][AXES.index(a)])
+                            lo, hi = ENVELOPE[a]
+                            wp[a] = int(round(max(lo, min(hi, want))))
+                        before = {k: int(v) for k, v in cur.items()}
+                        if not args.dry_run:
+                            move_to(channel, wp, chunk=20, sink=None)
+                            now_, _ = read_axes(channel, quiet=True)
+                            if now_ is None:
+                                ok = False
+                                break
+                            cur = {k: int(now_[k]) for k in AXES}
+                            want_p = sum(abs(wp[k] - before[k]) for k in wp)
+                            got_p = sum(abs(cur[k] - before[k]) for k in wp)
+                            if want_p > 40 and got_p < want_p - 25:
+                                print(f'    !! 计划路径第 {step_b} 段被卡住（想动 {want_p} pulse，'
+                                      f'实际 {got_p}），中止闭爪', flush=True)
+                                ok = False
+                                break
+                            axes = cur
+                    if ok:
+                        plan_done = approach_close = True
+                        move = {a: 0.0 for a in AXES}          # already walked it; do not re-move
+                        z_now = K.fk({k: float(axes[k]) for k in AXES})[2] * 1000.0
+                        print(f'       到位检查：按计划到达，指尖 z {z_now:.0f} mm', flush=True)
                     else:
-                        # One step cannot get there; walking toward it and closing anyway put the
-                        # jaws in the air 74 mm above the block (2026-11-19 10:31). Move part of
-                        # the way and let the next plan decide.
-                        print(f'    → 计划的闭爪位形在第 {j_close} 步（指尖 z {zc:.0f} mm）：还差 '
-                              f'ID3 {need["3"]:+.0f} ID4 {need["4"]:+.0f} ID5 {need["5"]:+.0f}，'
-                              f'先靠近不闭爪', flush=True)
+                        move = {a: 0.0 for a in AXES}
+                        approach_close = False
             wants_close = (move['1'] > 100
                            or (int(axes['1']) > 470 and move['1'] > 5)
                            or (near_object and move['1'] > 30)
@@ -1692,7 +1709,7 @@ def main():
             # close_and_probe() opens to the current value and steps in until contact.
             want1 = int(axes['1']) if wants_close else int(round(max(ID1_RANGE[0], min(ID1_RANGE[1],
                                                                           int(axes['1']) + move['1']))))
-            if not args.dry_run and approach_close:
+            if not args.dry_run and approach_close and not plan_done:
                 target = {k: int(round(max(ENVELOPE[k][0], min(ENVELOPE[k][1],
                                                                int(axes[k]) + move[k]))))
                           for k in AXES if k != '1'}
