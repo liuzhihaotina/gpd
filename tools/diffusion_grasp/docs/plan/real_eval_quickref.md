@@ -27,6 +27,15 @@ python3 scripts/where_am_i.py --object green_block_30mm --target 185,125
 | 红木块 / 绿木块 | 185,125 | 343,125 | 343,332 |
 | 蓝长方体 / 红圆柱 | 185,125 | 343,228 | 501,332 |
 
+## 2b. 9 点固定摆位（推荐用于版本对比）
+
+```bash
+./scripts/eval_9points.sh red_block_30mm            # 9 集，每点 1 集
+./scripts/eval_9points.sh red_block_30mm --repeat 2 # 18 集，分辨率更高
+```
+
+顺序固定、目标点固定（185/343/501 × 125/228/332），跑完自动出汇总表。
+
 ## 3. 跑评测
 
 ```bash
