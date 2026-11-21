@@ -73,8 +73,22 @@ def main():
     from PIL import Image
     from step_client import StepChannel
 
-    channel = StepChannel()
+    try:
+        channel = StepChannel()
+    except Exception as exc:                               # noqa: BLE001
+        raise SystemExit(f'机械臂通道打不开：{exc}\n'
+                         '先跑 python3 /ws/tools/pure_vision_grasp/scripts/step_client.py kill 清残留')
     channel.__enter__()
+    try:
+        _main(args, channel, color, tu, tv)
+    finally:
+        try:
+            channel.__exit__(None, None, None)
+        except Exception:                                  # noqa: BLE001
+            pass
+
+
+def _main(args, channel, color, tu, tv):
 
     def wrist_frame():
         for _ in range(2):

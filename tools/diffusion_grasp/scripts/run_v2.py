@@ -1211,6 +1211,11 @@ def main():
                         if close_ref:
                             near_close = max(abs(int(axes[a]) - int(close_ref[a]))
                                              for a in ('3', '4', '5')) < 40
+                        if zero_stalls >= 6 and not close_ref:
+                            print('    !! 模型连续 6 次返回全 0 且没有参考位形可用：'
+                                  '这集救不回来，停止（不是策略想停）', flush=True)
+                            outcome = 'model_silent'
+                            break
                         if zero_stalls >= 3 and close_ref and not near_close \
                                 and start_id5 - int(axes['5']) >= args.min_approach:
                             rescue = {a: float(np.clip(close_ref[a] - axes[a], -CAP[a], CAP[a]))
@@ -1336,7 +1341,13 @@ def main():
                             wp[a] = int(round(max(lo, min(hi, want))))
                         before = {k: int(v) for k, v in cur.items()}
                         if not args.dry_run:
-                            move_to(channel, wp, chunk=20, sink=None)
+                            try:
+                                move_to(channel, wp, chunk=20, sink=None)
+                            except Exception as exc_b:            # noqa: BLE001
+                                print(f'    !! 走计划路径时通道异常：{type(exc_b).__name__}，'
+                                      f'放弃这次闭爪', flush=True)
+                                ok = False
+                                break
                             now_, _ = read_axes(channel, quiet=True)
                             if now_ is None:
                                 ok = False

@@ -61,9 +61,11 @@ def main():
         raise SystemExit(f'{len(missing)} 步没有 D435i 帧（cam_high 会是黑槽）：{missing[:3]}')
 
     rid = run.name
+    # Compare by timestamp: run dirs are v2_20261119_130806, training ids are 20261119_130806_dagger
+    stamp = rid[3:] if rid.startswith('v2_') else rid
     train_ids = {r['id'] for r in csv.DictReader((ROOT / 'data/episodes/index.csv').open())}
-    if rid in train_ids:
-        raise SystemExit(f'{rid} 已在训练集里，不能当评测集（数据泄漏）')
+    if any(i.startswith(stamp) for i in train_ids):
+        raise SystemExit(f'{rid} 对应的时间戳已在训练集里，不能当评测集（数据泄漏）')
 
     dest = OUT / rid
     if dest.exists() and not args.force:
