@@ -25,6 +25,8 @@ import os
 import sys
 from pathlib import Path
 
+AXES_FILE = Path(__file__).resolve().parent.parent / 'data/placement_axes.json'
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
@@ -61,6 +63,9 @@ def main():
     ap.add_argument('--object', required=True)
     ap.add_argument('--target', required=True, help='eval point as u,v e.g. 343,125')
     ap.add_argument('--tol', type=float, default=25.0, help='accept radius in px')
+    ap.add_argument('--calibrate', action='store_true',
+                    help='one-time: teach it which way is "towards the robot" and "robot left" '
+                         'in the wrist-camera picture')
     args = ap.parse_args()
 
     prof = json.loads((ROOT / 'data/object_profiles.json').read_text()).get(args.object) or {}
@@ -96,7 +101,25 @@ def main():
             if px <= args.tol:
                 print(f'合格 ✔   （u {u:.0f} v {v:.0f}，偏差 {px:.0f} px）')
             else:
-                print(f'偏 {px:.0f} px ≈ {px * 0.6:.0f} mm   （u {u:.0f} v {v:.0f}，目标 343/125）')
+                line = f'偏 {px:.0f} px ≈ {px * 0.6:.0f} mm   （u {u:.0f} v {v:.0f}）'
+                if axes:
+                    # robot-frame step: solve the 2x2 system built from the calibration
+                    near = axes['near']      # (du, dv) for moving TOWARDS the robot
+                    left = axes['left']
+                    det = near[0] * left[1] - near[1] * left[0]
+                    if abs(det) > 1e-6:
+                        # want a movement of (-du, -dv) in pixels -> coefficients in (near, left)
+                        n = (-du * left[1] + dv * left[0]) / det
+                        l = (-dv * near[0] + du * near[1]) / det
+                        n_mm, l_mm = n * 0.6, l * 0.6
+                        bits = []
+                        if abs(n_mm) >= 8:
+                            bits.append(f'往{"机器人方向" if n_mm > 0 else "远离机器人"} {abs(n_mm):.0f} mm')
+                        if abs(l_mm) >= 8:
+                            bits.append(f'往机器人{"左侧" if l_mm > 0 else "右侧"} {abs(l_mm):.0f} mm')
+                        if bits:
+                            line += '  → ' + '，'.join(bits)
+                print(line)
         try:
             if input('回车=再测  q=退出 > ').strip().lower() == 'q':
                 break
