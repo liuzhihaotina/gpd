@@ -32,9 +32,13 @@ except ImportError as exc:                                   # pragma: no cover
 COLOR_TOPIC = '/camera/camera/color/image_raw'
 DEPTH_TOPIC = '/camera/camera/aligned_depth_to_color/image_raw'
 
+# Measured presets (same as run_v2.SERVO_COLORS): the green block is teal (H ~160), the blue
+# cuboid H 226-230, so these must not be guessed from the colour name.
 COLORS = {
     'orange': [(5, 28, 110, 70)],
-    'red':    [(0, 12, 110, 60), (168, 180, 110, 60)],
+    'red':    [(345, 360, 100, 40), (0, 15, 100, 40)],
+    'green':  [(60, 190, 100, 30)],
+    'blue':   [(200, 255, 140, 30)],
     'navy':   [(195, 252, 65, 20)],
     'yellow': [(28, 40, 110, 90)],
 }
