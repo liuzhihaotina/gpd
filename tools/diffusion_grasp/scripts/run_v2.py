@@ -1346,7 +1346,9 @@ def main():
             j_close = next((j for j in range(len(deltas)) if deltas[j][i1] > 30), None)
             approach_close = False
             plan_done = False
-            if j_close is not None and 1 <= j_close <= args.close_lookahead:
+            if args.close_fix_done and wants_close:
+                print('    （已校正过位形，本步直接闭爪，不再和校正前的计划位形比）', flush=True)
+            elif j_close is not None and 1 <= j_close <= args.close_lookahead:
                 # Close from the pose BEFORE the plan starts closing (that is where every
                 # demonstration closes: the recorded close frame is the last one with open jaws).
                 j_close = max(0, j_close - 1)
