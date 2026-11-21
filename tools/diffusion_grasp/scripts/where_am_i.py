@@ -7,12 +7,15 @@ Uses the largest colour blob (the same detector run_v2 uses), so a red sleeve in
 cannot drag the reading around. Prints every candidate blob when there is more than one, so a
 wrong reading is obvious instead of mysterious.
 
-Robot-frame directions (measured, not guessed):
-    v 变小 -> 离机器人更远      v125 -> 工具点 x 302 mm, v332 -> x 203 mm
-    u 变小 -> 机器人右侧        measured 2026-11-19: the operator pushed the block to the
-                                robot's left and u went 564 -> 668 -> 724, i.e. u grows towards
-                                the robot's LEFT. (The earlier "u 大 = 右侧" reading came from
-                                the ID6 table, which uses the image/operator sense, not the arm's.)
+IMPORTANT: u/v are measured on the WRIST camera, because that is the picture run_v2 uses
+(--skip-detect: detection runs host-side on the wrist frame) and it is what the fixed eval
+points refer to. Measuring the D435i instead gives a completely different frame and every
+"move left / move away" hint is nonsense (2026-11-19: D435i u went 564->724 while the operator
+moved left, and v rose while moving away).
+
+Direction hints are therefore weak - trust the numbers, not the wording:
+    v 变小 -> 工具点更远（拟合：v125 -> x 302 mm，v332 -> x 203 mm，来自腕部帧坐标）
+    u 变小 / u 变大 -> 左右，现场实测一次即可确定
 """
 from __future__ import annotations
 
@@ -36,7 +39,8 @@ def blobs(img, color, min_area=300):
     import numpy as np
     import cv2
     from PIL import Image
-    hsv = np.asarray(Image.fromarray(img).convert('HSV'), dtype=int)
+    pil = img if isinstance(img, Image.Image) else Image.fromarray(img)
+    hsv = np.asarray(pil.convert('HSV'), dtype=int)
     H, S, V = hsv[..., 0] * 360 / 255, hsv[..., 1], hsv[..., 2]
     m = np.zeros(H.shape, np.uint8)
     for lo, hi, smn, vmn in PRESETS.get(color, PRESETS['orange']):
@@ -63,11 +67,24 @@ def main():
     color = prof.get('color', 'orange')
     tu, tv = (float(x) for x in args.target.split(','))
 
-    os.environ.setdefault('ROS_DOMAIN_ID', '100')
-    import ext_cam
+    sys.path.insert(0, '/ws/tools/pure_vision_grasp/scripts')
+    from step_client import StepChannel                    # noqa: E402
+
+    channel = StepChannel()
+    channel.__enter__()
+
+    def wrist_frame():
+        import base64
+        import io
+        from PIL import Image
+        for _ in range(2):
+            reply = channel.call({'cmd': 'rgb', 'quality': 95})
+            if reply.get('image_b64'):
+                return Image.open(io.BytesIO(base64.b64decode(reply['image_b64']))).convert('RGB')
+        return None
 
     while True:
-        img = ext_cam.grab(ext_cam.COLOR_TOPIC)
+        img = wrist_frame()
         found = blobs(img, color) if img is not None else []
         if not found:
             print('没检出物体：相机没出图 / 物体不在画面 / 颜色预设不对')
@@ -82,13 +99,11 @@ def main():
                   f'目标 u={tu:.0f} v={tv:.0f}   差 du={du:+.0f} dv={dv:+.0f}px  '
                   + ('合格 ✔' if ok else '需调整'))
             if not ok:
-                move = []
-                if abs(du) > args.tol:
-                    move.append(f'往机器人{"右侧" if du > 0 else "左侧"}挪 {abs(du) * 0.6:.0f} mm')
-                if abs(dv) > args.tol:
-                    move.append(f'往{"远离机器人" if dv > 0 else "靠近机器人"}方向挪 '
-                                f'{abs(dv) * 0.6:.0f} mm')
-                print('   → ' + '，'.join(move))
+                # No left/right/away wording on purpose: the wrist camera's axes are not the
+                # operator's, and guessing them wasted a session on 2026-11-19. Move the block,
+                # press Enter, and read the numbers.
+                print(f'   需要 u {du:+.0f}、v {dv:+.0f} px（1 px ≈ 0.6 mm）—— 挪一下再看数字',
+                      flush=True)
         try:
             if input('\n回车=再测一次  q=退出 > ').strip().lower() == 'q':
                 break
