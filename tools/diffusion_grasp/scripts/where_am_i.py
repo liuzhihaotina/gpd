@@ -89,6 +89,9 @@ def main():
 
 
 def _main(args, channel, color, tu, tv):
+    import base64
+    import io
+    from PIL import Image
 
     def wrist_frame():
         for _ in range(2):

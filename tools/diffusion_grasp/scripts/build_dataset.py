@@ -293,6 +293,11 @@ def main():
                 if src_ext.exists():
                     shutil.copy2(src_ext, dst / 'frames' / t['frame_ext'])
         shutil.copy2(ep_dir / b['final']['image'], dst / 'frames' / ('final' + (Path(b['final']['image']).suffix or '.png')))
+        # Keep the placement record: coverage_report and the close-pose fits read u/v from it,
+        # and rebuilding used to wipe them (coverage for the red block fell 135 -> 48).
+        det_src = ep_dir / 'detections.jsonl'
+        if det_src.exists():
+            shutil.copy2(det_src, dst / 'detections.jsonl')
         with (dst / 'steps.jsonl').open('w') as f:
             for t in b['transitions']:
                 f.write(json.dumps(t, ensure_ascii=False) + '\n')

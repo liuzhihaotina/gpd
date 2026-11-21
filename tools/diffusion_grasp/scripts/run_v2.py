@@ -931,7 +931,7 @@ def main():
         # /health does not expose it, and result.json used to say model=None for every remote
         # run, which made cross-version comparison impossible.
         try:
-            args.served_model = (ROOT / 'data/served_model.txt').read_text().strip()
+            args.served_model = (ROOT / 'data/served_model.txt').read_text().split('\t')[0].strip()
         except OSError:
             args.served_model = ''
         if args.served_model:
