@@ -69,13 +69,16 @@ def main():
     ap.add_argument('--ckpt', required=True)
     ap.add_argument('--data', type=Path, default=Path('/root/dg/data/episodes'))
     ap.add_argument('--limit', type=int)
+    ap.add_argument('--config', default='train_ours',
+                    help='training config that produced the checkpoint; B\' checkpoints (action '
+                         'expert fully trained) need train_ours_ft or loading fails')
     ap.add_argument('--object', default=None, help='only this object class (e.g. orange_55mm)')
     ap.add_argument('--all', action='store_true',
                     help='evaluate every row of --data/index.csv (use for data/eval_episodes, '
                          'which holds promoted real-robot runs and has no u-based holdout split)')
     args = ap.parse_args()
 
-    cfg = _config.get_config('train_ours')
+    cfg = _config.get_config(args.config)
     policy = policy_config.create_trained_policy(
         cfg, args.ckpt, repack_transforms=cfg.data.repack_transforms)
 
