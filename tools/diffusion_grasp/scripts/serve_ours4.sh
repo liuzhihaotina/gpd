@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Switch the cloud policy server to a checkpoint and re-open the tunnel.
-#   ./scripts/serve_ours4.sh              # ours4/9999
-#   ./scripts/serve_ours4.sh ours3        # back to ours3/9999
+#   ./scripts/serve_ours4.sh                        # ours4/14999
+#   ./scripts/serve_ours4.sh ours3                  # ours3/9999
+#   ./scripts/serve_ours4.sh ours7/14999 train_ours_ft   # B' checkpoint needs its own config
 set -uo pipefail
 TAG="${1:-ours4/14999}"          # <exp>/<step>, e.g. ours4/14999 or ours3/9999
+CONFIG="${2:-train_ours}"        # config used at train time; ours7 (B') is train_ours_ft
 HOST=root@connect.bjb2.seetacloud.com
 PORT=14354
 CKPT=/root/autodl-tmp/sla/ckpt/train_ours/$TAG
@@ -24,7 +26,7 @@ ssh -p "$PORT" "$HOST" '
 echo "== 启动 $TAG"
 ssh -p "$PORT" "$HOST" "cd /root/sla/SLA && setsid nohup env PYTHONPATH=src:/root/sla/SLA/packages/openpi-client/src \
   /root/autodl-tmp/sla/venv/bin/python scripts/serve_policy.py --port 8000 policy:checkpoint \
-  --policy.config=train_ours --policy.dir=$CKPT > $LOG 2>&1 < /dev/null & sleep 6; echo    launched"
+  --policy.config=$CONFIG --policy.dir=$CKPT > $LOG 2>&1 < /dev/null & sleep 6; echo    launched"
 
 echo "== 等服务就绪（最多 240 s）"
 for i in $(seq 1 48); do
@@ -37,7 +39,7 @@ done
 
 echo "== 显存"; ssh -p "$PORT" "$HOST" 'nvidia-smi --query-gpu=memory.used --format=csv,noheader'
 
-echo "== 记录当前模型"; mkdir -p data; printf "%s\t%s\n" "$TAG" "$(date +%Y-%m-%d\ %H:%M)" > data/served_model.txt; echo "   data/served_model.txt = $TAG"
+echo "== 记录当前模型"; mkdir -p data; printf "%s\t%s\t%s\n" "$TAG" "$CONFIG" "$(date +%Y-%m-%d\ %H:%M)" > data/served_model.txt; echo "   data/served_model.txt = $TAG ($CONFIG)"
 
 echo "== 开隧道"; ./scripts/tunnel.sh
 

@@ -45,7 +45,7 @@ PY
 
 mkdir -p data/validation
 log="data/validation/${mode}_$(date +%Y%m%d_%H%M%S).log"
-[ -f data/served_model.txt ] && echo "== 当前服务模型：$(cat data/served_model.txt)"
+[ -f data/served_model.txt ] && echo "== 当前服务模型：$(cut -f1,2 data/served_model.txt | tr '\t' ' ')"
 echo "== 批次 $mode：$n 集  object=$obj  extra=${extra[*]:-none}  log=$log"
 python3 scripts/health.py || { echo "通道不通，先修好再跑"; exit 1; }
 
