@@ -1156,10 +1156,12 @@ def main():
                             remote = open_remote(host, port)
                             print('       重连成功', flush=True)
                         except Exception as exc2:                 # noqa: BLE001
-                            print(f'       重连失败：{type(exc2).__name__}', flush=True)
-                            manual_mode = True
-                            draws = None
-                            break
+                            # Do NOT drop to manual mode here: one failed reconnect used to end
+                            # the episode in manual mode, whose "no model move" is an all-zero
+                            # plan - the arm then sits still for the whole run and it looks like
+                            # "the model cannot move" (2026-11-21 05:48, 4 steps of all zeros).
+                            print(f'       重连失败：{type(exc2).__name__}（继续重试）', flush=True)
+                            continue
                 if draws is None and not manual_mode:
                     break
                 if manual_mode:
