@@ -104,7 +104,8 @@ def main():
         u2, v2 = measure('3) 从位置 2 再往机器人左侧挪 8-10 cm，回车 > ')
         AXES_FILE.parent.mkdir(parents=True, exist_ok=True)
         AXES_FILE.write_text(json.dumps({'near': [u1 - u0, v1 - v0],
-                                         'left': [u2 - u1, v2 - v1]}, indent=1))
+                                         'left': [u2 - u1, v2 - v1],
+                                         'step_mm': 100}, indent=1))
         print(f'已保存 {AXES_FILE.relative_to(ROOT)}')
         return
 
@@ -131,7 +132,8 @@ def main():
                     if abs(det) > 1e-6:
                         n = (-du * ly + dv * lx) / det      # steps towards the robot
                         l = (-dv * nx + du * ny) / det      # steps towards robot-left
-                        n_mm, l_mm = n * MM_PER_PX, l * MM_PER_PX
+                        step = float(axes.get('step_mm', 100))
+                        n_mm, l_mm = n * step, l * step
                         bits = []
                         if abs(n_mm) >= 8:
                             bits.append(f'往{"机器人方向" if n_mm > 0 else "远离机器人"} '
