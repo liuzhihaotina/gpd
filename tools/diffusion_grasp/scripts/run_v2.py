@@ -808,6 +808,9 @@ def main():
                     help='full = every safety guard (validation); minimal = collection: only the '
                          'servo envelope stays, the operator is watching. Sets z-min=0, '
                          'depth-stall=0, close-retries=0, min-approach=0, no fit/servo/path-fix')
+    ap.add_argument('--close-gap-max', type=float, default=10.0,
+                    help='close only when the pose is within this many pulses of the plan\'s '
+                         'close pose; 25 was too loose (11 mm high = above a 30 mm block)')
     ap.add_argument('--close-lookahead', type=int, default=6,
                     help='close now if the plan closes within this many steps; the model puts the '
                          'close 3-6 steps into its horizon and we only execute the first 2')
@@ -1064,6 +1067,7 @@ def main():
 
         stall, last_cmd, servo_info, manual_mode = 0, None, {}, False
         prev_axes = None            # read before the loop so the first watchdog check is safe
+        approach_attempts = 0
         pend = {k: 0.0 for k in ('2', '3', '4', '5', '6')}
         zero_stalls = 0
         close_ref = None
@@ -1782,8 +1786,17 @@ def main():
                         # print z 43 mm for a close that actually happened at z 7 mm
                         # (2026-11-19 11:11).
                         axes = {k: int(now_[k]) for k in AXES}
-                        if gap > 25:
+                        # 8-11 mm matters: the tip has to be at the block's height, not above it
+                        # (2026-11-21 07:02: reached z 39 mm against a 30 mm block, closed in air
+                        # with ID1 619 while the plan asked for z 31 mm).
+                        if gap > args.close_gap_max:
+                            approach_attempts += 1
                             wants_close = approach_close = False
+                            if approach_attempts >= 3:
+                                print(f'    !! 靠近 {approach_attempts} 次仍差 {gap:.0f} pulse，'
+                                      f'按当前位形闭爪', flush=True)
+                                wants_close = approach_close = True
+                                plan_done = True
                 # Judge the stall by what the servo actually did: NOT_REACHED alone is not
                 # evidence (the 15-pulse deadband leaves residuals every step: 2026-11-10
                 # 05:56 the arm moved 594→557→518 and was still called 'table contact').
