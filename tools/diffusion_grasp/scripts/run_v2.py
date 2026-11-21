@@ -954,6 +954,18 @@ def main():
 
     auto, outcome, still, depth_stalls = False, 'max_steps', 0, 0
     result_id1, close_info, close_axes = None, None, None
+    def _dump_on_crash(exc_type, exc, tb):
+        try:
+            rj = run_dir / 'result.json'
+            if not rj.exists():
+                rj.write_text(json.dumps({'outcome': 'aborted', 'object': args.object,
+                                          'error': f'{exc_type.__name__}: {exc}'[:300]},
+                                         ensure_ascii=False, indent=1))
+                print(f'!! 异常中断，已写 {rj}', flush=True)
+        finally:
+            sys.__excepthook__(exc_type, exc, tb)
+
+    sys.excepthook = _dump_on_crash
     with StepChannel() as channel:
         if not args.no_home and not args.dry_run:
             print(f'回 HOME {HOME}', flush=True)
@@ -1051,6 +1063,7 @@ def main():
             dag.snap(home_frame, axes, 'home', ext_path=home_ext)
 
         stall, last_cmd, servo_info, manual_mode = 0, None, {}, False
+        prev_axes = None            # read before the loop so the first watchdog check is safe
         pend = {k: 0.0 for k in ('2', '3', '4', '5', '6')}
         zero_stalls = 0
         close_ref = None
@@ -1082,8 +1095,6 @@ def main():
                               f'夹爪压到桌面/物体了，先抬起 25 mm（不硬怼）', flush=True)
                         lift_vertical(channel, axes, 25, 2)
                         stall = 0
-                        move = dict(move)
-                        move['5'] = max(0.0, move['5'])
                         if ask('   抬起后：回车=继续这一集（本步不再下探）/ q=结束 > ') == 'q':
                             outcome = 'table_stall'
                             break
@@ -1165,6 +1176,10 @@ def main():
                 if draws is None and not manual_mode:
                     break
                 if manual_mode:
+                    if step == 0 or not getattr(args, 'manual_warned', False):
+                        print('    ** 手动模式：模型不再输出，机械臂不会自己动。'
+                              '用 3= 4= 5= 输入目标，c 闭爪，q 结束', flush=True)
+                        args.manual_warned = True
                     deltas = np.zeros((1, len(AXES)), np.float64)   # no model move
                 else:
                     if len(draws) > 1:
@@ -1192,7 +1207,12 @@ def main():
                                 print(f'       重连失败 {type(exc3).__name__}', flush=True)
                         # still silent after the reconnect: drive towards the demonstrated
                         # close pose so the episode is not lost (logged, not silent)
-                        if zero_stalls >= 3 and close_ref:
+                        near_close = False
+                        if close_ref:
+                            near_close = max(abs(int(axes[a]) - int(close_ref[a]))
+                                             for a in ('3', '4', '5')) < 40
+                        if zero_stalls >= 3 and close_ref and not near_close \
+                                and start_id5 - int(axes['5']) >= args.min_approach:
                             rescue = {a: float(np.clip(close_ref[a] - axes[a], -CAP[a], CAP[a]))
                                       for a in close_ref}
                             if max(abs(v) for v in rescue.values()) >= 1:

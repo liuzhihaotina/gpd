@@ -47,6 +47,7 @@ import argparse
 import csv
 import json
 import shutil
+import time
 import sys
 from pathlib import Path
 
@@ -274,7 +275,13 @@ def main():
         return
 
     if OUT.exists():
-        shutil.rmtree(OUT)
+        for _try in range(5):                       # once failed with "Directory not empty"
+            shutil.rmtree(OUT, ignore_errors=True)
+            if not OUT.exists():
+                break
+            time.sleep(0.5)
+        if OUT.exists():
+            raise SystemExit(f'清不掉 {OUT}（还有别的进程在写？）：{list(OUT.iterdir())[:3]}')
     OUT.mkdir(parents=True)
     for ep_dir, b in kept:
         dst = OUT / b['row']['id']
