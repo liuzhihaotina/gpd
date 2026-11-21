@@ -1803,10 +1803,19 @@ def main():
                             approach_attempts += 1
                             wants_close = approach_close = False
                             if approach_attempts >= 3:
-                                print(f'    !! 靠近 {approach_attempts} 次仍差 {gap:.0f} pulse，'
-                                      f'按当前位形闭爪', flush=True)
-                                wants_close = approach_close = True
-                                plan_done = True
+                                # Do not silently close 10+ pulses away: that is how an 8 mm
+                                # height error turned into an empty grasp (2026-11-21 07:02).
+                                print(f'    !! 靠近 {approach_attempts} 次仍差 {gap:.0f} pulse'
+                                      f'（约 {gap * 0.8:.0f} mm）', flush=True)
+                                if args.guards == 'minimal':
+                                    wants_close = approach_close = True
+                                    plan_done = True
+                                elif ask('       按 c=就按当前位形闭爪 / q=结束这一集 > ') == 'c':
+                                    wants_close = approach_close = True
+                                    plan_done = True
+                                else:
+                                    outcome = 'close_not_reached'
+                                    break
                 # Judge the stall by what the servo actually did: NOT_REACHED alone is not
                 # evidence (the 15-pulse deadband leaves residuals every step: 2026-11-10
                 # 05:56 the arm moved 594→557→518 and was still called 'table contact').
