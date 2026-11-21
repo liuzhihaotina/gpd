@@ -7,9 +7,10 @@ Uses the largest colour blob (the same detector run_v2 uses), so a red sleeve in
 cannot drag the reading around. Prints every candidate blob when there is more than one, so a
 wrong reading is obvious instead of mysterious.
 
-Physical directions (D435i looks at the table from the operator side):
-    u 变小  -> 画面左边  -> 木块往「画面左侧」挪
-    v 变小  -> 画面上边  -> 木块往「远离你、靠向机器人」挪
+Robot-frame directions (measured, not guessed):
+    v 变小 -> 离机器人更远      v125 -> 工具点 x 302 mm, v332 -> x 203 mm
+    u 变小 -> 机器人左侧        u 478-556 对应 ID6 380-430（ID6 小 = 机器人右转，
+                                所以 u 大 = 机器人右侧，u 小 = 机器人左侧）
 """
 from __future__ import annotations
 
@@ -81,9 +82,9 @@ def main():
             if not ok:
                 move = []
                 if abs(du) > args.tol:
-                    move.append(f'{"往画面左" if du > 0 else "往画面右"}挪 {abs(du) * 0.6:.0f} mm')
+                    move.append(f'往机器人{"左侧" if du > 0 else "右侧"}挪 {abs(du) * 0.6:.0f} mm')
                 if abs(dv) > args.tol:
-                    move.append(f'{"往远离你（靠机器人）" if dv > 0 else "往你自己"}挪 '
+                    move.append(f'往{"远离机器人" if dv > 0 else "靠近机器人"}方向挪 '
                                 f'{abs(dv) * 0.6:.0f} mm')
                 print('   → ' + '，'.join(move))
         try:
