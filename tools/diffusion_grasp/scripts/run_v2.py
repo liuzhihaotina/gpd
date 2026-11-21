@@ -1326,13 +1326,23 @@ def main():
                 axis0 = {a: float(axes[a]) for a in AXES}
                 close_pose = {a: axis0[a] + float(deltas[j_close][AXES.index(a)]) for a in AXES}
                 zc = K.fk(close_pose)[2] * 1000.0
+                tp_ref = close_toolpoint(args.object, float(start_uv[0]), float(start_uv[1])) \
+                    if start_uv and start_uv[0] is not None else None
+                if tp_ref and zc < tp_ref[1] - 12:
+                    print(f'    !! 计划的闭爪高度 z {zc:.0f} mm 比示范 {tp_ref[1]:.0f} mm 低 '
+                          f'{tp_ref[1] - zc:.0f} mm —— 这集风险高（可能夹边/压桌）', flush=True)
                 if 15.0 <= zc <= 42.0 and start_id5 - int(axes['5']) >= args.min_approach:
                     # Policy B: walk the model's OWN waypoints (plan[1]..plan[j_close]) and then
                     # close. No re-inference in between, so the pose the model chose is the pose we
                     # close at. Re-planning every step made each new plan put the close 3-6 steps
                     # ahead again; the arm never got there and closed 15-25 mm low.
-                    print(f'    → 按计划走 {j_close} 步到闭爪位形（指尖 z {zc:.0f} mm），中途不重规划',
-                          flush=True)
+                    if j_close == 0:
+                        # plan[0] already closes: there is no path to walk. Closing now is the
+                        # model's intent, but say so instead of "walked 0 steps, arrived".
+                        print(f'    → 计划显示当前步就闭爪（计划位形指尖 z {zc:.0f} mm）', flush=True)
+                    else:
+                        print(f'    → 按计划走 {j_close} 步到闭爪位形（指尖 z {zc:.0f} mm），'
+                              f'中途不重规划', flush=True)
                     ok = True
                     cur = {k: int(axes[k]) for k in AXES}
                     for step_b in range(1, j_close + 1):
