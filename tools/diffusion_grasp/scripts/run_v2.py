@@ -298,7 +298,31 @@ Z_MIN_MM = 26               # tool point may never be predicted below this (fing
                             # are already in the table (2026-11-13 10:45 ground down to 182)
 
 
-def close_fit_pose(u: float, v: float, id5_offset: float = 0.0) -> dict | None:
+def hint_pose(obj: str | None, u: float, v: float, id5_offset: float = 0.0) -> dict | None:
+    """Nearest-5 demonstrated close pose for THIS object at (u, v).
+
+    data/close_pose_fit.json is a single global fit made from 73 orange episodes; using it for
+    every object was 30-100 pulses wrong (green block u197 wanted ID4 541, the fit said 571).
+    The hint table is per object and keyed by (u, v), so prefer it whenever it exists.
+    """
+    if not obj:
+        return None
+    try:
+        tab = json.loads(CLOSE_HINTS.read_text()).get(obj) or []
+    except (OSError, ValueError):
+        return None
+    if not tab:
+        return None
+    near = sorted(tab, key=lambda r: (r[0] - u) ** 2 + (r[1] - v) ** 2)[:5]
+    med = [float(np.median(c)) for c in zip(*near)]
+    out = {'ID3': med[2], 'ID4': med[3], 'ID5': med[4] + id5_offset, 'ID6': med[5]}
+    for name in out:                                    # keep the servo envelope
+        lo, hi = ENVELOPE[name[2]]
+        out[name] = max(float(lo), min(float(hi), out[name]))
+    return out
+
+
+def close_fit_pose(u: float, v: float, id5_offset: float = 0.0, obj: str | None = None) -> dict | None:
     """Expected (ID3, ID4, ID5, ID6) at the closing moment for an object seen at u, v.
 
     Fitted on 73 orange episodes (leave-one-out MAE ID3 30 / ID4 38 / ID5 20 / ID6 5 pulses).
@@ -309,6 +333,9 @@ def close_fit_pose(u: float, v: float, id5_offset: float = 0.0) -> dict | None:
         fit = json.loads(CLOSE_FIT.read_text())
     except (OSError, ValueError):
         return None
+    own = hint_pose(obj, u, v, id5_offset)
+    if own is not None:
+        return own
     coef = np.array(fit['coef'], dtype=float)
     feats = np.array([u, v, u * v, u * u, v * v, 1.0], dtype=float)
     pose = feats @ coef
@@ -1409,7 +1436,7 @@ def main():
             # the jaws already shut. Defer the jaw and run the correction first whenever the
             # pose is still far from the grasp configuration.
             if move['1'] > 20 and start_uv[0] is not None and approached >= args.min_approach:
-                ft0 = close_fit_pose(float(start_uv[0]), float(start_uv[1]), args.close_id5_offset)
+                ft0 = close_fit_pose(float(start_uv[0]), float(start_uv[1]), args.close_id5_offset, args.object)
                 if ft0 and (axes['4'] - ft0['ID4'] > 40 or axes['5'] - ft0['ID5'] > 40):
                     if args.close_fix:
                         print(f'    （模型想闭爪，但 ID4 还差 {axes["4"] - ft0["ID4"]:+.0f}、'
@@ -1446,7 +1473,7 @@ def main():
                 # Use the u/v measured at HOME: that is what the fit was trained on, and at
                 # close the gripper partly covers the object so live u/v is unreliable.
                 uu, vv = start_uv if start_uv[0] is not None else (None, None)
-                tgt = (close_fit_pose(float(uu), float(vv), args.close_id5_offset)
+                tgt = (close_fit_pose(float(uu), float(vv), args.close_id5_offset, args.object)
                        if uu is not None else None)
                 if tgt:
                     print('    闭爪前校正：当前 ID3 %.0f ID4 %.0f ID5 %.0f → 示范位形 ID3 %.0f ID4 %.0f ID5 %.0f'
@@ -1868,7 +1895,7 @@ def main():
                             break
                         axes = new_axes
                 if wants_close:
-                    fit_now = (close_fit_pose(float(start_uv[0]), float(start_uv[1]), args.close_id5_offset)
+                    fit_now = (close_fit_pose(float(start_uv[0]), float(start_uv[1]), args.close_id5_offset, args.object)
                                if start_uv[0] is not None else None)
                     if fit_now:
                         # ID3 (wrist pitch) and ID4 (extension) are coupled: pressing the wrist
