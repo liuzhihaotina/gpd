@@ -38,11 +38,31 @@ FIELDS = ['id', 'source', 'object', 'background', 'lighting', 'start_u', 'start_
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--run', required=True, type=Path)
+    ap.add_argument('--run', type=Path, help='run directory (required unless --prune)')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--force', action='store_true', help='overwrite an existing eval episode')
+    ap.add_argument('--prune', action='store_true',
+                    help='drop eval episodes whose timestamp is in the training set (leakage)')
     args = ap.parse_args()
 
+    if args.prune:
+        train = {r['id'][:15] for r in csv.DictReader((ROOT / 'data/episodes/index.csv').open())}
+        rows = list(csv.DictReader((OUT / 'index.csv').open()))
+        keep, drop = [], []
+        for r in rows:
+            stamp = r['id'][3:] if r['id'].startswith('v2_') else r['id']
+            (drop if stamp[:15] in train else keep).append(r)
+        for r in drop:
+            shutil.rmtree(OUT / r['id'], ignore_errors=True)
+        with (OUT / 'index.csv').open('w', newline='') as fh:
+            w = csv.DictWriter(fh, FIELDS)
+            w.writeheader()
+            w.writerows(keep)
+        print(f'剔除泄漏 {len(drop)} 集，保留 {len(keep)} 集')
+        return
+
+    if args.run is None:
+        raise SystemExit('需要 --run（或 --prune）')
     run = args.run if args.run.is_absolute() else ROOT / args.run
     res_p, steps_p = run / 'result.json', run / 'steps.jsonl'
     if not res_p.exists() or not steps_p.exists():
