@@ -83,29 +83,22 @@ def main():
                 return Image.open(io.BytesIO(base64.b64decode(reply['image_b64']))).convert('RGB')
         return None
 
+    print('摆好木块后按回车。数字变小 = 接近目标；显示 合格 就可以跑了。')
     while True:
         img = wrist_frame()
         found = blobs(img, color) if img is not None else []
         if not found:
-            print('没检出物体：相机没出图 / 物体不在画面 / 颜色预设不对')
+            print('看不到木块（挪到画面中间）')
         else:
             u, v, w, h, area = found[0]
-            if len(found) > 1:
-                others = ', '.join(f'({b[0]:.0f},{b[1]:.0f}) {b[4]}px' for b in found[1:4])
-                print(f'注意：画面里有 {len(found)} 块 {color} 色区域，取最大的；其余 {others}')
             du, dv = u - tu, v - tv
-            ok = max(abs(du), abs(dv)) <= args.tol
-            print(f'物体 u={u:.0f} v={v:.0f}  {w}×{h}px {area}px   '
-                  f'目标 u={tu:.0f} v={tv:.0f}   差 du={du:+.0f} dv={dv:+.0f}px  '
-                  + ('合格 ✔' if ok else '需调整'))
-            if not ok:
-                # No left/right/away wording on purpose: the wrist camera's axes are not the
-                # operator's, and guessing them wasted a session on 2026-11-19. Move the block,
-                # press Enter, and read the numbers.
-                print(f'   需要 u {du:+.0f}、v {dv:+.0f} px（1 px ≈ 0.6 mm）—— 挪一下再看数字',
-                      flush=True)
+            px = max(abs(du), abs(dv))
+            if px <= args.tol:
+                print(f'合格 ✔   （u {u:.0f} v {v:.0f}，偏差 {px:.0f} px）')
+            else:
+                print(f'偏 {px:.0f} px ≈ {px * 0.6:.0f} mm   （u {u:.0f} v {v:.0f}，目标 343/125）')
         try:
-            if input('\n回车=再测一次  q=退出 > ').strip().lower() == 'q':
+            if input('回车=再测  q=退出 > ').strip().lower() == 'q':
                 break
         except EOFError:
             break
