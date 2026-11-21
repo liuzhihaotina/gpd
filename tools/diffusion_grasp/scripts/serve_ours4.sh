@@ -3,6 +3,7 @@
 #   ./scripts/serve_ours4.sh                        # ours4/14999
 #   ./scripts/serve_ours4.sh ours3                  # ours3/9999
 #   ./scripts/serve_ours4.sh ours7/14999 train_ours_ft   # B' checkpoint needs its own config
+#   （组目录自动跟着 config 走：train_ours_ft/ours7/14999）
 set -uo pipefail
 TAG="${1:-ours4/14999}"          # <exp>/<step>, e.g. ours4/14999 or ours3/9999
 CONFIG="${2:-train_ours}"        # config used at train time; ours7 (B') is train_ours_ft
