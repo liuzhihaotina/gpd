@@ -9,8 +9,10 @@ wrong reading is obvious instead of mysterious.
 
 Robot-frame directions (measured, not guessed):
     v 变小 -> 离机器人更远      v125 -> 工具点 x 302 mm, v332 -> x 203 mm
-    u 变小 -> 机器人左侧        u 478-556 对应 ID6 380-430（ID6 小 = 机器人右转，
-                                所以 u 大 = 机器人右侧，u 小 = 机器人左侧）
+    u 变小 -> 机器人右侧        measured 2026-11-19: the operator pushed the block to the
+                                robot's left and u went 564 -> 668 -> 724, i.e. u grows towards
+                                the robot's LEFT. (The earlier "u 大 = 右侧" reading came from
+                                the ID6 table, which uses the image/operator sense, not the arm's.)
 """
 from __future__ import annotations
 
@@ -82,7 +84,7 @@ def main():
             if not ok:
                 move = []
                 if abs(du) > args.tol:
-                    move.append(f'往机器人{"左侧" if du > 0 else "右侧"}挪 {abs(du) * 0.6:.0f} mm')
+                    move.append(f'往机器人{"右侧" if du > 0 else "左侧"}挪 {abs(du) * 0.6:.0f} mm')
                 if abs(dv) > args.tol:
                     move.append(f'往{"远离机器人" if dv > 0 else "靠近机器人"}方向挪 '
                                 f'{abs(dv) * 0.6:.0f} mm')
