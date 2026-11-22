@@ -39,17 +39,17 @@ def camera_fx(node, timeout=6.0):
     from sensor_msgs.msg import CameraInfo
     box = {}
     sub = node.create_subscription(CameraInfo, INFO_TOPIC,
-                                   lambda m: box.setdefault('k', (m.k[0], m.k[2], m.k[5])),
+                                   lambda m: box.setdefault('k', (m.k[0], m.k[4], m.k[2], m.k[5])),
                                    qos_profile_sensor_data)
     t0 = time.time()
     while 'k' not in box and time.time() - t0 < timeout:
         import rclpy
         rclpy.spin_once(node, timeout_sec=0.2)
     node.destroy_subscription(sub)
-    return box.get('k')          # (fx, cx, cy)
+    return box.get('k')          # (fx, fy, cx, cy)
 
 
-def gripper_tip(rgb, depth):
+def gripper_tip(rgb, depth, near_uv=None):
     """Lowest pixel of the largest dark blob on the left half — the fingertips."""
     import cv2
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
@@ -62,7 +62,13 @@ def gripper_tip(rgb, depth):
     cand = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] > 800]
     if not cand:
         return None
-    i = max(cand, key=lambda k: stats[k, cv2.CC_STAT_AREA])
+    if near_uv is not None:
+        # the gripper sits ABOVE the object in the image; the base is a big dark blob at the
+        # bottom-left, so "closest to the object" alone can win by accident
+        tu, tv = near_uv[0], near_uv[1] - 120
+        i = min(cand, key=lambda k: (cents[k][0] - tu) ** 2 + (cents[k][1] - tv) ** 2)
+    else:
+        i = max(cand, key=lambda k: stats[k, cv2.CC_STAT_AREA])
     ys, xs = np.nonzero(lab == i)
     k = int(np.argmax(ys))
     tip = (float(xs[k]), float(ys[k]))
@@ -108,22 +114,31 @@ def main():
     ou, ov = float(xs.mean()), float(ys.mean())
     od = float(np.median(depth[obj_mask]))
 
-    g = gripper_tip(rgb, depth)
+    g = gripper_tip(rgb, depth, near_uv=(ou, ov))
     if g is None:
         raise SystemExit('没找到夹爪（左侧暗色块）；把机械臂放进画面再试')
 
-    # both landmarks: pixels -> mm at their own depth
-    du_px, dv_px = ou - g['u'], ov - g['v']
     gn = g['depth'] or od
-    du_mm = du_px * od / fx * 1000.0        # px * m / px -> m, then to mm
-    dv_mm = dv_px * od / fx * 1000.0
+    du_px, dv_px = ou - g['u'], ov - g['v']
+    fy, cx, cy = k[1], k[2], k[3]
+
+    def to_cam(u, v, d):
+        # back-project with the camera's own intrinsics: no plane, no hand-eye calibration
+        return np.array([(u - cx) * d / fx, (v - cy) * d / fy, d])
+
+    p_obj = to_cam(ou, ov, od)
+    p_tip = to_cam(g['u'], g['v'], gn)
+    dxyz = (p_tip - p_obj) * 1000.0          # mm in CAMERA axes
+    du_mm, dv_mm = float(dxyz[0]), float(dxyz[1])
     lat = float(np.hypot(du_mm, dv_mm))
 
     out = dict(fx=round(fx, 1), object=dict(u=round(ou, 1), v=round(ov, 1), depth=round(od, 4)),
                gripper=dict(u=round(g['u'], 1), v=round(g['v'], 1),
                             depth=None if gn is None else round(gn, 4)),
                delta_px=dict(u=round(du_px, 1), v=round(dv_px, 1)),
-               delta_mm=dict(u=round(du_mm, 1), v=round(dv_mm, 1), lateral=round(lat, 1)),
+               delta_mm=dict(u=round(du_mm, 1), v=round(dv_mm, 1), lateral=round(lat, 1),
+                             above_object=round(-float(dxyz[1]), 1),
+                             depth=round(float(dxyz[2]), 1)),
                ok=bool(lat <= args.max_mm))
 
     if args.save:
@@ -145,6 +160,8 @@ def main():
           f'夹爪尖 ({g["u"]:6.1f},{g["v"]:6.1f})')
     print(f'偏差   Δu {du_mm:+6.1f} mm  Δv {dv_mm:+6.1f} mm  |横向| {lat:5.1f} mm'
           f'  →  {"对准" if out["ok"] else "未对准"}（阈值 {args.max_mm:.0f} mm）')
+    print(f'相机坐标  夹爪比物体顶面高 {-float(dxyz[1]):+6.1f} mm，'
+          f'深 {float(dxyz[2]):+6.1f} mm（正值=更靠近相机）')
     if args.save:
         print(f'叠加图 {args.save}')
 
