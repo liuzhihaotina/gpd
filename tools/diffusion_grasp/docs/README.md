@@ -41,6 +41,7 @@ python3 scripts/eval_round_report.py --since 20261121 --write
 
 | 先读 | 内容 |
 |---|---|
+| `plan/PROGRESS.md` | **总计划 + 进展状态（活文档，先读这个）** |
 | `plan/real_eval_quickref.md` | **命令速查 + 谁决定什么（模型 vs 脚本 vs 保护开关）** |
 | `plan/eval_protocol.md` | 固定摆位九宫格、判据、三套评测集（离线 51 / 真机 6 / 真机 12） |
 | `plan/20261121_bug_audit.md` | 2026-11-21 全盘检查：修的 13 个 bug + 7 个已知风险 |
