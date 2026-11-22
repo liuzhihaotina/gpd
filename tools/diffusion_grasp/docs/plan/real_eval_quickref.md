@@ -143,3 +143,27 @@ data/real_runs/v2_*/                  原始 run（帧 + steps + result）
 
 **边界原则**：模型的输出是唯一目标来源，脚本只保证「单步不跳、走到位、走不动就停、闭空重试」。
 不发明位置、不限制姿态（除非显式打开上面的保护开关）。
+
+## 9. 推理端动作块混合（A/B 用，默认关）
+
+```bash
+BLEND=4 ./scripts/validate_round.sh red_block_30mm 6          # tau 默认 1.0
+BLEND=4 BLEND_TAU=0.5 ./scripts/validate_round.sh red_block_30mm 6
+```
+
+作用：把最近 N 次推理对**同一时刻**的预测按 `w = exp(-age/tau)` 加权平均。
+模型每次只执行前 1-2 步，剩下的 48 步被丢掉；混合让后续时刻用上历史预测，抑制单次抖动。
+文献：同一 checkpoint 仅改推理端，成功率 76% → 93%（Dream Machines 2026-09）。
+
+安全约定：
+
+```text
+闭爪决定 / 人手输入目标 时自动清空历史（不跨闭爪平均）
+ID1 仍只取新预测的第一步，混合只作用于位形轴 2-6
+```
+
+自检：
+
+```bash
+python3 scripts/test_blend.py     # 无偏、斜坡保持、突变被抑制、clear 生效
+```
