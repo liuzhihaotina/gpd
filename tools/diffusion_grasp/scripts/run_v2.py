@@ -942,6 +942,8 @@ def main():
     ap.add_argument('--tip-height-log', action='store_true',
                     help='每集记录"模型闭爪时指尖离桌面多高"（用 data/tip_height_fit.json），'
                          '只记录、不改变行为')
+    ap.add_argument('--auto-lift-answer', choices=('y', 'n'), default=None,
+                    help='无人值守时直接给出"木块跟着起来了吗"的答案（有人看着就别用）')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--no-home', action='store_true', help='start from the current pose')
     ap.add_argument('--place-back', dest='place_back', action='store_true', default=True,
@@ -2182,11 +2184,11 @@ def main():
             # typo, not a grasp (2026-11-12 13:12 recorded success=True with ID1 623).
             empty = (result_id1 is not None and int(result_id1) >= args.max_id1 - 25
                      and abs(result.get('id1_grew_after_lift') or 0) <= 3)
-            answer = ask('抬升后木块跟着起来了吗？y/n > ')
+            answer = args.auto_lift_answer or ask('抬升后木块跟着起来了吗？y/n > ')
             if answer == 'y' and empty:
                 print(f'!! 你答了 y，但 ID1={result_id1} 已到空夹阈值（{args.max_id1}），抬升后也没变化 —— '
                       f'这看起来是空夹。按 y 记录还是改成 n？(y=仍记为成功 / 回车=n)', flush=True)
-                answer = 'y' if ask('> ') == 'y' else 'n'
+                answer = args.auto_lift_answer or ('y' if ask('> ') == 'y' else 'n')
             result['success'] = answer == 'y'
             if args.place_back:
                 result['placed_back'] = place_back_and_home(channel, close_axes, args)
