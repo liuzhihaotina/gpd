@@ -384,7 +384,11 @@ class ChunkBlender:
 
     def add(self, step: int, axes: dict, deltas: np.ndarray) -> None:
         base = np.array([float(axes[a]) for a in AXES])
-        for j in range(len(deltas)):
+        # A row j of this horizon IS the prediction for step+j, so its age when that moment
+        # arrives is exactly j. Limiting j < max_age is what actually caps the number of votes
+        # to BLEND: without it every call in the last 50 steps votes (weight ~exp(-age/tau)) and
+        # --blend had no effect beyond pruning stale keys (found 2026-11-22).
+        for j in range(min(len(deltas), self.max_age)):
             t = step + j
             w = math.exp(-j / self.tau)
             tot, vec = self.acc.get(t, (0.0, np.zeros(len(AXES))))

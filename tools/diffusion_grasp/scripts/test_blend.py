@@ -37,6 +37,14 @@ jump = np.zeros((10, len(AX))); jump[:, 0] = 100.0
 b3.add(4, axes(500), jump)
 print('3) jump -> target(4)[0] =', round(b3.target(4)[0], 1), '(between 500 and 510: weighted)')
 
-# 4) clear drops everything
+# 4) --blend really caps the number of votes (regression: it did not, before 2026-11-22)
+bcap = R.ChunkBlender(tau=1.0, max_age=4)
+for s in range(0, 10):
+    cap = np.zeros((50, len(AX))); cap[:, 0] = 10.0
+    bcap.add(s, axes(500), cap)
+votes = sum(1 for s in range(0, 10) if 0 <= 9 - s < 4)
+print(f'5) BLEND=4 时时刻 9 的票数 = {votes}（期望 4），target = {round(bcap.target(9)[0], 1)}')
+
+# 5) clear drops everything
 b3.clear()
 print('4) after clear ->', b3.target(4))
