@@ -48,7 +48,9 @@ MARKERS = {
     # 粉/品红胶带：场景里没有这种颜色（木块红、绿、蓝、橘都避开）
     'pink': [(285, 345, 90, 90)],
     'yellow': [(25, 45, 120, 120)],
-    'white': [(0, 360, 0, 205)],
+    # 白胶带：本场景里白色物体太多（桌面、电源、标签），实测会认错，
+    # 只作备选，见 marker_mask_white()；粉色/品红最省事
+    'white': None,
 }
 
 
@@ -70,7 +72,47 @@ def marker_mask(rgb, presets, min_area=25):
     return lab == i
 
 
-def measure(rgb, depth, k, marker_presets):
+def marker_mask_white(rgb, depth, area=(4, 80), ring_px=12, ring_dark=0.45, near_uv=None):
+    """White tape stuck on a black gripper, found by LOCAL contrast, not absolute brightness.
+
+    The table and several cables are white too, so a plain "bright" threshold latches onto
+    them. What is unique about the tape is that it sits INSIDE a dark neighbourhood: keep
+    bright blobs (V>140, S<110) whose surrounding ring is mostly dark, then prefer the ones
+    closest to the object — during calibration the fingertips are over the object.
+    """
+    import cv2
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    V, S = hsv[..., 2], hsv[..., 1]
+    bright = ((V > 140) & (S < 110)).astype(np.uint8)
+    bright = cv2.morphologyEx(bright, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    dark = (V < 95).astype(np.uint8)
+    n, lab, stats, cents = cv2.connectedComponentsWithStats(bright, 8)
+    good = []
+    for i in range(1, n):
+        a = stats[i, cv2.CC_STAT_AREA]
+        if not (area[0] <= a <= area[1]):
+            continue
+        x, y = int(stats[i, cv2.CC_STAT_LEFT]), int(stats[i, cv2.CC_STAT_TOP])
+        w, h = int(stats[i, cv2.CC_STAT_WIDTH]), int(stats[i, cv2.CC_STAT_HEIGHT])
+        pad = ring_px
+        y0, y1 = max(0, y - pad), min(dark.shape[0], y + h + pad)
+        x0, x1 = max(0, x - pad), min(dark.shape[1], x + w + pad)
+        box_bright = bright[y0:y1, x0:x1].sum()
+        ring_total = max(1, (y1 - y0) * (x1 - x0) - a)
+        frac_dark = (dark[y0:y1, x0:x1].sum() - (dark * bright)[y0:y1, x0:x1].sum()) / ring_total
+        blob_v = float(V[y0:y1, x0:x1][bright[y0:y1, x0:x1] > 0].mean()) if a else 0.0
+        if frac_dark >= ring_dark and blob_v >= 170 and box_bright < (y1 - y0) * (x1 - x0) * 0.35:
+            good.append((i, float(cents[i][0]), float(cents[i][1]), int(a), float(frac_dark)))
+    if not good:
+        return None, []
+    if near_uv is not None:
+        good.sort(key=lambda g: (g[1] - near_uv[0]) ** 2 + (g[2] - near_uv[1]) ** 2)
+    keep = [g[0] for g in good[:2]]
+    m = np.isin(lab, keep)
+    return m, [(round(g[1], 1), round(g[2], 1), g[3]) for g in good[:4]]
+
+
+def measure(rgb, depth, k, marker_presets, near_uv=None):
     """(object top 3D, fingertip 3D) in camera frame, or None bits."""
     fx, fy, cx, cy = k
     arm = None
@@ -82,9 +124,13 @@ def measure(rgb, depth, k, marker_presets):
     if face is not None and face.sum() > 150:
         ys, xs = np.nonzero(face)
         u, v = float(xs.mean()), float(ys.mean())
+        near_uv = (u, v) if near_uv is None else near_uv
         d = float(np.median(depth[face]))
         obj = ((u - cx) * d / fx, (v - cy) * d / fy, d)
-    m = marker_mask(rgb, marker_presets)
+    if marker_presets is None:
+        m, blobs = marker_mask_white(rgb, depth, near_uv=near_uv)
+    else:
+        m, blobs = marker_mask(rgb, marker_presets), []
     tip = None
     if m is not None:
         ys, xs = np.nonzero(m)
@@ -93,6 +139,32 @@ def measure(rgb, depth, k, marker_presets):
         if d > 0.05:
             tip = ((u - cx) * d / fx, (v - cy) * d / fy, d)
     return obj, tip
+
+
+def overlay(rgb, depth, k, marker_presets, path):
+    import cv2
+    arm = cv2.dilate(dark_mask(rgb, depth).astype(np.uint8),
+                     np.ones((15, 15), np.uint8)).astype(bool)
+    face = grow_face(depth, refine_by_depth(depth, mask_foreground(depth, exclude=arm)))
+    near_uv = None
+    if face is not None:
+        ys_, xs_ = np.nonzero(face)
+        near_uv = (float(xs_.mean()), float(ys_.mean()))
+    if marker_presets is None:
+        m, blobs = marker_mask_white(rgb, depth, near_uv=near_uv)
+    else:
+        m, blobs = marker_mask(rgb, marker_presets), []
+    over = rgb.copy()
+    if face is not None:
+        over[face] = (over[face] * 0.35 + np.array([0, 255, 0]) * 0.65).astype(np.uint8)
+    if m is not None:
+        over[m] = (over[m] * 0.2 + np.array([255, 0, 255]) * 0.8).astype(np.uint8)
+        ys, xs = np.nonzero(m)
+        cv2.drawMarker(over, (int(xs.mean()), int(ys.mean())), (0, 255, 255),
+                       cv2.MARKER_CROSS, 20, 2)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(path), over[:, :, ::-1])
+    return blobs
 
 
 def grab(node):
@@ -166,6 +238,7 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--marker', default='pink', choices=sorted(MARKERS))
     ap.add_argument('--marker-hsv', default=None, help='覆盖，如 "285,345,90,90"')
+    ap.add_argument('--save-overlay', type=Path, help='存一张检测叠加图，确认标记找对了')
     ap.add_argument('--min-area', type=int, default=25)
     ap.add_argument('--here', action='store_true', help='测当前姿态一条')
     ap.add_argument('--auto', action='store_true', help='自动走一组姿态')
@@ -209,6 +282,9 @@ def main():
                   f'（标记预设 {args.marker}，可用 --marker-hsv 调）')
             return None
         axes, _ = read_axes(ch, quiet=True)
+        if args.save_overlay:
+            blobs = overlay(rgb, depth, k, presets, args.save_overlay)
+            print(f'  叠加图 {args.save_overlay}  标记块 {blobs}')
         row = append_sample(axes, obj, tip, note=tag)
         print(f'  ID2 {row["axes"]["2"]:.0f} ID3 {row["axes"]["3"]:.0f} ID4 {row["axes"]["4"]:.0f} '
               f'ID5 {row["axes"]["5"]:.0f} ID6 {row["axes"]["6"]:.0f} → 指尖低 {row["dy_mm"]:+.1f} mm')
