@@ -84,6 +84,9 @@ def main():
     ap.add_argument('--save', type=Path, help='write an overlay image here')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--max-mm', type=float, default=25.0, help='tolerance printed as OK/FAIL')
+    ap.add_argument('--object-uv', default=None,
+                    help='manual object pixel "u,v" (skips detection - use when the scene has '
+                         'several blue things and the auto detector picks the arm)')
     args = ap.parse_args()
 
     os.environ.setdefault('ROS_DOMAIN_ID', '100')      # driver lives on domain 100
@@ -106,7 +109,109 @@ def main():
     dark = dark_mask(rgb, depth)
     # the arm itself is a depth-foreground blob too; drop anything wearing dark paint
     near_dark = cv2.dilate(dark.astype(np.uint8), np.ones((15, 15), np.uint8)).astype(bool)
-    obj_mask = refine_by_depth(depth, mask_foreground(depth, exclude=near_dark))
+    if args.object_uv:
+        ou, ov = (float(v) for v in args.object_uv.split(','))
+        rad = 12
+        yy, xx = np.mgrid[0:depth.shape[0], 0:depth.shape[1]]
+        obj_mask = ((xx - ou) ** 2 + (yy - ov) ** 2) <= rad * rad
+        od = float(np.median(depth[obj_mask])) if obj_mask.sum() > 20 else None
+        if od is None or od <= 0.05:
+            raise SystemExit(f'--object-uv {args.object_uv} 附近没有有效深度')
+        ys, xs = np.nonzero(obj_mask)
+        g = gripper_tip(rgb, depth, near_uv=(ou, ov))
+        if g is None:
+            raise SystemExit('没找到夹爪（左侧暗色块）；把机械臂放进画面再试')
+        gn = g['depth'] or od
+        fx, fy, cx, cy = k
+        p_obj = np.array([(ou - cx) * od / fx, (ov - cy) * od / fy, od])
+        p_tip = np.array([(g['u'] - cx) * gn / fx, (g['v'] - cy) * gn / fy, gn])
+        dxyz = (p_tip - p_obj) * 1000.0
+        du_mm, dv_mm = float(dxyz[0]), float(dxyz[1])
+        lat = float(np.hypot(du_mm, dv_mm))
+        print(f'物体(手动) ({ou:6.1f},{ov:6.1f})  深度 {od:.3f} m')
+        print(f'夹爪尖 ({g["u"]:6.1f},{g["v"]:6.1f})  深度 {gn:.3f} m')
+        print(f'偏差   Δu {du_mm:+6.1f} mm  Δv {dv_mm:+6.1f} mm  |横向| {lat:5.1f} mm'
+              f'  →  {"对准" if lat <= args.max_mm else "未对准"}（阈值 {args.max_mm:.0f} mm）')
+        if args.save:
+            over = rgb.copy()
+            cv2.circle(over, (int(ou), int(ov)), 12, (0, 255, 0), 2)
+            cv2.drawMarker(over, (int(g['u']), int(g['v'])), (255, 0, 255),
+                           cv2.MARKER_TILTED_CROSS, 24, 2)
+            cv2.line(over, (int(g['u']), int(g['v'])), (int(ou), int(ov)), (255, 255, 0), 2)
+            cv2.putText(over, f'lat {lat:.0f} mm', (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0,
+                        (255, 255, 0), 2)
+            args.save.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(args.save), over[:, :, ::-1])
+            print(f'叠加图 {args.save}')
+        return
+
+    # 2026-11-22: without this the probe latched onto the arm shoulder and reported a
+    # flattering 12 mm while the gripper was actually 10 cm off the blue cube. The arm body
+    # is bright blue (H~100) so drop it by hue as well as by depth adjacency.
+    if args.object_uv:
+        ou, ov = (float(v) for v in args.object_uv.split(','))
+        rad = 12
+        yy, xx = np.mgrid[0:depth.shape[0], 0:depth.shape[1]]
+        obj_mask = ((xx - ou) ** 2 + (yy - ov) ** 2) <= rad * rad
+        od = float(np.median(depth[obj_mask])) if obj_mask.sum() > 20 else None
+        if od is None or od <= 0.05:
+            raise SystemExit(f'--object-uv {args.object_uv} 附近没有有效深度')
+        ys, xs = np.nonzero(obj_mask)
+        g = gripper_tip(rgb, depth, near_uv=(ou, ov))
+        if g is None:
+            raise SystemExit('没找到夹爪（左侧暗色块）；把机械臂放进画面再试')
+        gn = g['depth'] or od
+        fx, fy, cx, cy = k
+        p_obj = np.array([(ou - cx) * od / fx, (ov - cy) * od / fy, od])
+        p_tip = np.array([(g['u'] - cx) * gn / fx, (g['v'] - cy) * gn / fy, gn])
+        dxyz = (p_tip - p_obj) * 1000.0
+        du_mm, dv_mm = float(dxyz[0]), float(dxyz[1])
+        lat = float(np.hypot(du_mm, dv_mm))
+        print(f'物体(手动) ({ou:6.1f},{ov:6.1f})  深度 {od:.3f} m')
+        print(f'夹爪尖 ({g["u"]:6.1f},{g["v"]:6.1f})  深度 {gn:.3f} m')
+        print(f'偏差   Δu {du_mm:+6.1f} mm  Δv {dv_mm:+6.1f} mm  |横向| {lat:5.1f} mm'
+              f'  →  {"对准" if lat <= args.max_mm else "未对准"}（阈值 {args.max_mm:.0f} mm）')
+        if args.save:
+            over = rgb.copy()
+            cv2.circle(over, (int(ou), int(ov)), 12, (0, 255, 0), 2)
+            cv2.drawMarker(over, (int(g['u']), int(g['v'])), (255, 0, 255),
+                           cv2.MARKER_TILTED_CROSS, 24, 2)
+            cv2.line(over, (int(g['u']), int(g['v'])), (int(ou), int(ov)), (255, 255, 0), 2)
+            cv2.putText(over, f'lat {lat:.0f} mm', (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0,
+                        (255, 255, 0), 2)
+            args.save.parent.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(args.save), over[:, :, ::-1])
+            print(f'叠加图 {args.save}')
+        return
+
+    # 2026-11-22: without this the probe latched onto the arm shoulder and reported a
+    # flattering 12 mm while the gripper was actually 10 cm off the blue cube.
+    # Try blue-colour detection first (the arm is the same hue, so require the blob to sit
+    # in the right-bottom quadrant and to be roughly square); fall back to depth foreground.
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    HH = hsv[..., 0].astype(np.int16) * 2
+    # 2026-11-22: the "blue" cube is actually cyan (H≈194°). H 90-130 misses it entirely.
+    cand = ((HH > 165) & (HH < 225) & (hsv[..., 1] > 90) & (hsv[..., 2] > 80)).astype(np.uint8)
+    cand = cv2.morphologyEx(cand, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    h, w = depth.shape
+    cand[: int(h * 0.55), :] = 0          # the arm's cyan parts sit above the table
+    cand[:, : int(w * 0.50)] = 0
+    nb, labb, stb, ctb = cv2.connectedComponentsWithStats(cand, 8)
+    pick = None
+    for i in range(1, nb):
+        a = stb[i, cv2.CC_STAT_AREA]
+        bw = stb[i, cv2.CC_STAT_WIDTH]; bh = stb[i, cv2.CC_STAT_HEIGHT]
+        if a < 1500 or bh == 0:
+            continue
+        if 0.75 <= bw / bh <= 1.35:        # a cube face is near-square; limbs are not
+            pick = i
+            break
+    if pick is not None:
+        obj_mask = labb == pick
+    else:
+        obj_mask = refine_by_depth(depth, mask_foreground(depth, min_area=200,
+                                                          exclude=near_dark))
+    obj_mask = refine_by_depth(depth, obj_mask)
     if obj_mask is None:
         raise SystemExit('没找到物体前景（是不是被夹爪挡住了，或画面里没有物体）')
     import cv2
