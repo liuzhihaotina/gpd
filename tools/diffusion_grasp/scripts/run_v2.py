@@ -940,6 +940,9 @@ def main():
     ap.add_argument('--chunk', type=int, default=1, help='how many predicted moves to execute per frame')
     ap.add_argument('--id3-step', type=int, default=50,
                     help='max ID3 pulses per step (data median 13, p99 91; the old CAP 95 was too coarse)')
+    ap.add_argument('--start-shift', default=None, metavar='"6:+12"',
+                    help='起步偏移：回 HOME 之后、开跑之前，把指定的轴微调这么多 pulse。'
+                         '用于抵消"未训练物体系统性偏 42 mm"这类常数偏差（正数=往枢轴正向转）')
     ap.add_argument('--tip-height-log', action='store_true',
                     help='每集记录"模型闭爪时指尖离桌面多高"（用 data/tip_height_fit.json），'
                          '只记录、不改变行为')
@@ -1096,6 +1099,15 @@ def main():
                         print(f'    !! HOME 没到位 {off}（可能卡住或负载太大）：先手动回位再跑',
                               flush=True)
                         raise SystemExit('!! 起始位形不对，中止')
+        if args.start_shift:
+            shift = {}
+            for part in args.start_shift.split(','):
+                kk, vv = part.split(':')
+                shift[kk.strip()] = int(vv)
+            cur = {k: int(v) for k, v in (read_axes(channel)[0] or HOME).items()}
+            tgt = {k: cur[k] + shift[k] for k in shift}
+            print(f'   起步偏移 {shift} → {tgt}（原 {({k: cur[k] for k in shift})}）', flush=True)
+            move_to(channel, tgt, chunk=20)
         axes, why = read_axes(channel)
         if axes is None:
             raise SystemExit(f'!! 读不到位形：{why}')
