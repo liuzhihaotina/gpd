@@ -113,8 +113,46 @@ def marker_mask_white(rgb, depth, area=(4, 80), ring_px=12, ring_dark=0.45, near
     return m, [(round(g[1], 1), round(g[2], 1), g[3]) for g in good[:4]]
 
 
+def table_line(depth, k, z_lo=0.20, z_hi=0.70, iters=400, tol=0.004):
+    """RANSAC a line Y = a*Z + b through the side view (Z-Y) of the table.
+
+    In the camera's own cross-section the table is a straight line, which is far more stable
+    than fitting a 3D plane (that one locked onto the wall). Returns (a, b, inlier_ratio).
+    """
+    fx, fy, cx, cy = k
+    h, w = depth.shape
+    vv, uu = np.mgrid[0:h, 0:w]
+    m = (depth > z_lo) & (depth < z_hi)
+    Z = depth[m][::7]
+    Y = ((vv - cy) * depth / fy)[m][::7]
+    if len(Z) < 500:
+        return None
+    rng = np.random.default_rng(0)
+    best = (0, None)
+    idx = np.arange(len(Z))
+    for _ in range(iters):
+        i, j = rng.choice(idx, 2, replace=False)
+        if abs(Z[i] - Z[j]) < 0.05:
+            continue
+        a = (Y[i] - Y[j]) / (Z[i] - Z[j])
+        b = Y[i] - a * Z[i]
+        n = int((np.abs(Y - (a * Z + b)) < tol).sum())
+        if n > best[0]:
+            best = (n, (a, b))
+    if best[1] is None:
+        return None
+    a, b = best[1]
+    return a, b, best[0] / len(Z)
+
+
+def above_table(p3, line):
+    """Signed height of a camera-frame point above the table line, in mm (+ = above)."""
+    a, b = line[0], line[1]
+    return -((p3[1] - (a * p3[2] + b)) / np.sqrt(1 + a * a)) * 1000.0
+
+
 def measure(rgb, depth, k, marker_presets, near_uv=None):
-    """(object top 3D, fingertip 3D) in camera frame, or None bits."""
+    """(object top 3D, fingertip 3D, table line) in camera frame."""
     fx, fy, cx, cy = k
     arm = None
     import cv2
@@ -139,7 +177,7 @@ def measure(rgb, depth, k, marker_presets, near_uv=None):
         d = float(np.median(depth[m])) if depth[m].size else 0.0
         if d > 0.05:
             tip = ((u - cx) * d / fx, (v - cy) * d / fy, d)
-    return obj, tip
+    return obj, tip, table_line(depth, k)
 
 
 def overlay(rgb, depth, k, marker_presets, path):
@@ -176,16 +214,25 @@ def grab(node):
     return rgb, np.asarray(depth, np.float32)
 
 
-def append_sample(axes, obj, tip, note=''):
-    dy = (tip[1] - obj[1]) * 1000.0      # + = fingertip LOWER in the camera frame
+def append_sample(axes, obj, tip, line, note=''):
+    dy = (tip[1] - obj[1]) * 1000.0 if obj else None   # + = fingertip LOWER in the camera frame
     row = dict(t=datetime.now().isoformat(timespec='seconds'),
                axes={a: float(axes[a]) for a in AXES},
-               obj_depth=round(obj[2], 4), tip_depth=round(tip[2], 4),
-               dy_mm=round(dy, 2), note=note)
+               obj_depth=None if obj is None else round(obj[2], 4),
+               tip_depth=round(tip[2], 4),
+               dy_mm=None if dy is None else round(dy, 2),
+               tip_above_table_mm=round(above_table(tip, line), 2) if line else None,
+               obj_above_table_mm=(round(above_table(obj, line), 2)
+                                   if (obj is not None and line) else None),
+               note=note)
     SAMPLES.parent.mkdir(parents=True, exist_ok=True)
     with SAMPLES.open('a') as f:
         f.write(json.dumps(row, ensure_ascii=False) + '\n')
     return row
+
+
+def target_value(row):
+    return row.get('tip_above_table_mm')
 
 
 def features(axes):
@@ -202,11 +249,11 @@ def load_samples():
 
 
 def do_fit():
-    rows = load_samples()
+    rows = [r for r in load_samples() if target_value(r) is not None]
     if len(rows) < 6:
         raise SystemExit(f'样本只有 {len(rows)} 条，至少 6 条（每个姿态一条）')
     X = np.array([features(r['axes']) for r in rows])
-    y = np.array([r['dy_mm'] for r in rows])
+    y = np.array([target_value(r) for r in rows])
     coef, *_ = np.linalg.lstsq(X, y, rcond=None)
     pred = X @ coef
     res = pred - y
@@ -217,6 +264,7 @@ def do_fit():
         loo.append(float(X[i] @ c - y[i]))
     out = dict(fit_time=datetime.now().isoformat(timespec='seconds'),
                n=len(rows), axes=list(AXES), coef=[float(c) for c in coef],
+               target='tip_above_table_mm',
                feature='[1, ID5, ID3, ID4, ID2, ID6, ID5*ID3/1e3, ID5*ID4/1e3, ID3*ID4/1e3]',
                resid_mean_mm=float(np.abs(res).mean()), resid_max_mm=float(np.abs(res).max()),
                loo_mean_mm=float(np.mean(np.abs(loo))), loo_max_mm=float(np.max(np.abs(loo))))
@@ -275,7 +323,8 @@ def main():
     ch = StepChannel()
 
     def obj_depth_reference():
-        ds = [r['obj_depth'] for r in load_samples() if r['note'].startswith('grid_')]
+        ds = [r['obj_depth'] for r in load_samples()
+              if r['note'].startswith('grid_') and r.get('obj_depth')]
         return float(np.median(ds)) if len(ds) >= 5 else None
 
     def snapshot(tag=''):
@@ -283,30 +332,32 @@ def main():
         if rgb is None:
             print('  取帧失败，跳过')
             return None
-        obj, tip = measure(rgb, depth, k, presets)
-        ref = obj_depth_reference()
-        if obj is not None and ref is not None and abs(obj[2] - ref) > 0.010:
-            print(f'  !! 物体深度 {obj[2]:.3f} 偏离参考 {ref:.3f} 超过 10 mm'
-                  f'（多半是夹爪挡住了物体、被当成前景）→ 丢弃这一条')
-            return None
-        if obj is None or tip is None:
-            print(f'  测量失败：物体 {"OK" if obj else "未找到"}，标记 {"OK" if tip else "未找到"}'
+        obj, tip, line = measure(rgb, depth, k, presets)
+        if tip is None or line is None:
+            print(f'  测量失败：标记 {"OK" if tip else "未找到"}，桌面线 {"OK" if line else "未找到"}'
                   f'（标记预设 {args.marker}，可用 --marker-hsv 调）')
             return None
+        if obj is not None:
+            ref = obj_depth_reference()
+            if ref is not None and abs(obj[2] - ref) > 0.010:
+                print(f'  （物体深度 {obj[2]:.3f} 偏离参考 {ref:.3f}，多半被夹爪挡了；'
+                      f'不影响"指尖离桌面"这条通道）')
+                obj = None
         axes, _ = read_axes(ch, quiet=True)
         if args.save_overlay:
             blobs = overlay(rgb, depth, k, presets, args.save_overlay)
             print(f'  叠加图 {args.save_overlay}  标记块 {blobs}')
-        row = append_sample(axes, obj, tip, note=tag)
-        print(f'  ID2 {row["axes"]["2"]:.0f} ID3 {row["axes"]["3"]:.0f} ID4 {row["axes"]["4"]:.0f} '
-              f'ID5 {row["axes"]["5"]:.0f} ID6 {row["axes"]["6"]:.0f} → 指尖低 {row["dy_mm"]:+.1f} mm')
+        row = append_sample(axes, obj, tip, line, note=tag)
+        extra = '' if row['dy_mm'] is None else f'，比物体顶面低 {row["dy_mm"]:+.1f} mm'
+        print(f'  ID3 {row["axes"]["3"]:.0f} ID4 {row["axes"]["4"]:.0f} ID5 {row["axes"]["5"]:.0f} '
+              f'→ 指尖离桌面 {row["tip_above_table_mm"]:+.1f} mm{extra}')
         return row
 
     try:
         if args.predict:
             axes, _ = read_axes(ch, quiet=True)
             p = predict(axes)
-            print(f'预测（关节）：指尖相对物体顶面 {p:+.1f} mm（正=更低）')
+            print(f'预测（关节）：指尖离桌面 {p:+.1f} mm')
             snapshot('predict-check')
             return
 
@@ -325,14 +376,14 @@ def main():
                     print(f'  !! 没到位（差 {off}），可能被挡住；仍然测量')
             axes, _ = read_axes(ch, quiet=True)
             if FIT.exists():
-                print(f'预测（关节）：指尖相对物体顶面 {predict(axes):+.1f} mm（正=更低）')
+                print(f'预测（关节）：指尖离桌面 {predict(axes):+.1f} mm')
             snapshot(args.note or 'goto')
             return
 
         if args.here:
             if FIT.exists():
                 axes0, _ = read_axes(ch, quiet=True)
-                print(f'预测（关节）：指尖相对物体顶面 {predict(axes0):+.1f} mm（正=更低）')
+                print(f'预测（关节）：指尖离桌面 {predict(axes0):+.1f} mm')
             snapshot(args.note or 'here')
             return
 
