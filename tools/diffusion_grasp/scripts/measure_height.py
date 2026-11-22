@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -176,6 +177,10 @@ def main():
     if args.calibrate and not args.known_mm:
         raise SystemExit('--calibrate 需要 --known-mm <真实高度>')
 
+    # the D435i driver runs on domain 100 (start_d435i_domain100.sh). Without this the node
+    # subscribes on domain 0, hears nothing, and every grab_once just burns its 8 s timeout --
+    # which looks like a hang, so default it here instead of relying on the caller's shell.
+    os.environ.setdefault('ROS_DOMAIN_ID', '100')
     import rclpy
     rclpy.init()
     node = rclpy.create_node('measure_height')
@@ -183,11 +188,19 @@ def main():
     rows = []
     used_fg = []
     try:
-        for _ in range(args.frames):
+        for n_frame in range(args.frames):
+            print(f'  取帧 {n_frame + 1}/{args.frames}', end='\r', flush=True)
             rgb = grab_once(node, COLOR_TOPIC, 'rgb')
-            depth = np.asarray(grab_once(node, DEPTH_TOPIC, 'depth'), np.float32)
+            depth = grab_once(node, DEPTH_TOPIC, 'depth')
             if rgb is None or depth is None:
+                if n_frame == 0:
+                    raise SystemExit(
+                        '收不到 D435i 图像。检查：\n'
+                        '  1) driver 起了吗： bash /ws/docs/真机/tmp/commands/start_d435i_domain100.sh\n'
+                        '  2) ROS_DOMAIN_ID 是否为 100（本脚本已默认设 100，可 env 覆盖）\n'
+                        '  3) 话题在不在： ros2 topic list | grep camera')
                 continue
+            depth = np.asarray(depth, np.float32)
             if args.fg:
                 import cv2
                 arm = cv2.dilate(dark_mask(rgb, depth).astype(np.uint8),

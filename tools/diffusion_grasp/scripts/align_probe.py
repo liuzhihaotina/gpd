@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -79,6 +80,7 @@ def main():
     ap.add_argument('--max-mm', type=float, default=25.0, help='tolerance printed as OK/FAIL')
     args = ap.parse_args()
 
+    os.environ.setdefault('ROS_DOMAIN_ID', '100')      # driver lives on domain 100
     import rclpy
     rclpy.init()
     node = rclpy.create_node('align_probe')
