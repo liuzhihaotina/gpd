@@ -79,14 +79,32 @@ def refine_by_depth(depth, mask, tol=0.03, min_px=400):
     return mask & (np.abs(depth - d) < tol)
 
 
-def mask_foreground(depth, min_area=1200, drop_mm=20):
-    """Object-agnostic: anything at least `drop_mm` nearer than its own 31x31 neighbourhood."""
+BG_K = 101          # background window: must be wider than an object (30 mm at 0.35 m ≈ 50 px)
+
+
+def dark_mask(rgb, depth):
+    """Black plastic = the arm. Excluding it keeps foreground detection on real objects."""
+    import cv2
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    m = ((hsv[..., 2] < 75) & (hsv[..., 1] < 110) & (depth > 0.12) & (depth < 0.55))
+    return cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE,
+                            np.ones((5, 5), np.uint8)).astype(bool)
+
+
+def mask_foreground(depth, min_area=600, drop_mm=20, exclude=None, bg_k=BG_K):
+    """Object-agnostic: anything at least `drop_mm` nearer than its own neighbourhood.
+
+    A 31x31 window is smaller than a 3 cm block, so the block's own interior pushes its local
+    mean down and the block disappears; hence the wide default window.
+    """
     import cv2
     valid = depth > 0.15
     z = (depth * 1000).astype(np.float32)
-    bg = cv2.blur(cv2.blur(z, (31, 31)), (31, 31)) / 1000.0
+    bg = cv2.blur(cv2.blur(z, (bg_k, bg_k)), (bg_k, bg_k)) / 1000.0
     fg = ((valid & (depth < bg - drop_mm / 1000.0))).astype(np.uint8)
     fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    if exclude is not None:
+        fg[exclude] = 0                      # e.g. the arm's own pixels
     n, lab, stats, cents = cv2.connectedComponentsWithStats(fg, 8)
     if n <= 1:
         return None
@@ -171,12 +189,18 @@ def main():
             if rgb is None or depth is None:
                 continue
             if args.fg:
-                mask = mask_foreground(depth)
+                import cv2
+                arm = cv2.dilate(dark_mask(rgb, depth).astype(np.uint8),
+                                 np.ones((15, 15), np.uint8)).astype(bool)
+                mask = mask_foreground(depth, exclude=arm)
             else:
                 mask = mask_color(rgb, args.color)
                 if not args.no_fallback and (mask is None or mask.sum() < 800):
                     # the block may be half-occluded by the arm; depth foreground still finds it
-                    mask = mask_foreground(depth)
+                    import cv2
+                    arm = cv2.dilate(dark_mask(rgb, depth).astype(np.uint8),
+                                     np.ones((15, 15), np.uint8)).astype(bool)
+                    mask = mask_foreground(depth, exclude=arm)
                     used_fg.append(True)
             r = height_band(depth, mask)
             if r is None:

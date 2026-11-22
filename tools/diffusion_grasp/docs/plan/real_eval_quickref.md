@@ -212,6 +212,10 @@ python3 scripts/measure_height.py --fg --frames 5               # 完全免颜�
 python3 scripts/measure_height.py --color orange --calibrate --known-mm 45 --label orange_45
 ```
 
+```bash
+python3 scripts/align_probe.py --save /tmp/align.jpg     # 物体 vs 夹爪 横向偏差（同一幅图，免标定）
+```
+
 做法：物体掩码内取中位深度作 d_obj；桌面 = 只保留 `d_obj+5mm ~ d_obj+60mm` 的像素
 （杀掉更近的夹爪与更远的背景）再取中位；高度 = 桌面 − 物体。
 6 帧稳定性 σ 0.1–1.0 mm；系统偏差 `bias = 27.0·d − 5.6`（mm，d 单位为米），
@@ -219,3 +223,13 @@ python3 scripts/measure_height.py --color orange --calibrate --known-mm 45 --lab
 
 颜色掩码小于 800 px 时自动退回深度前景（夹爪遮挡时常见）。
 输出里的"建议闭爪高度 = max(6, 0.35·h)"只是参考，最终仍由模型计划决定。
+
+## 13. align_probe 的边界
+
+```text
+物体   = 深度前景（101 px 背景窗，排除暗色机械臂）—— 红木块实测稳定
+夹爪尖 = 左侧最暗块的"最低像素"        —— 粗糙，误差约 ±30 mm
+换算   = px × 深度 / fx                —— fx 来自 camera_info，不需手眼标定
+```
+
+只当"大概对没对上"用；精细对准仍看腕部图的 u/v（394/338）。
