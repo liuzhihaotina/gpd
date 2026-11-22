@@ -1462,9 +1462,27 @@ def main():
                             cur = {k: int(now_[k]) for k in AXES}
                             want_p = sum(abs(wp[k] - before[k]) for k in wp)
                             got_p = sum(abs(cur[k] - before[k]) for k in wp)
-                            if want_p > 40 and got_p < want_p - 25:
-                                print(f'    !! 计划路径第 {step_b} 段被卡住（想动 {want_p} pulse，'
-                                      f'实际 {got_p}），中止闭爪', flush=True)
+                            # A shortfall is usually servo sag / dead band under load, not a
+                            # collision: 226 commanded, 188 delivered is normal. Retry the same
+                            # waypoint (move_to already enlarges the step) instead of aborting the
+                            # close, which made the arm re-plan and step backwards and cost time
+                            # (2026-11-22 operator: "I treat this as bus silence / not enough
+                            # impulse, I retry or push harder").
+                            tries = 0
+                            while (want_p > 40 and got_p < want_p * 0.6 and tries < 2
+                                   and not args.dry_run):
+                                tries += 1
+                                print(f'       第 {step_b} 段冲量不足（想动 {want_p}，实际 {got_p}），'
+                                      f'重试 {tries}/2', flush=True)
+                                move_to(channel, wp, chunk=20, sink=None)
+                                now_, _ = read_axes(channel, quiet=True)
+                                if now_ is None:
+                                    break
+                                cur = {k: int(now_[k]) for k in AXES}
+                                got_p = sum(abs(cur[k] - before[k]) for k in wp)
+                            if want_p > 40 and got_p < want_p * 0.5:
+                                print(f'    !! 计划路径第 {step_b} 段只走了 {got_p}/{want_p} '
+                                      f'（<50%），中止闭爪', flush=True)
                                 ok = False
                                 break
                             axes = cur
