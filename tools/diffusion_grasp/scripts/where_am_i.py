@@ -141,24 +141,21 @@ def _main(args, channel, color, tu, tv):
             if px <= args.tol:
                 print(f'合格 ✔   （u {u:.0f} v {v:.0f}，偏差 {px:.0f} px）')
             else:
-                line = f'偏 {px:.0f} px ≈ {px * MM_PER_PX:.0f} mm   （u {u:.0f} v {v:.0f}）'
-                if axes:
-                    nx, ny = axes['near']
-                    lx, ly = axes['left']
-                    det = nx * ly - ny * lx
-                    if abs(det) > 1e-6:
-                        n = (-du * ly + dv * lx) / det      # steps towards the robot
-                        l = (-dv * nx + du * ny) / det      # steps towards robot-left
-                        step = float(axes.get('step_mm', 100))
-                        n_mm, l_mm = n * step, l * step
-                        bits = []
-                        if abs(n_mm) >= 8:
-                            bits.append(f'往{"机器人方向" if n_mm > 0 else "远离机器人"} '
-                                        f'{abs(n_mm):.0f} mm')
-                        if abs(l_mm) >= 8:
-                            bits.append(f'往机器人{"左侧" if l_mm > 0 else "右侧"} {abs(l_mm):.0f} mm')
-                        if bits:
-                            line += '  → ' + '，'.join(bits)
+                line = (f'偏 {px:.0f} px ≈ {px * MM_PER_PX:.0f} mm   '
+                        f'（u {u:.0f} v {v:.0f}，目标 {tu:.0f} {tv:.0f}）')
+                # Give the arrow in PIXELS, not in "robot left/right": the left/right mapping
+                # recorded on 2026-11-21 was contradicted by live moves on 2026-11-22 (u went
+                # 199 -> 475 while the operator moved the block left), so the words mislead.
+                # Pixels are unambiguous: move it until the number shrinks.
+                parts = []
+                if abs(du) >= 3:
+                    parts.append(f'u {"减小" if du > 0 else "增大"} {abs(du):.0f} px'
+                                 f'（≈{abs(du) * MM_PER_PX:.0f} mm）')
+                if abs(dv) >= 3:
+                    parts.append(f'v {"减小" if dv > 0 else "增大"} {abs(dv):.0f} px'
+                                 f'（≈{abs(dv) * MM_PER_PX:.0f} mm）')
+                if parts:
+                    line += '\n  → 让 ' + '，'.join(parts) + '（按数字走，挪完再测，变小就是对了）'
                 print(line)
         try:
             if input('回车=再测  q=退出 > ').strip().lower() == 'q':
