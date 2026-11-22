@@ -272,12 +272,21 @@ def main():
     from run_recorded_sequence import move_to, read_axes
     ch = StepChannel()
 
+    def obj_depth_reference():
+        ds = [r['obj_depth'] for r in load_samples() if r['note'].startswith('grid_')]
+        return float(np.median(ds)) if len(ds) >= 5 else None
+
     def snapshot(tag=''):
         rgb, depth = grab(node)
         if rgb is None:
             print('  取帧失败，跳过')
             return None
         obj, tip = measure(rgb, depth, k, presets)
+        ref = obj_depth_reference()
+        if obj is not None and ref is not None and abs(obj[2] - ref) > 0.010:
+            print(f'  !! 物体深度 {obj[2]:.3f} 偏离参考 {ref:.3f} 超过 10 mm'
+                  f'（多半是夹爪挡住了物体、被当成前景）→ 丢弃这一条')
+            return None
         if obj is None or tip is None:
             print(f'  测量失败：物体 {"OK" if obj else "未找到"}，标记 {"OK" if tip else "未找到"}'
                   f'（标记预设 {args.marker}，可用 --marker-hsv 调）')
