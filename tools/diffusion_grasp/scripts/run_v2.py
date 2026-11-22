@@ -222,7 +222,8 @@ def tip_height_log(axes, obj_top_mm, tag=''):
         target = None if obj_top_mm is None else obj_top_mm - 10.0
         tail = '' if target is None else f'，目标 ≤ {target:.1f} mm（差 {target - h:+.1f}）'
         flag = f'  ⚠ 外推：{warn}' if warn else ''
-        print(f'    指尖高度{tag}：离桌面 {h:.1f} mm{tail}{flag}', flush=True)
+        ax = ' '.join(f'ID{k} {float(axes[k]):.0f}' for k in ('3', '4', '5'))
+        print(f'    指尖高度{tag}：离桌面 {h:.1f} mm{tail}   [{ax}]{flag}', flush=True)
         return h
     except Exception as exc:                                  # noqa: BLE001
         print(f'    指尖高度记录失败（{exc}）', flush=True)
