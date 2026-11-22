@@ -51,6 +51,10 @@ def predict(axes, fit=None):
     fit = fit or load_fit()
     if fit is None:
         return None
+    if fit.get('model') == 'fk_z':
+        import arm_kinematics as K
+        p = K.fk({k: float(axes[k]) for k in ('1', '2', '3', '4', '5', '6')})
+        return float(np.dot(fit['coef'], [1.0, p[2] * 1000]))
     if fit.get('model') == 'fk':
         import arm_kinematics as K
         p = K.fk({k: float(axes[k]) for k in ('1', '2', '3', '4', '5', '6')})

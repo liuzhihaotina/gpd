@@ -249,9 +249,15 @@ def load_samples():
 
 
 def fk_features(axes):
+    """[1, tool_z] in mm.
+
+    Height above a horizontal table is just (tool z - table z), so the only honest regressor
+    is the FK z. Adding x/y lowered the in-sample residual a little but made extrapolation
+    worse (the y coefficient was pure collinearity: 74 mm where z+offset says 44).
+    """
     import arm_kinematics as K
     p = K.fk({k: float(axes[k]) for k in ('1', '2', '3', '4', '5', '6')})
-    return [1.0, p[0] * 1000, p[1] * 1000, p[2] * 1000]
+    return [1.0, p[2] * 1000]
 
 
 def do_fit():
@@ -270,8 +276,8 @@ def do_fit():
         loo.append(float(X[i] @ c - y[i]))
     out = dict(fit_time=datetime.now().isoformat(timespec='seconds'),
                n=len(rows), axes=list(AXES), coef=[float(c) for c in coef],
-               target='tip_above_table_mm', model='fk',
-               feature='[1, FK_x, FK_y, FK_z]  (mm)',
+               target='tip_above_table_mm', model='fk_z',
+               feature='[1, FK_z]  (mm)；h = a·z + b',
                resid_mean_mm=float(np.abs(res).mean()), resid_max_mm=float(np.abs(res).max()),
                loo_mean_mm=float(np.mean(np.abs(loo))), loo_max_mm=float(np.max(np.abs(loo))),
                domain={k: [float(min(r['axes'][k] for r in rows)),
