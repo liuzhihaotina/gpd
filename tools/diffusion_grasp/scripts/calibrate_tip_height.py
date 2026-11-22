@@ -47,7 +47,7 @@ AXES = ('2', '3', '4', '5', '6', '1')
 MARKERS = {
     # 粉/品红胶带：场景里没有这种颜色（木块红、绿、蓝、橘都避开）
     'pink': [(285, 345, 90, 90)],
-    'yellow': [(25, 45, 120, 120)],
+    'yellow': [(40, 80, 120, 120)],   # 实测荧光黄：H≈60-70 度，S>120，V>120
     # 白胶带：本场景里白色物体太多（桌面、电源、标签），实测会认错，
     # 只作备选，见 marker_mask_white()；粉色/品红最省事
     'white': None,
@@ -68,8 +68,9 @@ def marker_mask(rgb, presets, min_area=25):
     cand = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= min_area]
     if not cand:
         return None
-    i = max(cand, key=lambda k: stats[k, cv2.CC_STAT_AREA])
-    return lab == i
+    # both fingertips are taped: keep the two largest blobs, not just one
+    keep = sorted(cand, key=lambda k: -stats[k, cv2.CC_STAT_AREA])[:2]
+    return np.isin(lab, keep)
 
 
 def marker_mask_white(rgb, depth, area=(4, 80), ring_px=12, ring_dark=0.45, near_uv=None):
@@ -245,9 +246,9 @@ def main():
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--fit', action='store_true')
     ap.add_argument('--predict', action='store_true')
-    ap.add_argument('--id3', default='150,200,240')
-    ap.add_argument('--id4', default='650,750')
-    ap.add_argument('--id5', default='360,400')
+    ap.add_argument('--id3', default='120,180,240')
+    ap.add_argument('--id4', default='720,800')
+    ap.add_argument('--id5', default='380,450,520')
     ap.add_argument('--id5-min', type=int, default=300, help='自动模式里 ID5 的下限（防压桌）')
     ap.add_argument('--note', default='')
     args = ap.parse_args()
