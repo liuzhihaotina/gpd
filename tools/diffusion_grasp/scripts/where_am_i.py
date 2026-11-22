@@ -115,13 +115,24 @@ def _main(args, channel, color, tu, tv):
             return u, v
 
     if args.calibrate:
-        print('教学三下（30 秒，只做一次）：')
-        u0, v0 = measure('1) 木块放在机器人正前方，回车 > ')
-        u1, v1 = measure('2) 把木块往机器人方向（靠近底座）挪 8-10 cm，回车 > ')
-        u2, v2 = measure('3) 从位置 2 再往机器人左侧挪 8-10 cm，回车 > ')
+        # All directions are named from the OPERATOR's side. "Robot left" flips depending on
+        # whether you stand in front of the arm or behind it, and that ambiguity produced a
+        # calibration whose left/right was inverted (2026-11-21 记录, 2026-11-22 现场复核).
+        print('教学三下（30 秒，只做一次）。方向都按**你站着看机械臂**的那一侧来说：')
+        u0, v0 = measure('1) 木块放在机械臂正前方，回车 > ')
+        u1, v1 = measure('2) 把木块往"靠近机械臂底座"的方向挪 10 cm，回车 > ')
+        u2, v2 = measure('3) 从位置 2 起，把木块往**你的左手边**（横着挪，不前后）10 cm，回车 > ')
+        import math
+        n_len = math.hypot(u1 - u0, v1 - v0) or 1.0
+        l_len = math.hypot(u2 - u1, v2 - v1) or 1.0
+        cosang = ((u1 - u0) * (u2 - u1) + (v1 - v0) * (v2 - v1)) / (n_len * l_len)
+        if abs(cosang) > 0.5:
+            print(f'!! 这两步方向不够垂直（cos={cosang:+.2f}）：前后那步混了横向，'
+                  f'提示会偏。可以再跑一次 --calibrate，或者先按像素数字摆。')
         AXES_FILE.parent.mkdir(parents=True, exist_ok=True)
         AXES_FILE.write_text(json.dumps({'near': [u1 - u0, v1 - v0],
                                          'left': [u2 - u1, v2 - v1],
+                                         'view': 'operator',
                                          'step_mm': 100}, indent=1))
         print(f'已保存 {AXES_FILE.relative_to(ROOT)}')
         return
@@ -156,6 +167,24 @@ def _main(args, channel, color, tu, tv):
                                  f'（≈{abs(dv) * MM_PER_PX:.0f} mm）')
                 if parts:
                     line += '\n  → 让 ' + '，'.join(parts) + '（按数字走，挪完再测，变小就是对了）'
+                if axes:
+                    nx, ny = axes['near']
+                    lx, ly = axes['left']
+                    det = nx * ly - ny * lx
+                    if abs(det) > 1e-6:
+                        n = (-du * ly + dv * lx) / det      # + = towards the robot base
+                        l = (-dv * nx + du * ny) / det      # + = operator's left
+                        step = float(axes.get('step_mm', 100))
+                        bits = []
+                        if abs(n) * step >= 8:
+                            bits.append(f'往{"机械臂方向" if n > 0 else "远离机械臂"} '
+                                        f'{abs(n) * step:.0f} mm')
+                        if abs(l) * step >= 8:
+                            bits.append(f'往{"你的左手边" if l > 0 else "你的右手边"} '
+                                        f'{abs(l) * step:.0f} mm')
+                        if bits:
+                            line += '\n  → ' + '，'.join(bits) + \
+                                    '（若和上面的像素方向冲突，以像素为准）'
                 print(line)
         try:
             if input('回车=再测  q=退出 > ').strip().lower() == 'q':
