@@ -248,11 +248,17 @@ def load_samples():
     return [json.loads(l) for l in SAMPLES.read_text().splitlines() if l.strip()]
 
 
+def fk_features(axes):
+    import arm_kinematics as K
+    p = K.fk({k: float(axes[k]) for k in ('1', '2', '3', '4', '5', '6')})
+    return [1.0, p[0] * 1000, p[1] * 1000, p[2] * 1000]
+
+
 def do_fit():
     rows = [r for r in load_samples() if target_value(r) is not None]
     if len(rows) < 6:
         raise SystemExit(f'样本只有 {len(rows)} 条，至少 6 条（每个姿态一条）')
-    X = np.array([features(r['axes']) for r in rows])
+    X = np.array([fk_features(r['axes']) for r in rows])
     y = np.array([target_value(r) for r in rows])
     coef, *_ = np.linalg.lstsq(X, y, rcond=None)
     pred = X @ coef
@@ -264,8 +270,8 @@ def do_fit():
         loo.append(float(X[i] @ c - y[i]))
     out = dict(fit_time=datetime.now().isoformat(timespec='seconds'),
                n=len(rows), axes=list(AXES), coef=[float(c) for c in coef],
-               target='tip_above_table_mm',
-               feature='[1, ID5, ID3, ID4, ID2, ID6, ID5*ID3/1e3, ID5*ID4/1e3, ID3*ID4/1e3]',
+               target='tip_above_table_mm', model='fk',
+               feature='[1, FK_x, FK_y, FK_z]  (mm)',
                resid_mean_mm=float(np.abs(res).mean()), resid_max_mm=float(np.abs(res).max()),
                loo_mean_mm=float(np.mean(np.abs(loo))), loo_max_mm=float(np.max(np.abs(loo))),
                domain={k: [float(min(r['axes'][k] for r in rows)),

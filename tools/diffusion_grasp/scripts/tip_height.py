@@ -39,10 +39,22 @@ def features(axes):
 
 
 def predict(axes, fit=None):
-    """Height of the fingertips above the table, mm (bigger = higher)."""
+    """Height of the fingertips above the table, mm (bigger = higher).
+
+    Two models live in the fit file:
+      'joints' - linear in joint angles. Fits well inside the sampled box and extrapolates
+                 catastrophically (129 mm where the truth was ~30 mm).
+      'fk'     - linear in the forward-kinematics tool position. Physically it is just
+                 "tool height minus table height", so extrapolation stays sane.
+    New fits are 'fk'; old ones still work.
+    """
     fit = fit or load_fit()
     if fit is None:
         return None
+    if fit.get('model') == 'fk':
+        import arm_kinematics as K
+        p = K.fk({k: float(axes[k]) for k in ('1', '2', '3', '4', '5', '6')})
+        return float(np.dot(fit['coef'], [1.0, p[0] * 1000, p[1] * 1000, p[2] * 1000]))
     return float(np.dot(fit['coef'], features({k: float(axes[k]) for k in ('2', '3', '4', '5', '6')})))
 
 
