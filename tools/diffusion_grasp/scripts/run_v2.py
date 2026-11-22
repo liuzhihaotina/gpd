@@ -1587,9 +1587,6 @@ def main():
             # Only the joint fit cares about the calibrated box. During collection the fit is
             # switched off (--no-close-fix), so this guard must not abort the episode: it threw
             # away a good block grasp on 2026-11-15 00:19.
-            if args.tip_height_log and wants_close and not tip_logged:
-                tip_logged = True
-                tip_h_at_close = tip_height_log(axes, obj_top_mm, '（决定闭爪时）')
             if wants_close and start_uv[0] is not None and args.close_fix:
                 (u0f, u1f), (v0f, v1f) = law_bounds
                 if not (u0f <= float(start_uv[0]) <= u1f and v0f <= float(start_uv[1] or 0) <= v1f):
@@ -2048,6 +2045,8 @@ def main():
                             print(f'    示范工具点 x {tp[0]:.0f} z {tp[1]:.0f} mm ｜ 当前 x {here[0] * 1000:.0f} '
                                   f'z {here[2] * 1000:.0f} mm ｜ 差 {here[0] * 1000 - tp[0]:+.0f} / '
                                   f'{here[2] * 1000 - tp[1]:+.0f} mm', flush=True)
+                    if args.tip_height_log:
+                        tip_h_at_close = tip_height_log(axes, obj_top_mm, '（真正闭爪时）')
                     row['close'] = close_with_retries(channel, int(axes['1']), args,
                                                       int(axes['5']), row,
                                                       min_id5=(fit_now or {}).get('ID5', 0) - 25
