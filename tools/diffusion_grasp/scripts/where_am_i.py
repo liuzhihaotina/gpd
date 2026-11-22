@@ -118,10 +118,11 @@ def _main(args, channel, color, tu, tv):
         # All directions are named from the OPERATOR's side. "Robot left" flips depending on
         # whether you stand in front of the arm or behind it, and that ambiguity produced a
         # calibration whose left/right was inverted (2026-11-21 记录, 2026-11-22 现场复核).
-        print('教学三下（30 秒，只做一次）。方向都按**你站着看机械臂**的那一侧来说：')
+        print('教学三下（30 秒，只做一次）。左右都按**机械臂自己**的方向说'
+              '（机械臂的左手边 = 它自己伸出去时的左边）：')
         u0, v0 = measure('1) 木块放在机械臂正前方，回车 > ')
         u1, v1 = measure('2) 把木块往"靠近机械臂底座"的方向挪 10 cm，回车 > ')
-        u2, v2 = measure('3) 从位置 2 起，把木块往**你的左手边**（横着挪，不前后）10 cm，回车 > ')
+        u2, v2 = measure('3) 从位置 2 起，把木块往**机械臂的左手边**（横着挪，不前后）10 cm，回车 > ')
         import math
         n_len = math.hypot(u1 - u0, v1 - v0) or 1.0
         l_len = math.hypot(u2 - u1, v2 - v1) or 1.0
@@ -180,7 +181,7 @@ def _main(args, channel, color, tu, tv):
                             bits.append(f'往{"机械臂方向" if n > 0 else "远离机械臂"} '
                                         f'{abs(n) * step:.0f} mm')
                         if abs(l) * step >= 8:
-                            bits.append(f'往{"你的左手边" if l > 0 else "你的右手边"} '
+                            bits.append(f'往{"机械臂左侧" if l > 0 else "机械臂右侧"} '
                                         f'{abs(l) * step:.0f} mm')
                         if bits:
                             line += '\n  → ' + '，'.join(bits) + \
