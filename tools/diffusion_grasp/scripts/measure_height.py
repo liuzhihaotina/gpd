@@ -35,7 +35,7 @@ from d435i_scene import COLORS, DEPTH_TOPIC, COLOR_TOPIC, grab_once      # noqa:
 
 CALIB_PATH = Path(__file__).resolve().parent.parent / 'data' / 'height_calibration.json'
 BAND_NEAR = 0.005       # ignore anything within 5 mm of the object (its own sliver)
-BAND_FAR = 0.060        # ... and anything more than 60 mm behind it (no object is taller)
+BAND_FAR = 0.070        # ... and anything more than 60 mm behind it (no object is taller)
 MASK_GUARD_PX = 25      # dilate the object mask before sampling the table
 
 
@@ -116,10 +116,32 @@ def mask_foreground(depth, min_area=600, drop_mm=20, exclude=None, bg_k=BG_K):
     return lab == i
 
 
+def grow_face(depth, seed, tol_mm=10.0, window=81):
+    """Grow the seed (often just a rim of the top face) into the whole face.
+
+    The foreground test compares each pixel with its 101 px neighbourhood, so on a 5 cm block
+    the *interior* of the top face is not triggered and only a crescent along the edge lights
+    up. That crescent is the nearest part of the object, which biases everything downstream:
+    region-growing over depths within tol_mm of the seed's median restores the full face.
+    """
+    import cv2
+    if seed is None or seed.sum() < 200:
+        return None
+    d0 = float(np.median(depth[seed]))
+    near = cv2.dilate(seed.astype(np.uint8), np.ones((window, window), np.uint8)).astype(bool)
+    cand = ((np.abs(depth - d0) < tol_mm / 1000.0) & near & (depth > 0.15)).astype(np.uint8)
+    cand = cv2.morphologyEx(cand, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(cand, 8)
+    if n <= 1:
+        return seed
+    i = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    return lab == i
+
+
 def height_band(depth, mask, band_near=BAND_NEAR, band_far=BAND_FAR):
     """(object depth, raw height in m, table depth, table pixel count)."""
     import cv2
-    mask = refine_by_depth(depth, mask)
+    mask = grow_face(depth, refine_by_depth(depth, mask))
     if mask is None:
         return None
     d_obj = float(np.median(depth[mask]))
