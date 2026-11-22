@@ -43,6 +43,7 @@ import base64
 import os
 import io
 import json
+import math
 import shutil
 import socket
 import sys
@@ -361,6 +362,44 @@ def id3_bounds(obj: str | None) -> tuple[int, int] | None:
     except (OSError, ValueError):
         return None
     return (entry['ID3_min'], entry['ID3_max']) if entry else None
+
+
+class ChunkBlender:
+    """Temporal ensembling of overlapping action chunks.
+
+    The policy returns 50 future poses per call, but only the first 1-2 are executed; every call
+    therefore predicts the same wall-clock step again, with the older calls having seen less of
+    the scene. Averaging them with a recency weight (w = exp(-age/tau)) smooths the jitter of a
+    single call, which is exactly what "action chunk re-planning and blending" bought on a real
+    robot elsewhere (76% -> 93% success, same checkpoint, Dream Machines 2026-09).
+
+    Keyed by ABSOLUTE step index so a call at t that predicts t+3 and a call at t+2 that predicts
+    t+3 are averaged for the same instant, not for the same row of their own horizon.
+    """
+
+    def __init__(self, tau: float = 1.0, max_age: int = 8):
+        self.tau = max(0.2, tau)
+        self.max_age = max(2, max_age)
+        self.acc: dict[int, tuple[float, np.ndarray]] = {}
+
+    def add(self, step: int, axes: dict, deltas: np.ndarray) -> None:
+        base = np.array([float(axes[a]) for a in AXES])
+        for j in range(len(deltas)):
+            t = step + j
+            w = math.exp(-j / self.tau)
+            tot, vec = self.acc.get(t, (0.0, np.zeros(len(AXES))))
+            self.acc[t] = (tot + w, vec + w * (base + deltas[j]))
+        for t in [t for t in self.acc if t < step - self.max_age]:
+            del self.acc[t]
+
+    def target(self, t: int) -> np.ndarray | None:
+        if t not in self.acc:
+            return None
+        tot, vec = self.acc[t]
+        return vec / tot if tot > 0 else None
+
+    def clear(self) -> None:
+        self.acc.clear()
 
 
 def close_toolpoint(obj: str | None, u: float, v: float) -> tuple[float, float] | None:
@@ -835,6 +874,11 @@ def main():
                     help='full = every safety guard (validation); minimal = collection: only the '
                          'servo envelope stays, the operator is watching. Sets z-min=0, '
                          'depth-stall=0, close-retries=0, min-approach=0, no fit/servo/path-fix')
+    ap.add_argument('--blend', type=int, default=0,
+                    help='0=off. Average the overlapping predictions of the last N calls '
+                         '(temporal ensembling); literature: same checkpoint 76%% -> 93%%')
+    ap.add_argument('--blend-tau', type=float, default=1.0,
+                    help='recency weight decay, w = exp(-age/tau); smaller = trust the newest call')
     ap.add_argument('--close-gap-max', type=float, default=10.0,
                     help='close only when the pose is within this many pulses of the plan\'s '
                          'close pose; 25 was too loose (11 mm high = above a 30 mm block)')
@@ -1095,6 +1139,8 @@ def main():
         stall, last_cmd, servo_info, manual_mode = 0, None, {}, False
         prev_axes = None            # read before the loop so the first watchdog check is safe
         approach_attempts = 0
+        blender = (ChunkBlender(args.blend_tau, max_age=args.blend)
+                   if args.blend > 0 else None)
         pend = {k: 0.0 for k in ('2', '3', '4', '5', '6')}
         zero_stalls = 0
         close_ref = None
@@ -1269,7 +1315,16 @@ def main():
             closing = [j for j in range(k) if deltas[j][i1] > 100]
             if closing:
                 k = closing[0] + 1
-            total = deltas[:k].sum(0)
+            if blender is not None and not manual_mode:
+                blender.add(step, axes, deltas)
+                blended = blender.target(step + k - 1)
+                if blended is not None:
+                    # go to the blended pose for the last step we are about to execute
+                    total = blended - np.array([float(axes[a]) for a in AXES])
+                else:
+                    total = deltas[:k].sum(0)
+            else:
+                total = deltas[:k].sum(0)
             move = {a: max(-CAP[a], min(CAP[a], float(total[i]))) for i, a in enumerate(AXES)}
             move['5'] = max(-args.id5_step, min(args.id5_step, move['5']))
             # Pose-based height guard: raise ID5 until the predicted tool point clears the floor.
@@ -1337,6 +1392,7 @@ def main():
                       f'拒绝下压，改为抬起 {move["5"]:.0f}', flush=True)
             last_cmd = max(abs(move[k]) for k in ('3', '4', '5'))
             # wants_close: either the model predicts a big delta, or ID1 is already past 470
+            wants_close = False      # computed below; read earlier by the close-fix branch
             near_object = int(axes['5']) < 360 and int(axes['4']) < 700
             # Look at the WHOLE plan, not just the chunk we execute: the model usually puts the
             # close 3-6 steps into its horizon (2026-11-19 10:03: Δ1 +51 at plan[3], +236 at
@@ -1713,6 +1769,8 @@ def main():
             if key == 'a':
                 auto = True
             manual = parse_targets(key) if dag else {}
+            if manual and blender is not None:
+                blender.clear()              # the operator overrides; drop stale predictions
             if manual:
                 target = {k: int(axes[k]) for k in AXES}
                 good, dropped = {}, []
@@ -1897,6 +1955,8 @@ def main():
                             break
                         axes = new_axes
                 if wants_close:
+                    if blender is not None:
+                        blender.clear()      # never average across a close decision
                     fit_now = (close_fit_pose(float(start_uv[0]), float(start_uv[1]), args.close_id5_offset, args.object)
                                if start_uv[0] is not None else None)
                     if fit_now:

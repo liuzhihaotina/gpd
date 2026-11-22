@@ -5,6 +5,7 @@
 #   ./scripts/validate_round.sh middle 5
 #   ./scripts/validate_round.sh block 3      # red_block_30mm  (offset 0)
 #   ./scripts/validate_round.sh yellow_eraser_20mm 3     # any key from data/object_profiles.json
+#   BLEND=4 ./scripts/validate_round.sh red_block_30mm 6 # A/B the temporal ensembling
 #
 # Per-object knobs (colour preset, close height offset, expected size) come from
 # data/object_profiles.json; the policy, the servo and the safety guards are shared.
@@ -79,7 +80,8 @@ for i in $(seq 1 "$n"); do
     *)     fix_flags=(--no-close-fix --no-path-fix --no-servo) ;;
   esac
   python3 scripts/run_v2.py --policy remote --steps 60 --object "$obj" \
-      --ext-policy auto --save-ext --z-min-mm 10 --chunk "${CHUNK:-2}" "${fix_flags[@]}" "${extra[@]}" 2>&1 | tee -a "$log"
+      --ext-policy auto --save-ext --z-min-mm 10 --chunk "${CHUNK:-2}" \
+      --blend "${BLEND:-0}" --blend-tau "${BLEND_TAU:-1.0}" "${fix_flags[@]}" "${extra[@]}" 2>&1 | tee -a "$log"
   code=${PIPESTATUS[0]}
   if [ "$code" -ne 0 ]; then
     echo "!! 第 $i 集异常退出（code $code），停下来看看 $log" | tee -a "$log"
