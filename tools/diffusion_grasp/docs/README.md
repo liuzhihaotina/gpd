@@ -1,4 +1,4 @@
-# diffusion_grasp — 项目索引（2026-11-21）
+# diffusion_grasp — 项目索引（2026-11-22）
 
 目标：在 SLA / π0.5 之上用自采真机数据后训练，实现 5 自由度 ArmPi 的精准抓取。
 动作空间是 6 个舵机脉冲（ID2–ID6 + 夹爪 ID1），`cam_high` 用 D435i 第三人称视角。
@@ -44,18 +44,13 @@ python3 scripts/eval_round_report.py --since 20261121 --write
 | `plan/real_eval_quickref.md` | **命令速查 + 谁决定什么（模型 vs 脚本 vs 保护开关）** |
 | `plan/eval_protocol.md` | 固定摆位九宫格、判据、三套评测集（离线 51 / 真机 6 / 真机 12） |
 | `plan/20261121_bug_audit.md` | 2026-11-21 全盘检查：修的 13 个 bug + 7 个已知风险 |
-| `plan/20261121_eval_set_audit.md` | 评测集泄漏事件与干净基线 |
 | `plan/20261121_status.md` | **当前状态、能力边界、下一步**（取代 11-19 交接文档） |
+| `plan/generalization.md` | 任意物体：差距、深度实测、R1/R2/R3 路线 |
+| `plan/blend.md` | 推理端动作块混合（机制/离线/A-B） |
+| `plan/planB.md` | 全参 B' 两轮结论（不升级生产） |
 
-历史（按时间，不用全读）：
-
-```text
-plan/20261117_results.md       红木块 17/18、CHUNK=2、k-NN 提示
-plan/20261118_green_data_ours5.md   绿木块补数据 + ours5
-plan/20261118_far_red_block.md      远处补数据 + 闭爪执行修复
-plan/20261119_handoff.md            11-19 交接（已过时，留档）
-plan/20261114_plan.md               第三视角主线决策
-```
+历史全文在 `archive/plan/`（调研、深度实验、SLA 部署、逐批数据、交接），
+需要出处时再查。
 
 ## 目录
 
