@@ -242,6 +242,8 @@ def main():
     ap.add_argument('--save-overlay', type=Path, help='存一张检测叠加图，确认标记找对了')
     ap.add_argument('--min-area', type=int, default=25)
     ap.add_argument('--here', action='store_true', help='测当前姿态一条')
+    ap.add_argument('--goto', default=None,
+                    help='先移动再测，如 "3:110,4:780,5:350"（只接受 ID2..ID6）')
     ap.add_argument('--auto', action='store_true', help='自动走一组姿态')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--fit', action='store_true')
@@ -308,7 +310,29 @@ def main():
             snapshot('predict-check')
             return
 
+        if args.goto:
+            tgt = {}
+            for part in args.goto.split(','):
+                k_, v_ = part.split(':')
+                tgt[k_.strip()] = int(v_)
+            print(f'移动到 {tgt}')
+            move_to(ch, tgt, chunk=20)
+            time.sleep(0.4)
+            now, _ = read_axes(ch, quiet=True)
+            if now is not None:
+                off = {k: int(round(now[k])) - v for k, v in tgt.items()}
+                if max(abs(v) for v in off.values()) > 15:
+                    print(f'  !! 没到位（差 {off}），可能被挡住；仍然测量')
+            axes, _ = read_axes(ch, quiet=True)
+            if FIT.exists():
+                print(f'预测（关节）：指尖相对物体顶面 {predict(axes):+.1f} mm（正=更低）')
+            snapshot(args.note or 'goto')
+            return
+
         if args.here:
+            if FIT.exists():
+                axes0, _ = read_axes(ch, quiet=True)
+                print(f'预测（关节）：指尖相对物体顶面 {predict(axes0):+.1f} mm（正=更低）')
             snapshot(args.note or 'here')
             return
 
