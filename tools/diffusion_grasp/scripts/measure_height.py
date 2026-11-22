@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Measure any object's height above the table from the D435i — no colour preset needed.
+
+    python3 scripts/measure_height.py --calibrate --known-mm 30 --label green_block_30mm
+    python3 scripts/measure_height.py --color green                  # use a measured preset
+    python3 scripts/measure_height.py --fg                           # depth foreground only
+
+Why this exists: RANSAC-fitting the whole table plane jitters 18 mm, because it sometimes
+locks onto the background. Restricting the table search to a DEPTH BAND just behind the
+object (d_obj+5 mm .. d_obj+60 mm) removes the gripper (much nearer) and the background
+(much farther), and the median of that band is stable to ~0.5 mm.
+
+There is still a systematic bias: the object mask includes a sliver of its front face, so the
+measured height runs high, and the error grows with distance (measured +0 / +2 / +7 mm at
+0.38 / 0.27 / 0.36 m). One calibration shot on a known object fits  bias = k*d + b  and every
+later reading subtracts it. That is the whole "one-shot metric alignment" trick: measure a
+known length once, then trust cheap relative measurements.
+
+Output also suggests a close height (table + max(6 mm, 0.35*h)), which is where a 5-DOF
+parallel gripper actually gets a hold on objects 20-60 mm tall.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from d435i_scene import COLORS, DEPTH_TOPIC, COLOR_TOPIC, grab_once      # noqa: E402
+
+CALIB_PATH = Path(__file__).resolve().parent.parent / 'data' / 'height_calibration.json'
+BAND_NEAR = 0.005       # ignore anything within 5 mm of the object (its own sliver)
+BAND_FAR = 0.060        # ... and anything more than 60 mm behind it (no object is taller)
+MASK_GUARD_PX = 25      # dilate the object mask before sampling the table
+
+
+def _hsv(rgb):
+    import cv2
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    return (hsv[..., 0].astype(np.int16) * 360 // 180,
+            hsv[..., 1].astype(np.int16),
+            hsv[..., 2].astype(np.int16))
+
+
+def mask_color(rgb, color):
+    if color not in COLORS:
+        raise SystemExit(f'未实测的颜色预设：{color}（可选 {sorted(COLORS)}）')
+    import cv2
+    H, S, V = _hsv(rgb)
+    m = np.zeros(H.shape, bool)
+    for lo, hi, smin, vmin in COLORS[color]:
+        m |= (H >= lo) & (H <= hi) & (S >= smin) & (V >= vmin)
+    m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    return m.astype(bool)
+
+
+def refine_by_depth(depth, mask, tol=0.03, min_px=400):
+    """Drop pixels whose depth is far from the median (stray far matches, occluders).
+
+    A colour preset can also match a green cable 60 cm away; one such pixel group drags the
+    median depth by tens of mm. Keeping only the depth mode of the mask is more robust than
+    taking the largest connected blob, which fails when the object is partly occluded.
+    """
+    if mask is None or mask.sum() < min_px:
+        return None
+    d = float(np.median(depth[mask]))
+    for _ in range(3):
+        keep = mask & (np.abs(depth - d) < tol)
+        if keep.sum() < min_px:
+            return None
+        d_new = float(np.median(depth[keep]))
+        if abs(d_new - d) < 1e-4:
+            return keep
+        d = d_new
+    return mask & (np.abs(depth - d) < tol)
+
+
+def mask_foreground(depth, min_area=1200, drop_mm=20):
+    """Object-agnostic: anything at least `drop_mm` nearer than its own 31x31 neighbourhood."""
+    import cv2
+    valid = depth > 0.15
+    z = (depth * 1000).astype(np.float32)
+    bg = cv2.blur(cv2.blur(z, (31, 31)), (31, 31)) / 1000.0
+    fg = ((valid & (depth < bg - drop_mm / 1000.0))).astype(np.uint8)
+    fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    n, lab, stats, cents = cv2.connectedComponentsWithStats(fg, 8)
+    if n <= 1:
+        return None
+    order = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= min_area]
+    if not order:
+        return None
+    i = max(order, key=lambda k: stats[k, cv2.CC_STAT_AREA])
+    return lab == i
+
+
+def height_band(depth, mask, band_near=BAND_NEAR, band_far=BAND_FAR):
+    """(object depth, raw height in m, table depth, table pixel count)."""
+    import cv2
+    mask = refine_by_depth(depth, mask)
+    if mask is None:
+        return None
+    d_obj = float(np.median(depth[mask]))
+    band = (depth > d_obj + band_near) & (depth < d_obj + band_far)
+    band = cv2.erode(band.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+    band &= ~cv2.dilate(mask.astype(np.uint8),
+                        np.ones((MASK_GUARD_PX, MASK_GUARD_PX), np.uint8)).astype(bool)
+    if band.sum() < 500:
+        return None
+    d_tab = float(np.median(depth[band]))
+    return d_obj, d_tab - d_obj, d_tab, int(band.sum())
+
+
+def load_calib(path=CALIB_PATH):
+    if path.exists():
+        return json.loads(path.read_text())
+    return {'points': [], 'k': 0.0, 'b': 0.0, 'note': 'bias_mm = k*depth_m + b'}
+
+
+def save_calib(cal, path=CALIB_PATH):
+    pts = cal['points']
+    if len(pts) >= 2:
+        d = np.array([p['depth'] for p in pts])
+        bias = np.array([p['bias_mm'] for p in pts])
+        k, b = np.polyfit(d, bias, 1)
+        cal['k'], cal['b'] = float(k), float(b)
+    elif len(pts) == 1:
+        cal['k'], cal['b'] = 0.0, float(pts[0]['bias_mm'])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cal, indent=2, ensure_ascii=False))
+    return cal
+
+
+def corrected(raw_m, depth_m, cal):
+    bias = cal.get('k', 0.0) * depth_m + cal.get('b', 0.0)
+    return (raw_m * 1000.0 - bias) / 1000.0, bias
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--color', choices=sorted(COLORS), help='用实测颜色预设选物体')
+    ap.add_argument('--fg', action='store_true', help='深度前景（免颜色，取最大块）')
+    ap.add_argument('--no-fallback', action='store_true',
+                    help='颜色掩码太小时不要退回深度前景')
+    ap.add_argument('--frames', type=int, default=5)
+    ap.add_argument('--calibrate', action='store_true', help='把这次测量记成标定点')
+    ap.add_argument('--known-mm', type=float, help='标定物体的真实高度（mm）')
+    ap.add_argument('--label', default='', help='标定点备注（物体名）')
+    ap.add_argument('--json', action='store_true')
+    args = ap.parse_args()
+
+    if not args.color and not args.fg:
+        raise SystemExit('给一个选择器：--color <预设> 或 --fg')
+    if args.calibrate and not args.known_mm:
+        raise SystemExit('--calibrate 需要 --known-mm <真实高度>')
+
+    import rclpy
+    rclpy.init()
+    node = rclpy.create_node('measure_height')
+    cal = load_calib()
+    rows = []
+    used_fg = []
+    try:
+        for _ in range(args.frames):
+            rgb = grab_once(node, COLOR_TOPIC, 'rgb')
+            depth = np.asarray(grab_once(node, DEPTH_TOPIC, 'depth'), np.float32)
+            if rgb is None or depth is None:
+                continue
+            if args.fg:
+                mask = mask_foreground(depth)
+            else:
+                mask = mask_color(rgb, args.color)
+                if not args.no_fallback and (mask is None or mask.sum() < 800):
+                    # the block may be half-occluded by the arm; depth foreground still finds it
+                    mask = mask_foreground(depth)
+                    used_fg.append(True)
+            r = height_band(depth, mask)
+            if r is None:
+                continue
+            d_obj, h_raw, d_tab, n = r
+            h_corr, bias = corrected(h_raw, d_obj, cal)
+            rows.append(dict(d_obj=d_obj, d_tab=d_tab, h_raw_mm=h_raw * 1000,
+                             h_mm=h_corr * 1000, bias_mm=bias, px=int(mask.sum()),
+                             band_px=n))
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+    if not rows:
+        raise SystemExit('没测到：检查物体是否在画面内、深度是否有效（driver 起了吗）')
+
+    h = np.array([r['h_mm'] for r in rows])
+    d = np.array([r['d_obj'] for r in rows])
+    out = dict(frames=len(rows), depth_m=float(d.mean()), depth_std_mm=float(d.std() * 1000),
+               height_mm=float(h.mean()), height_std_mm=float(h.std()),
+               raw_mm=float(np.mean([r['h_raw_mm'] for r in rows])),
+               bias_mm=float(np.mean([r['bias_mm'] for r in rows])),
+               calib_used=bool(cal['points']), close_z_mm=float(max(6.0, 0.35 * h.mean())),
+               fell_back_to_fg=bool(used_fg))
+
+    if args.calibrate:
+        bias_now = float(out['raw_mm'] - args.known_mm)   # raw runs HIGH by this much
+        cal['points'] = [p for p in cal['points'] if p['label'] != args.label] + [
+            dict(label=args.label or f'calib_{len(cal["points"])}',
+                 depth=round(out['depth_m'], 4),
+                 known_mm=float(args.known_mm),
+                 raw_mm=round(out['raw_mm'], 2),
+                 bias_mm=round(bias_now, 2))]
+        cal = save_calib(cal)
+        out['calibrated'] = dict(bias_mm=round(bias_now, 2), k=round(cal['k'], 1),
+                                 b=round(cal['b'], 2), points=len(cal['points']))
+
+    if args.json:
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+        return
+    print(f'帧数 {out["frames"]}   物体深度 {out["depth_m"]:.4f} m (σ {out["depth_std_mm"]:.1f} mm)')
+    print(f'原始高度 {out["raw_mm"]:5.1f} mm   扣偏差 {out["bias_mm"]:+5.1f} mm'
+          f'   → 高度 {out["height_mm"]:5.1f} ± {out["height_std_mm"]:.1f} mm')
+    print(f'建议闭爪高度：桌面 + {out["close_z_mm"]:.0f} mm'
+          + ('   （颜色掩码过小，已退回深度前景）' if used_fg else ''))
+    if args.calibrate:
+        c = out['calibrated']
+        print(f'已写 {CALIB_PATH.name}：偏差 {c["bias_mm"]:+.1f} mm，'
+              f'k={c["k"]:.1f} mm/m b={c["b"]:+.1f} mm，共 {c["points"]} 个标定点')
+
+
+if __name__ == '__main__':
+    main()

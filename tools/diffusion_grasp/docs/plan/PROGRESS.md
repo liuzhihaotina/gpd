@@ -70,10 +70,10 @@ P0-c 对准结果
 | 推理端混合 | ✅ | `ChunkBlender`，`validate_round.sh` 默认 BLEND=4 |
 | 混合票数 bug | ✅ | `1ab8964`：`--blend` 原未限票，已改 + 回归测试 |
 | 深度测绝对高度（RANSAC） | ❌ | 抖动 18 mm，弃 |
-| **深度带内中位法测高** | ✅ 测量通过 | 36.3 ± 0.5 mm（绿木块 6 帧）；偏差随距离 +0…+7 mm |
+| **深度带内中位法测高** | ✅ 落地成脚本 | `scripts/measure_height.py`；30 mm 块实例 30.0–32.3 mm |
 | 深度前景分割（免颜色） | ✅ 测量通过 | 2437±212 px，中心 ±3 px；与颜色掩码高度一致 |
-| 免颜色高度落地成脚本 | 🧱 | 待写 `measure_height.py` |
-| 距离偏差标定 | ⏳ | 需放已知 30 mm 块测一次 |
+| 免颜色高度落地成脚本 | ✅ | `measure_height.py`（`--fg` 免颜色；颜色掩码太小时自动退回） |
+| 距离偏差标定 | ✅ 已有 2 点 | `data/height_calibration.json`：bias = 27.0·d − 5.6 mm；绿/红 30 mm 块回算 30.0 / 30.5 mm |
 
 ### 2.2 泛化
 
@@ -100,7 +100,9 @@ P0-c 对准结果
 ## 三、下一步（按顺序）
 
 1. **P0-a**（你，20 min）：`./scripts/validate_round.sh red_block_30mm 6` → 我出表对比
-2. **P0-b**（我写脚本，你测 5 min）：`measure_height.py --calibrate`，用已知 30 mm 块拟合偏差
+2. **P0-b 复验**（你，5 min）：放一个**高度不是 30 mm**的物体（橘子 45 mm），
+   `python3 scripts/measure_height.py --color orange` 看是否约 45 mm。
+   现在只有两个 30 mm 点，直线拟合的斜率是外推的。
 3. **P0-c**（我写脚本，你摆 3 个新物体跑一轮）
 4. 按 P0-c 结果进 R2 或 R3
 
@@ -110,4 +112,4 @@ P0-c 对准结果
 
 | 日期 | 变更 |
 |---|---|
-| 2026-11-22 | 建本文档；混合票数 bug 修复（`1ab8964`）；深度带内中位法测高成功（±0.5 mm）；plan/ 合并到 8 份；外部调研三条（MOMA / KineDepth / VLAct） |
+| 2026-11-22 | `measure_height.py` 落地并用绿/红 30 mm 块完成 2 点标定；建本文档；混合票数 bug 修复（`1ab8964`）；深度带内中位法测高成功（±0.5 mm）；plan/ 合并到 8 份；外部调研三条（MOMA / KineDepth / VLAct） |

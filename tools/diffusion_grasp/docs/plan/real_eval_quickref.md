@@ -203,3 +203,19 @@ python3 scripts/test_blend.py     # 无偏、斜坡保持、突变被抑制、cl
 动作发飘、追不上            BLEND=2  BLEND_TAU=0.6   （等效 1.5 票）
 不要用                      tau ≥ 2 或 BLEND ≥ 8     （等效 3.7+ 票，明显滞后）
 ```
+
+## 12. 测物体高度（D435i，免颜色）
+
+```bash
+python3 scripts/measure_height.py --color green --frames 5      # 用实测颜色预设
+python3 scripts/measure_height.py --fg --frames 5               # 完全免颜色（深度前景）
+python3 scripts/measure_height.py --color orange --calibrate --known-mm 45 --label orange_45
+```
+
+做法：物体掩码内取中位深度作 d_obj；桌面 = 只保留 `d_obj+5mm ~ d_obj+60mm` 的像素
+（杀掉更近的夹爪与更远的背景）再取中位；高度 = 桌面 − 物体。
+6 帧稳定性 σ 0.1–1.0 mm；系统偏差 `bias = 27.0·d − 5.6`（mm，d 单位为米），
+已在 `data/height_calibration.json`（两个 30 mm 块点）。
+
+颜色掩码小于 800 px 时自动退回深度前景（夹爪遮挡时常见）。
+输出里的"建议闭爪高度 = max(6, 0.35·h)"只是参考，最终仍由模型计划决定。
