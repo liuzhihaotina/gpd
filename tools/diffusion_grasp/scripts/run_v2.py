@@ -1319,6 +1319,11 @@ def main():
                 blender.add(step, axes, deltas)
                 blended = blender.target(step + k - 1)
                 if blended is not None:
+                    raw = np.array([float(axes[a]) for a in AXES]) + deltas[:k].sum(0)
+                    diff = float(np.abs(blended - raw).max())
+                    if diff >= 5:
+                        print(f'    混合 {len(blender.acc)} 个时刻的预测，最大修正 {diff:.0f} pulse',
+                              flush=True)
                     # go to the blended pose for the last step we are about to execute
                     total = blended - np.array([float(axes[a]) for a in AXES])
                 else:
