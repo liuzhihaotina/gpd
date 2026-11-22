@@ -1,224 +1,76 @@
-# Diffusion Policy 遥操作数据采集
+# archive — 历史文档
 
-## 目标
+过时文档归档。**里面的数字多是当时的目标值或未经复测的结论，不要引用为依据**；当前状态看 `../plan/` 与 `../README.md`。
 
-采集 50–200 条人工示范，训练 Diffusion Policy 实现任意物体抓取。
+按时间线 + 主题分六类：
 
----
+## 01-init/ — 项目起步（2026-11-01）
+Diffusion Policy 自采数据路线的开局：目录结构、数据转换、首日进度、快速上手。
 
-## 快速开始
+| 文件 | 内容 |
+| --- | --- |
+| `20261101_readme_v1.md` | 首版 README：目标 50–200 条示范，键盘遥操作采集 |
+| `20261101_summary.md` | 首日完成清单 |
+| `20261101_progress.md` | 进度流水 |
+| `20261101_status.md` | 当日实测状态（含出处标注约定） |
+| `20261101_conversion_report.md` | 已有数据转 LeRobot 格式的统计 |
+| `20261101_next_steps.md` | 等服务器期间的下一步 |
+| `20261101_quickstart.md` | 快速参考命令 |
 
-### 1. 采集一条示范（~1 分钟）
+## 02-training/ — 云上训练（2026-11-07 ~ 11-08）
+v3/v4/v5 训练、5090 环境踩坑、云端流程。
 
-```bash
-cd /ws/tools/diffusion_grasp
-python3 scripts/teleoperation.py
-```
+| 文件 | 内容 |
+| --- | --- |
+| `cloud_training_guide.md` | 本机准备 → 上传 → 云端训练的完整流程 |
+| `RTX5090_training_issue.md` | `no kernel image` 报错排查与修复（已解决） |
+| `v4_training_summary.md` | v4 相对 v3 的数据规模与指标提升 |
+| `v5_training_handover.md` | v5 交接（部分数字已被 `v5_rerun_20261108.md` 推翻） |
+| `v5_rerun_20261108.md` | v5 重跑的实际执行依据 |
 
-**键盘控制**：
-- `W/S`：横向移动（ID6 ±20）
-- `Q/E`：高度调整（ID3 ±15）
-- `R/F`：深度/进给（ID5 ±25）
-- `A/D`：腕部旋转（ID2 ±20）
-- `Space`：闭爪（ID1 +50）
-- `O`：张开夹爪（ID1 → 300）
-- `ESC`：结束并标注成功/失败
+## 03-sla/ — SLA / π0.5 路线（2026-11-08 ~ 11-10）
+放弃纯自采 BC、转到 SLA 肩上做精准抓取的调研、部署、验证门限与迁移复盘。
 
-**操作流程**：
-1. 放置物体到桌面任意位置
-2. 启动脚本，腕部相机画面弹出
-3. 用键盘控制机械臂靠近 → 对准 → 闭爪
-4. 按 `ESC` 结束
-5. 输入 `y`（成功）或 `n`（失败）
-6. （可选）输入备注
+| 文件 | 内容 |
+| --- | --- |
+| `sla_research_20261108.md` | SLA 论文事实 + 复现可行性 |
+| `sla_deploy_20261108.md` | 云 GPU 上跑 SLA + LoRA 后训练的实施记录 |
+| `sla_validation_pipeline.md` | 上真机前的验证流水线（先纠正常见错误前提） |
+| `sla_migration_review_20261109.md` | 迁移总结与瓶颈分析 |
+| `roadmap_20261110.md` | 站在 SLA 肩上做精准抓取的路线图 |
 
-**输出**：
-```
-data/episodes/ep_20261101_021530/
-    meta.json       # 元信息（起始位姿、包络）
-    steps.jsonl     # 每步：状态 + 动作 + 图像路径
-    frames/         # 图像序列（step_0000.png, ...）
-    label.json      # {success: true/false, note: "..."}
-```
+## 04-planning/ — 阶段规划与交接（2026-11-14 ~ 11-19）
+撞桌根因、第三视角/点云方案取舍、能力矩阵、外出交接。
 
----
+| 文件 | 内容 |
+| --- | --- |
+| `20261114_pointcloud_plan.md` | 撞桌因果链 + 「第三视角 + 点云」方案 |
+| `20261114_third_view_plan.md` | 为什么当时不加第三视角、后续怎么加 |
+| `20261114_status_plan.md` | 能力矩阵（只列有真机证据的）与后续规划 |
+| `20261114_plan.md` | 当日已证明的结论与规划 |
+| `20261119_handoff.md` | 出门期间的交接快照 |
 
-### 2. 采集 50 条示范（预计 1 小时）
+## 05-experiments/ — 实验与审计结论（2026-11-17 ~ 11-21）
+补数据、深度定高度、评测集泄漏审计。
 
-**采集计划**：
+| 文件 | 内容 |
+| --- | --- |
+| `20261117_results.md` | 红木块 17/18，按批次的闭爪 ID1 记录 |
+| `20261118_far_red_block.md` | 红木块远处样本不足 → 补采 |
+| `20261118_green_data_ours5.md` | 绿木块补数据 + ours5 训练 |
+| `20261121_depth_height_experiment.md` | 深度定高度（方案 B）实测不可行 |
+| `20261121_eval_set_audit.md` | 213 集里 162 集是训练数据 → 数据泄漏 |
 
-| 物体类型 | 数量 | 变化维度 |
-|---|---|---|
-| 红木块 | 5 | 基准（已验证） |
-| 不同颜色块 | 10 | 绿/蓝/黄积木 |
-| 圆形物体 | 5 | 球、瓶盖 |
-| 圆柱 | 5 | 杯子、笔筒 |
-| 方盒 | 5 | 白盒、纸盒 |
-| 随机物体 | 20 | 任意桌面物体 |
-| **总计** | **50** | 光照变化：正常/暗/逆光 |
+## 06-research/ — 外部调研与泛化路线（2026-11-21 ~ 11-22）
+任意物体抓取的外部实践判读，以及落到本项目的取舍。
 
-**采集技巧**：
-- 起始位置随机（左/中/右、近/远）
-- 朝向随机（不要每次都摆正）
-- 失败轨迹也保存（Diffusion Policy 能学）
-- 每 10 条休息一下避免疲劳
+| 文件 | 内容 |
+| --- | --- |
+| `20261121_research.md` | 现状判读 + 外部实践（带证据与成本） |
+| `20261121_generalization.md` | 泛化路线：先定位差距，再算代价 |
+| `20261122_generalization_next.md` | 先测「能不能对准」，再谈高度 |
 
-**批量采集脚本**（可选）：
-```bash
-cd /ws/tools/diffusion_grasp
-for i in {1..10}; do
-    echo "=== Episode $i/10 ==="
-    python3 scripts/teleoperation.py
-    read -p "摆放下一个物体后按回车继续..."
-done
-```
-
----
-
-## 数据质量检查
-
-### 查看已采集数据
-
-```bash
-cd /ws/tools/diffusion_grasp
-python3 -c "
-import json
-from pathlib import Path
-
-episodes = sorted(Path('data/episodes').glob('ep_*'))
-total = len(episodes)
-success = sum(1 for ep in episodes if (ep/'label.json').exists() and json.loads((ep/'label.json').read_text())['success'])
-
-print(f'总集数: {total}')
-print(f'成功: {success} ({success/total*100:.0f}%)')
-print(f'失败: {total-success}')
-print(f'未标注: {sum(1 for ep in episodes if not (ep/"label.json").exists())}')
-"
-```
-
-### 回放示范（未实现）
-
-```bash
-python3 scripts/teleoperation.py --replay 5  # 回放第 5 集
-```
-
----
-
-## 数据格式
-
-### `steps.jsonl`（每行一条记录）
-
-```json
-{
-  "step": 0,
-  "tag": "start",
-  "timestamp": 0.0,
-  "state": {
-    "axes": {"1": 300, "2": 500, "3": 113, "4": 830, "5": 595, "6": 500},
-    "features": {"u": 288.5, "v": 223.4, "w": 82.1, "s": 78.5, ...}
-  },
-  "action": null,
-  "frame": "step_0000.png"
-}
-```
-
-### `label.json`
-
-```json
-{
-  "success": true,
-  "note": "红木块，正常光照",
-  "labeled_at": "2026-11-01 02:15:45"
-}
-```
-
----
-
-## 安全机制
-
-### 1. 包络检查（Envelope）
-- 基于标定表的机械极限，向内留 5 pulse
-- 超出范围的动作自动拒绝
-
-### 2. 近场保护
-- 木块宽度 `w > 170 px` 时进入近场
-- ID4（深度轴）单步限制 ≤6 pulse
-
-### 3. 失速检测
-- 实际移动 < 请求的 40% → 判定失速
-- 自动停止并提示
-
-### 4. 单步限制
-- 所有轴单步 ≤30 pulse
-- 避免过大冲击
-
----
-
-## 故障排查
-
-### 问题 1：OpenCV 窗口不显示
-
-**原因**：本机无 X11 显示  
-**解决**：
-```bash
-# SSH 时启用 X11 转发
-ssh -X user@host
-
-# 或使用 VNC/远程桌面
-```
-
-### 问题 2：`StepChannel` 连接失败
-
-**原因**：容器内常驻服务未启动  
-**解决**：
-```bash
-# 先运行 pure_vision_grasp 的初始化
-cd /ws/tools/pure_vision_grasp
-python3 scripts/step_client.py  # 测试连接
-```
-
-### 问题 3：舵机总线静默
-
-**症状**：动作执行后位置全空或不变  
-**解决**：
-```bash
-bash /ws/tools/arm_visual_servo_external/src/command/12_hw_recover.sh
-```
-
-### 问题 4：闭爪后木块掉落
-
-**原因**：ID1 探针未实现，只是固定增量  
-**说明**：遥操作阶段这是正常的，训练后策略会学到「何时停止闭爪」
-
----
-
-## 下一步
-
-### 数据采集完成后（≥50 集）
-
-1. **打包数据**：
-   ```bash
-   cd /ws/tools/diffusion_grasp
-   tar czf episodes_$(date +%Y%m%d).tar.gz data/episodes/
-   ```
-
-2. **上传到云端 GPU 服务器**
-
-3. **训练 Diffusion Policy**：
-   - 参考 `real-stanford/diffusion_policy` 仓库
-   - 适配你的 4 轴动作空间（ID3/ID5/ID6/ID1）
-   - 训练配置：batch 256, steps 100k, 2–4 小时
-
-4. **下载权重并部署**：
-   ```bash
-   # 本机 CPU 推理（~2.2 Hz）
-   python3 scripts/deploy_policy.py --model policy.pth
-   ```
-
----
-
-## 参考
-
-- 已验证脚本：`/ws/tools/pure_vision_grasp/data/抓取红木块序列集合/`
-- Diffusion Policy 论文：[RSS 2023](https://diffusion-policy.cs.columbia.edu/)
-- 当前进度：`/ws/tools/diffusion_grasp/docs/progress.md`
+## 归档约定
+- 文档过时即移入本目录，**不删除**。
+- 文件名带日期；同日多份加主题后缀。
+- 顶层只留 `README.md` 作为索引。
