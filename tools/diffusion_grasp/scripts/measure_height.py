@@ -162,14 +162,30 @@ def load_calib(path=CALIB_PATH):
 
 
 def save_calib(cal, path=CALIB_PATH):
+    """Fit bias(depth) only when the data supports a slope; otherwise use a constant.
+
+    With 30-40 mm objects the readings scatter by ~±4 mm, which is the same size as any real
+    depth trend, so a two-point line was extrapolating noise. Rule: need >= 3 points AND a
+    linear fit that beats a constant by a clear margin, else k=0 and b=median(bias).
+    """
     pts = cal['points']
-    if len(pts) >= 2:
+    if not pts:
+        cal['k'], cal['b'] = 0.0, 0.0
+    else:
         d = np.array([p['depth'] for p in pts])
         bias = np.array([p['bias_mm'] for p in pts])
-        k, b = np.polyfit(d, bias, 1)
-        cal['k'], cal['b'] = float(k), float(b)
-    elif len(pts) == 1:
-        cal['k'], cal['b'] = 0.0, float(pts[0]['bias_mm'])
+        b_const = float(np.median(bias))
+        r_const = float(np.abs(bias - b_const).mean())
+        cal['k'], cal['b'] = 0.0, b_const
+        cal['fit'] = 'constant'
+        if len(pts) >= 3 and np.ptp(d) > 0.05:
+            k, b = np.polyfit(d, bias, 1)
+            r_line = float(np.abs(bias - (k * d + b)).mean())
+            cal.update(k=float(k), b=float(b), fit=f'line (residual {r_line:.1f} mm '
+                                                   f'vs constant {r_const:.1f} mm)')
+            if r_line > 0.6 * r_const:
+                cal.update(k=0.0, b=b_const, fit=f'constant (line did not help: '
+                                                 f'{r_line:.1f} vs {r_const:.1f} mm)')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(cal, indent=2, ensure_ascii=False))
     return cal
@@ -192,17 +208,31 @@ def main():
     ap.add_argument('--known-mm', type=float, help='标定物体的真实高度（mm）')
     ap.add_argument('--label', default='', help='标定点备注（物体名）')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--save-overlay', type=Path, metavar='PATH',
+                    help='存一张掩码/桌面叠加图，标定前先看一眼测的是不是那个物体')
+    ap.add_argument('--drop-label', metavar='LABEL', help='删掉一个错误的标定点')
+    ap.add_argument('--force', action='store_true', help='偏差离谱也照样写入标定点')
     args = ap.parse_args()
 
-    if not args.color and not args.fg:
-        raise SystemExit('给一个选择器：--color <预设> 或 --fg')
-    if args.calibrate and not args.known_mm:
-        raise SystemExit('--calibrate 需要 --known-mm <真实高度>')
+    if args.drop_label:
+        cal_drop = load_calib()
+        keep = [p for p in cal_drop['points'] if p['label'] != args.drop_label]
+        if len(keep) == len(cal_drop['points']):
+            raise SystemExit(f'没有这个标定点：{args.drop_label}')
+        cal_drop['points'] = keep
+        cal_drop = save_calib(cal_drop)
+        print(f'已删除 {args.drop_label}；现在 {len(keep)} 点，k={cal_drop["k"]:.1f} '
+              f'b={cal_drop["b"]:+.1f}（{cal_drop.get("fit")}）')
+        return
 
     # the D435i driver runs on domain 100 (start_d435i_domain100.sh). Without this the node
     # subscribes on domain 0, hears nothing, and every grab_once just burns its 8 s timeout --
     # which looks like a hang, so default it here instead of relying on the caller's shell.
     os.environ.setdefault('ROS_DOMAIN_ID', '100')
+    if not args.color and not args.fg:
+        raise SystemExit('给一个选择器：--color <预设> 或 --fg')
+    if args.calibrate and not args.known_mm:
+        raise SystemExit('--calibrate 需要 --known-mm <真实高度>')
     import rclpy
     rclpy.init()
     node = rclpy.create_node('measure_height')
@@ -223,6 +253,7 @@ def main():
                         '  3) 话题在不在： ros2 topic list | grep camera')
                 continue
             depth = np.asarray(depth, np.float32)
+            last = (rgb, depth)
             if args.fg:
                 import cv2
                 arm = cv2.dilate(dark_mask(rgb, depth).astype(np.uint8),
@@ -237,9 +268,24 @@ def main():
                                      np.ones((15, 15), np.uint8)).astype(bool)
                     mask = mask_foreground(depth, exclude=arm)
                     used_fg.append(True)
+            grown = grow_face(depth, refine_by_depth(depth, mask))
             r = height_band(depth, mask)
             if r is None:
                 continue
+            if args.save_overlay:
+                import cv2
+                over = rgb.copy()
+                if grown is not None:
+                    over[grown] = (over[grown] * 0.4 + np.array([0, 255, 0]) * 0.6).astype(np.uint8)
+                d_obj = r[0]
+                band = ((depth > d_obj + BAND_NEAR) & (depth < d_obj + BAND_FAR)).astype(np.uint8)
+                band = cv2.erode(band, np.ones((5, 5), np.uint8)).astype(bool)
+                if grown is not None:
+                    band &= ~cv2.dilate(grown.astype(np.uint8),
+                                        np.ones((MASK_GUARD_PX,) * 2, np.uint8)).astype(bool)
+                over[band] = (over[band] * 0.5 + np.array([255, 0, 0]) * 0.5).astype(np.uint8)
+                args.save_overlay.parent.mkdir(parents=True, exist_ok=True)
+                cv2.imwrite(str(args.save_overlay), over[:, :, ::-1])
             d_obj, h_raw, d_tab, n = r
             h_corr, bias = corrected(h_raw, d_obj, cal)
             rows.append(dict(d_obj=d_obj, d_tab=d_tab, h_raw_mm=h_raw * 1000,
@@ -263,6 +309,17 @@ def main():
 
     if args.calibrate:
         bias_now = float(out['raw_mm'] - args.known_mm)   # raw runs HIGH by this much
+        prev = [p['bias_mm'] for p in cal['points'] if p['label'] != args.label]
+        if prev and not args.force:
+            import statistics as st
+            med = st.median(prev)
+            if abs(bias_now - med) > 8.0:
+                raise SystemExit(
+                    f'拒绝写入：这次偏差 {bias_now:+.1f} mm，已有标定点中位 {med:+.1f} mm，'
+                    f'差 {abs(bias_now - med):.1f} mm。\n'
+                    f'  常见原因：测到的不是那个物体（夹爪挡了、物体不在前景里），'
+                    f'或 --known-mm 写错。\n'
+                    f'  先加 --save-overlay /tmp/x.jpg 看一眼叠加图；确实要写就加 --force。')
         cal['points'] = [p for p in cal['points'] if p['label'] != args.label] + [
             dict(label=args.label or f'calib_{len(cal["points"])}',
                  depth=round(out['depth_m'], 4),
@@ -271,7 +328,8 @@ def main():
                  bias_mm=round(bias_now, 2))]
         cal = save_calib(cal)
         out['calibrated'] = dict(bias_mm=round(bias_now, 2), k=round(cal['k'], 1),
-                                 b=round(cal['b'], 2), points=len(cal['points']))
+                                 b=round(cal['b'], 2), points=len(cal['points']),
+                                 fit=cal.get('fit', ''))
 
     if args.json:
         print(json.dumps(out, ensure_ascii=False, indent=2))
@@ -283,6 +341,7 @@ def main():
           + ('   （颜色掩码过小，已退回深度前景）' if used_fg else ''))
     if args.calibrate:
         c = out['calibrated']
+        print(f'标定拟合：k={c["k"]:.1f} mm/m  b={c["b"]:+.1f} mm  （{c["fit"]}）')
         print(f'已写 {CALIB_PATH.name}：偏差 {c["bias_mm"]:+.1f} mm，'
               f'k={c["k"]:.1f} mm/m b={c["b"]:+.1f} mm，共 {c["points"]} 个标定点')
 

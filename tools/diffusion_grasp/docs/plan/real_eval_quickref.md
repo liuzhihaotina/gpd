@@ -222,6 +222,17 @@ python3 scripts/align_probe.py --save /tmp/align.jpg     # 物体 vs 夹爪 横�
 已在 `data/height_calibration.json`（两个 30 mm 块点）。
 
 颜色掩码小于 800 px 时自动退回深度前景（夹爪遮挡时常见）。
+
+**标定纪律**（踩过坑）：
+
+```bash
+--save-overlay /tmp/h.jpg     # 标定前先看一眼：绿=物体面，红=桌面带，确认测的是那个物体
+--drop-label red_30_B         # 标错了就删，别留着污染拟合
+--force                       # 确实要写一个"离谱"的点时才用
+```
+
+写入时会自动拒绝偏差与已有点中位差 > 8 mm 的点（常见原因：物体被夹爪挡、`--known-mm` 写错）。
+拟合不足 3 点或直线不比常数好时，自动退回常数偏差。
 输出里的"建议闭爪高度 = max(6, 0.35·h)"只是参考，最终仍由模型计划决定。
 
 ## 13. align_probe 的边界
