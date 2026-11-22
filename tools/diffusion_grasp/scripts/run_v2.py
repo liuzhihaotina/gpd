@@ -204,6 +204,31 @@ def grab_ext(path: Path | None = None, attempts: int = 2) -> Path | None:
     return None
 
 
+def tip_height_log(axes, obj_top_mm, tag=''):
+    """Report where the fingertips are relative to the table. Logging only, never blocks."""
+    try:
+        import tip_height as _th
+        fit = _th.load_fit()
+        h = _th.predict(axes, fit)
+        if h is None:
+            print('    指尖高度：没有 data/tip_height_fit.json，跳过', flush=True)
+            return None
+        warn = ''
+        dom = (fit or {}).get('domain') or {}
+        for k in ('3', '4', '5'):
+            lo, hi = dom.get(k, (None, None))
+            if lo is not None and not (lo <= float(axes[k]) <= hi):
+                warn += f' ID{k}={float(axes[k]):.0f}∉[{lo:.0f},{hi:.0f}]'
+        target = None if obj_top_mm is None else obj_top_mm - 10.0
+        tail = '' if target is None else f'，目标 ≤ {target:.1f} mm（差 {target - h:+.1f}）'
+        flag = f'  ⚠ 外推：{warn}' if warn else ''
+        print(f'    指尖高度{tag}：离桌面 {h:.1f} mm{tail}{flag}', flush=True)
+        return h
+    except Exception as exc:                                  # noqa: BLE001
+        print(f'    指尖高度记录失败（{exc}）', flush=True)
+        return None
+
+
 def ask(prompt):
     try:
         return input(prompt).strip().lower()
@@ -914,6 +939,9 @@ def main():
     ap.add_argument('--chunk', type=int, default=1, help='how many predicted moves to execute per frame')
     ap.add_argument('--id3-step', type=int, default=50,
                     help='max ID3 pulses per step (data median 13, p99 91; the old CAP 95 was too coarse)')
+    ap.add_argument('--tip-height-log', action='store_true',
+                    help='每集记录"模型闭爪时指尖离桌面多高"（用 data/tip_height_fit.json），'
+                         '只记录、不改变行为')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--no-home', action='store_true', help='start from the current pose')
     ap.add_argument('--place-back', dest='place_back', action='store_true', default=True,
@@ -1124,12 +1152,27 @@ def main():
                                                         'w': f.get('w')}))
         start_id5 = int(axes['5'])
         start_uv = (f.get('u'), f.get('v'))
+        obj_top_mm = obj_line = None
+        if args.tip_height_log:
+            try:
+                import tip_height as _th
+                obj_top_mm, obj_line = _th.measure_from_ros()
+                if obj_top_mm is None:
+                    print('    指尖高度记录：物体顶面没测到（被挡/相机没起），本集只记关节预测值',
+                          flush=True)
+                else:
+                    print(f'    指尖高度记录：物体顶面离桌面 {obj_top_mm:.1f} mm'
+                          f'（桌面线 a={obj_line[0]:.3f} b={obj_line[1]:.3f}）', flush=True)
+            except Exception as exc:                     # never let logging break a run
+                print(f'    指尖高度记录：初始化失败（{exc}），跳过', flush=True)
         try:
             _law = json.loads((ROOT / 'data/calib_reach/law.json').read_text())
             law_bounds = (tuple(_law['u_range']), tuple(_law['v_range']))
         except (OSError, ValueError, KeyError):
             law_bounds = ((0, 1e9), (0, 1e9))     # no calibration file: do not block
         start_id6 = float(axes['6'])
+        tip_logged = False
+        tip_h_at_close = None
 
         moves_done = 0
         if dag:
@@ -1542,6 +1585,9 @@ def main():
             # Only the joint fit cares about the calibrated box. During collection the fit is
             # switched off (--no-close-fix), so this guard must not abort the episode: it threw
             # away a good block grasp on 2026-11-15 00:19.
+            if args.tip_height_log and wants_close and not tip_logged:
+                tip_logged = True
+                tip_h_at_close = tip_height_log(axes, obj_top_mm, '（决定闭爪时）')
             if wants_close and start_uv[0] is not None and args.close_fix:
                 (u0f, u1f), (v0f, v1f) = law_bounds
                 if not (u0f <= float(start_uv[0]) <= u1f and v0f <= float(start_uv[1] or 0) <= v1f):
@@ -1853,6 +1899,8 @@ def main():
                 else:
                     outcome = 'close'
                     if not args.dry_run:
+                        if args.tip_height_log:
+                            tip_h_at_close = tip_height_log(axes, obj_top_mm, '（真正闭爪时）')
                         row['close'] = close_and_probe(channel, int(axes['1']), args)
                         close_info = row['close']
                         close_axes = dict(axes)
@@ -2158,6 +2206,9 @@ def main():
             result['servo'] = servo_info
         grab(channel, run_dir / 'final.jpg')
         result['final_axes'] = read_axes(channel)[0]
+        if args.tip_height_log:
+            result['tip_height_at_close_mm'] = None if tip_h_at_close is None else round(tip_h_at_close, 1)
+            result['object_top_mm'] = None if obj_top_mm is None else round(obj_top_mm, 1)
         if dag:
             record_placement(dag.dir, f)
             aim = result['final_axes']

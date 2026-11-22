@@ -82,7 +82,8 @@ for i in $(seq 1 "$n"); do
   esac
   python3 scripts/run_v2.py --policy remote --steps 60 --object "$obj" \
       --ext-policy auto --save-ext --z-min-mm 10 --chunk "${CHUNK:-2}" \
-      --blend "${BLEND:-4}" --blend-tau "${BLEND_TAU:-1.0}" "${fix_flags[@]}" "${extra[@]}" 2>&1 | tee -a "$log"
+      --blend "${BLEND:-4}" --blend-tau "${BLEND_TAU:-1.0}" \
+      $( [ "${TIP_LOG:-1}" = "1" ] && echo --tip-height-log ) "${fix_flags[@]}" "${extra[@]}" 2>&1 | tee -a "$log"
   code=${PIPESTATUS[0]}
   if [ "$code" -ne 0 ]; then
     echo "!! 第 $i 集异常退出（code $code），停下来看看 $log" | tee -a "$log"

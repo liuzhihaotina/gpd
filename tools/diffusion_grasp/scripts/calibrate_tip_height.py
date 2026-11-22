@@ -267,7 +267,9 @@ def do_fit():
                target='tip_above_table_mm',
                feature='[1, ID5, ID3, ID4, ID2, ID6, ID5*ID3/1e3, ID5*ID4/1e3, ID3*ID4/1e3]',
                resid_mean_mm=float(np.abs(res).mean()), resid_max_mm=float(np.abs(res).max()),
-               loo_mean_mm=float(np.mean(np.abs(loo))), loo_max_mm=float(np.max(np.abs(loo))))
+               loo_mean_mm=float(np.mean(np.abs(loo))), loo_max_mm=float(np.max(np.abs(loo))),
+               domain={k: [float(min(r['axes'][k] for r in rows)),
+                           float(max(r['axes'][k] for r in rows))] for k in ('3', '4', '5')})
     FIT.write_text(json.dumps(out, indent=2, ensure_ascii=False))
     print(f'拟合 {out["n"]} 点：残差 平均 {out["resid_mean_mm"]:.1f} mm / 最大 {out["resid_max_mm"]:.1f} mm')
     print(f'        留一验证：平均 {out["loo_mean_mm"]:.1f} mm / 最大 {out["loo_max_mm"]:.1f} mm')
