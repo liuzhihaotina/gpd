@@ -116,6 +116,17 @@ def mask_foreground(depth, min_area=600, drop_mm=20, exclude=None, bg_k=BG_K):
     return lab == i
 
 
+def fit_plane(depth, mask):
+    """Least-squares plane z = a*u + b*v + c over the mask pixels (the top face is planar)."""
+    ys, xs = np.nonzero(mask)
+    if len(xs) < 100:
+        return None
+    A = np.stack([xs, ys, np.ones_like(xs)], axis=1).astype(np.float64)
+    z = depth[ys, xs].astype(np.float64)
+    coef, *_ = np.linalg.lstsq(A, z, rcond=None)
+    return coef
+
+
 def grow_face(depth, seed, tol_mm=10.0, window=81):
     """Grow the seed (often just a rim of the top face) into the whole face.
 
@@ -127,9 +138,18 @@ def grow_face(depth, seed, tol_mm=10.0, window=81):
     import cv2
     if seed is None or seed.sum() < 200:
         return None
-    d0 = float(np.median(depth[seed]))
+    coef = fit_plane(depth, seed)
     near = cv2.dilate(seed.astype(np.uint8), np.ones((window, window), np.uint8)).astype(bool)
-    cand = ((np.abs(depth - d0) < tol_mm / 1000.0) & near & (depth > 0.15)).astype(np.uint8)
+    if coef is not None:
+        # distance to the fitted plane instead of a flat depth window: the side face is a
+        # different plane, so it stays out even where it is within tol_mm of the top edge
+        h, w = depth.shape
+        yy, xx = np.mgrid[0:h, 0:w]
+        pred = coef[0] * xx + coef[1] * yy + coef[2]
+        cand = ((np.abs(depth - pred) < tol_mm / 1000.0) & near & (depth > 0.15)).astype(np.uint8)
+    else:
+        d0 = float(np.median(depth[seed]))
+        cand = ((np.abs(depth - d0) < tol_mm / 1000.0) & near & (depth > 0.15)).astype(np.uint8)
     cand = cv2.morphologyEx(cand, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
     n, lab, stats, _ = cv2.connectedComponentsWithStats(cand, 8)
     if n <= 1:
@@ -138,18 +158,27 @@ def grow_face(depth, seed, tol_mm=10.0, window=81):
     return lab == i
 
 
-def height_band(depth, mask, band_near=BAND_NEAR, band_far=BAND_FAR):
-    """(object depth, raw height in m, table depth, table pixel count)."""
+def height_band(depth, mask, band_near=BAND_NEAR, band_far=BAND_FAR,
+                ring_in=20, ring_out=90, exclude=None):
+    """(object depth, raw height in m, table depth, table pixel count).
+
+    The table sample is an ANNULUS around the object (ring_in..ring_out px), not the whole
+    frame: the table tilts away from the camera, so including the near strip at the bottom of
+    the image drags the estimate closer and flattens the height (measured 35.9 mm instead of
+    40 mm on a 40 mm block; a 20-120 px ring reads 40.0 mm).
+    """
     import cv2
     mask = grow_face(depth, refine_by_depth(depth, mask))
     if mask is None:
         return None
     d_obj = float(np.median(depth[mask]))
-    band = (depth > d_obj + band_near) & (depth < d_obj + band_far)
-    band = cv2.erode(band.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
-    band &= ~cv2.dilate(mask.astype(np.uint8),
-                        np.ones((MASK_GUARD_PX, MASK_GUARD_PX), np.uint8)).astype(bool)
-    if band.sum() < 500:
+    u8 = mask.astype(np.uint8)
+    inner = cv2.dilate(u8, np.ones((2 * ring_in + 1,) * 2, np.uint8)).astype(bool)
+    outer = cv2.dilate(u8, np.ones((2 * ring_out + 1,) * 2, np.uint8)).astype(bool)
+    band = (depth > d_obj + band_near) & (depth < d_obj + band_far) & outer & ~inner
+    if exclude is not None:
+        band &= ~exclude
+    if band.sum() < 300:
         return None
     d_tab = float(np.median(depth[band]))
     return d_obj, d_tab - d_obj, d_tab, int(band.sum())
@@ -268,22 +297,30 @@ def main():
                                      np.ones((15, 15), np.uint8)).astype(bool)
                     mask = mask_foreground(depth, exclude=arm)
                     used_fg.append(True)
+            arm = None
+            if args.fg or arm_mask is None:
+                import cv2 as _cv2
+                arm = _cv2.dilate(dark_mask(rgb, depth).astype(np.uint8),
+                                  np.ones((25, 25), np.uint8)).astype(bool)
             grown = grow_face(depth, refine_by_depth(depth, mask))
-            r = height_band(depth, mask)
+            r = height_band(depth, mask, exclude=arm)
             if r is None:
                 continue
             if args.save_overlay:
                 import cv2
                 over = rgb.copy()
                 if grown is not None:
-                    over[grown] = (over[grown] * 0.4 + np.array([0, 255, 0]) * 0.6).astype(np.uint8)
+                    over[grown] = (over[grown] * 0.35 + np.array([0, 255, 0]) * 0.65).astype(np.uint8)
                 d_obj = r[0]
-                band = ((depth > d_obj + BAND_NEAR) & (depth < d_obj + BAND_FAR)).astype(np.uint8)
-                band = cv2.erode(band, np.ones((5, 5), np.uint8)).astype(bool)
-                if grown is not None:
-                    band &= ~cv2.dilate(grown.astype(np.uint8),
-                                        np.ones((MASK_GUARD_PX,) * 2, np.uint8)).astype(bool)
-                over[band] = (over[band] * 0.5 + np.array([255, 0, 0]) * 0.5).astype(np.uint8)
+                inner = cv2.dilate(grown.astype(np.uint8),
+                                   np.ones((2 * 20 + 1,) * 2, np.uint8)).astype(bool)
+                outer = cv2.dilate(grown.astype(np.uint8),
+                                   np.ones((2 * 90 + 1,) * 2, np.uint8)).astype(bool)
+                band = ((depth > d_obj + BAND_NEAR) & (depth < d_obj + BAND_FAR)
+                        & outer & ~inner)
+                if arm is not None:
+                    band &= ~arm
+                over[band] = (over[band] * 0.45 + np.array([255, 0, 0]) * 0.55).astype(np.uint8)
                 args.save_overlay.parent.mkdir(parents=True, exist_ok=True)
                 cv2.imwrite(str(args.save_overlay), over[:, :, ::-1])
             d_obj, h_raw, d_tab, n = r
