@@ -1899,7 +1899,8 @@ def main():
                     outcome = 'close'
                     if not args.dry_run:
                         if args.tip_height_log:
-                            tip_h_at_close = tip_height_log(axes, obj_top_mm, '（真正闭爪时）')
+                            tip_h_at_close = tip_height_log(read_axes(channel, quiet=True)[0] or axes,
+                                                       obj_top_mm, '（真正闭爪时）')
                         row['close'] = close_and_probe(channel, int(axes['1']), args)
                         close_info = row['close']
                         close_axes = dict(axes)
@@ -2046,7 +2047,8 @@ def main():
                                   f'z {here[2] * 1000:.0f} mm ｜ 差 {here[0] * 1000 - tp[0]:+.0f} / '
                                   f'{here[2] * 1000 - tp[1]:+.0f} mm', flush=True)
                     if args.tip_height_log:
-                        tip_h_at_close = tip_height_log(axes, obj_top_mm, '（真正闭爪时）')
+                        tip_h_at_close = tip_height_log(read_axes(channel, quiet=True)[0] or axes,
+                                                       obj_top_mm, '（真正闭爪时）')
                     row['close'] = close_with_retries(channel, int(axes['1']), args,
                                                       int(axes['5']), row,
                                                       min_id5=(fit_now or {}).get('ID5', 0) - 25
