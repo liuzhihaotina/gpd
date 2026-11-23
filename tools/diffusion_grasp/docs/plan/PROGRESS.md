@@ -332,21 +332,44 @@ python3 scripts/scene_bg.py --objects --tier
 | `sla_ckpt_ours6_trainstate.tar` | 3.0 GB | ours6/24999 的 train_state（续训用，可不要） |
 | `SHA256SUMS` / `RESTORE.md` / `pip-freeze.txt` | 小 | 校验、恢复说明、版本 |
 
-### 拉到本机
+### 拉到本机（备份机是 **Windows**，目录 `D:\_tina\tmp`）
 
-```bash
-mkdir -p ~/sla-pack
-rsync -avP -e "ssh -p 14354" \
-  root@connect.bjb2.seetacloud.com:'/root/autodl-tmp/pack/{sla_code.tar.gz,sla_data.tar.gz,sla_ckpt_ours6_params.tar,SHA256SUMS,RESTORE.md,pip-freeze.txt}' \
-  ~/sla-pack/
-# 需要续训再加 sla_ckpt_ours6_trainstate.tar（3 GB）
+PowerShell 里跑（Windows 自带 OpenSSH 与 tar.exe）：
+
+```powershell
+# ① 单个文件（scp，简单）
+scp -P 14354 root@connect.bjb2.seetacloud.com:/root/autodl-tmp/pack/sla_ckpt_ours6_params.tar D:\_tina\tmp\
+
+# ② 一次拉全部小文件 + 数据（用 tar 流，比逐个 scp 快）
+ssh -p 14354 root@connect.bjb2.seetacloud.com "cd /root/autodl-tmp/pack && tar cf - sla_code.tar.gz sla_dg_code.tar.gz sla_data.tar.gz SHA256SUMS RESTORE.md pip-freeze.txt" | tar xf - -C D:\_tina\tmp
+
+# ③ 需要续训再加这 3 GB
+scp -P 14354 root@connect.bjb2.seetacloud.com:/root/autodl-tmp/pack/sla_ckpt_ours6_trainstate.tar D:\_tina\tmp\
 ```
+
+校验（PowerShell）：
+
+```powershell
+cd D:\_tina\tmp
+Get-FileHash sla_*.tar*,sla_*.tar -Algorithm SHA256 | Format-Table Hash,Path
+# 与 SHA256SUMS 对照
+```
+
+> scp 不支持断点续传；如果 6 GB 中途断了，装个 rsync（或走 WSL）更稳：
+> `rsync -avP -e "ssh -p 14354" root@...:/root/autodl-tmp/pack/ /mnt/d/_tina/tmp/`
 
 ### 上传到新机器
 
+```powershell
+# PowerShell（Windows 备份机）
+scp -P <新端口> D:\_tina\tmp\sla_*.tar* root@<新host>:/root/autodl-tmp/pack/
+scp -P <新端口> D:\_tina\tmp\{SHA256SUMS,RESTORE.md,pip-freeze.txt} root@<新host>:/root/autodl-tmp/pack/
+```
+
+Linux 机器上则用 rsync：
+
 ```bash
-rsync -avP ~/sla-pack/ root@<新host>:/root/autodl-tmp/pack/ -e "ssh -p <新端口>"
-# 然后按 RESTORE.md 解压 + uv sync
+rsync -avP /path/to/sla-pack/ root@<新host>:/root/autodl-tmp/pack/ -e "ssh -p <新端口>"
 ```
 
 ### 不落地直传（服务器到服务器）
