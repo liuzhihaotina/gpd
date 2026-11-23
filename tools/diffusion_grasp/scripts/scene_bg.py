@@ -95,7 +95,8 @@ def main():
     ap.add_argument('--d-mm', type=float, default=8.0, help='和背景差多少毫米算物体')
     ap.add_argument('--z-max', type=float, default=0.50, help='只看这个深度以内（桌面区）')
     ap.add_argument('--tier', action='store_true',
-                    help='按相机横向 x 打印档位：A=±30mm，B≤-40mm（左），C≥+40mm（右）')
+                    help='额外打印物体的相机横向 x（mm）。注意：这是 D435i 坐标系，'
+                         '不等于"机械臂左/右"——我们没有相机→机器人标定')
     args = ap.parse_args()
 
     os.environ.setdefault('ROS_DOMAIN_ID', '100')
@@ -136,10 +137,9 @@ def main():
     if not objs:
         raise SystemExit('背景差分没找到物体（物体没放？和背景差太小？）')
     if args.tier and objs:
-        x = objs[0]['xyz_mm'][0]
-        tier = 'A' if abs(x) <= 30 else ('B（机械臂左侧）' if x <= -40 else
-                                         ('C（机械臂右侧）' if x >= 40 else '档外（介于 A 与 B/C 之间）'))
-        print(f'>>> 当前档位：{tier}   （相机横向 x {x:+.0f} mm，目标 A=±30 / B≤-40 / C≥+40）')
+        o = objs[0]
+        print(f'>>> 相机横向 x {o["xyz_mm"][0]:+.0f} mm，纵深 z {o["xyz_mm"][2]:.0f} mm'
+              f'（这是 D435i 坐标系，只用来比较"挪了多少"，不代表机械臂左右）')
     for i, o in enumerate(objs[:4], 1):
         print(f'  物体{i}: {o["area"]:5d}px  (u {o["u"]:6.1f} v {o["v"]:6.1f})  '
               f'深度 {o["depth"]:.3f} m  相机坐标 {o["xyz_mm"]} mm')
