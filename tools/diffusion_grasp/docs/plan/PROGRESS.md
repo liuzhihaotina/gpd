@@ -316,3 +316,45 @@ python3 scripts/scene_bg.py --objects --tier
 
 替代：让模型直接学"从腕部图估物体高度"（回归头），
 或者先补采双视角数据（每集 20 秒，165→400 集约 3 小时）。
+
+---
+
+## 十一、云端打包与迁移（2026-11-23 22:10）
+
+服务器上已生成 `/root/autodl-tmp/pack/`：
+
+| 文件 | 大小 | 内容 |
+|---|---|---|
+| `sla_code.tar.gz` | 4.7 MB | SLA 仓库（含 pyproject.toml） |
+| `sla_dg_code.tar.gz` | 12 KB | 训练/评测脚本（dg，不含数据） |
+| `sla_data.tar.gz` | 603 MB | 训练集 577 集 + 评测集 51 集 |
+| `sla_ckpt_ours6_params.tar` | 6.0 GB | ours6/24999 的 params（推理/部署用） |
+| `sla_ckpt_ours6_trainstate.tar` | 3.0 GB | ours6/24999 的 train_state（续训用，可不要） |
+| `SHA256SUMS` / `RESTORE.md` / `pip-freeze.txt` | 小 | 校验、恢复说明、版本 |
+
+### 拉到本机
+
+```bash
+mkdir -p ~/sla-pack
+rsync -avP -e "ssh -p 14354" \
+  root@connect.bjb2.seetacloud.com:'/root/autodl-tmp/pack/{sla_code.tar.gz,sla_data.tar.gz,sla_ckpt_ours6_params.tar,SHA256SUMS,RESTORE.md,pip-freeze.txt}' \
+  ~/sla-pack/
+# 需要续训再加 sla_ckpt_ours6_trainstate.tar（3 GB）
+```
+
+### 上传到新机器
+
+```bash
+rsync -avP ~/sla-pack/ root@<新host>:/root/autodl-tmp/pack/ -e "ssh -p <新端口>"
+# 然后按 RESTORE.md 解压 + uv sync
+```
+
+### 不落地直传（服务器到服务器）
+
+```bash
+ssh -p 14354 root@connect.bjb2.seetacloud.com \
+  'cd /root/autodl-tmp/pack && tar cf - sla_code.tar.gz sla_data.tar.gz sla_ckpt_ours6_params.tar' \
+  | ssh -p <新端口> root@<新host> 'tar xf - -C /root/autodl-tmp/pack'
+```
+
+**注意**：`env_diffusion.tar.gz`、`hf_models.tar.gz`、`workspace.tar.gz` 是 11-03 的旧包，与本次无关。
