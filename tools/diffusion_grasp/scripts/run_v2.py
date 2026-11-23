@@ -982,7 +982,7 @@ def main():
     ap.add_argument('--lift-steps', type=int, default=2, help='how many chunks the lift is split into')
     ap.add_argument('--lift-mm', type=int, default=40,
                     help='post-close vertical lift in mm (collection used the l command, ~30 mm per press)')
-    ap.add_argument('--empty-id1', type=int, default=610,
+    ap.add_argument('--empty-id1', type=int, default=628,
                     help='ID1 at or above this means the jaws closed on nothing (orange grips '
                          'land at 480-600)')
     ap.add_argument('--max-id1', type=int, default=640,
@@ -2204,8 +2204,19 @@ def main():
                       f'这看起来是空夹。按 y 记录还是改成 n？(y=仍记为成功 / 回车=n)', flush=True)
                 answer = args.auto_lift_answer or ('y' if ask('> ') == 'y' else 'n')
             result['success'] = answer == 'y'
-            if args.place_back:
+            # An empty close must NOT be followed by the place-back descent: the jaws are shut
+            # and the object is still lying where it was, so lowering them there rams it
+            # (2026-11-23 operator: "it closed, lifted, then went straight down onto the
+            # object"). Release in the air instead.
+            was_empty = (close_info or {}).get('contact') is False or bool(empty)
+            if args.place_back and not was_empty:
                 result['placed_back'] = place_back_and_home(channel, close_axes, args)
+            elif was_empty:
+                print('   空夹：不执行放回（夹爪是闭合的，压下去会怼到物体），改为空中张爪', flush=True)
+                if args.release_lift_mm > 0:
+                    lift_fast(channel, close_axes, args.release_lift_mm)
+                channel.call({'cmd': 'open', 'to': int(args.reopen_id1), 'tolerance': 16})
+                result['placed_back'] = False
             elif close_axes:
                 # release in the air instead of placing: lift 40 mm, open, go HOME
                 t_l = time.time()
