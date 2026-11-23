@@ -943,6 +943,9 @@ def main():
     ap.add_argument('--start-shift', default=None, metavar='"6:+12"',
                     help='起步偏移：回 HOME 之后、开跑之前，把指定的轴微调这么多 pulse。'
                          '用于抵消"未训练物体系统性偏 42 mm"这类常数偏差（正数=往枢轴正向转）')
+    ap.add_argument('--object-height-mm', type=float, default=None,
+                    help='物体顶面高度（mm）。不给则开局用 D435i 自动测（背景差分 + 桌面线），'
+                         '测不到就用 data/object_heights.json 的默认值。作为第 7 维 state 喂给模型')
     ap.add_argument('--tip-height-log', action='store_true',
                     help='每集记录"模型闭爪时指尖离桌面多高"（用 data/tip_height_fit.json），'
                          '只记录、不改变行为')
@@ -1188,6 +1191,26 @@ def main():
         start_id6 = float(axes['6'])
         tip_logged = False
         tip_h_at_close = None
+        # 第 7 维 state：物体高度。优先用命令行给的，其次开局用 D435i 测一次，最后查表兜底。
+        obj_h_mm, obj_h_src = None, 'none'
+        if args.object_height_mm is not None:
+            obj_h_mm, obj_h_src = float(args.object_height_mm), 'cli'
+        else:
+            try:
+                import tip_height as _th
+                _h, _line = _th.measure_from_ros()
+                if _h is not None:
+                    obj_h_mm, obj_h_src = float(_h), 'd435i'
+            except Exception:
+                pass
+        if obj_h_mm is None:
+            try:
+                _d = json.loads((ROOT / 'data/object_heights.json').read_text())
+                obj_h_mm = float(_d['heights'].get(args.object, _d.get('default_mm', 30)))
+                obj_h_src = 'table'
+            except Exception:
+                obj_h_mm, obj_h_src = 30.0, 'fallback'
+        print(f'   物体高度 {obj_h_mm:.1f} mm（来源 {obj_h_src}）', flush=True)
 
         moves_done = 0
         if dag:
@@ -1277,7 +1300,8 @@ def main():
                     'images': {'cam_high': high_rgb,
                                'cam_left_wrist': wrist_rgb,
                                'cam_right_wrist': wrist_rgb},
-                    'joint_state': np.array([float(axes[k]) / 1000.0 for k in REMOTE_ORDER], np.float32),
+                    'joint_state': np.array([float(axes[k]) / 1000.0 for k in REMOTE_ORDER]
+                                            + [float(obj_h_mm) / 100.0], np.float32),
                     'prompt': args.prompt,
                 }
                 t_inf = time.time()
@@ -2234,6 +2258,8 @@ def main():
         grab(channel, run_dir / 'final.jpg')
         result['final_axes'] = read_axes(channel)[0]
         if args.tip_height_log:
+            result['object_height_mm'] = round(float(obj_h_mm), 1)
+            result['object_height_src'] = obj_h_src
             result['tip_height_at_close_mm'] = None if tip_h_at_close is None else round(tip_h_at_close, 1)
             result['object_top_mm'] = None if obj_top_mm is None else round(obj_top_mm, 1)
         if dag:

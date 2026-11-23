@@ -1,0 +1,22 @@
+{
+  "_comment": "物体顶面高度（mm）。训练侧按物体名查表；推理侧由 D435i 当场测量。缺表时用 default_mm 兜底。数值来源：对象名中的标称高度（采集时按此命名）。",
+  "default_mm": 30,
+  "heights": {
+    "red_block_30mm": 30,
+    "little_orange_45mm": 45,
+    "green_block_30mm": 30,
+    "blue_cuboid_30mm": 30,
+    "red_cylinder_30mm": 30,
+    "pen_10mm": 10,
+    "yellow_eraser_20mm": 20,
+    "yellow_screwdriver_13mm": 13,
+    "hand_cream_30mm": 30,
+    "eye_cream_15mm": 15,
+    "lip_balm_20mm": 20,
+    "wooden_block_40mm": 40,
+    "orange_55mm": 55,
+    "scissors_18mm": 18,
+    "medicine_bottle_26mm": 26,
+    "black_yarn_32mm": 32
+  }
+}

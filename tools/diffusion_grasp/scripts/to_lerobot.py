@@ -33,6 +33,23 @@ import pyarrow.parquet as pq
 
 ORDER = ('2', '3', '4', '5', '6', '1')          # state/action order
 FEATURE_NAMES = ['ID2.joint', 'ID3.joint', 'ID4.joint', 'ID5.joint', 'ID6.joint', 'ID1.gripper']
+
+# 第 7 维：物体顶面高度（mm/100）。它让模型知道"这东西多高"，从而决定下探多少 ——
+# 模型现在只会从 w（腕部图里的宽度像素）推远近，细物体（软管 12 mm）因此被读成"远"，
+# 一路压到桌面（2026-11-23 实测：指尖 z 8–13 mm，示范 20–35 mm）。
+# 训练用类别表，推理用 D435i 当场测量（见 data/object_heights.json）。
+HEIGHTS_FILE = Path(__file__).resolve().parent.parent / 'data' / 'object_heights.json'
+
+
+def load_heights():
+    try:
+        d = json.loads(HEIGHTS_FILE.read_text())
+        return d.get('heights', {}), float(d.get('default_mm', 30))
+    except (OSError, ValueError):
+        return {}, 30.0
+
+
+HEIGHTS, HEIGHT_DEFAULT = load_heights()
 CAMERAS = ('cam_high', 'cam_left_wrist', 'cam_right_wrist')
 # cam_high is the third-person slot: the D435i gives 848x480, the wrist camera 640x400.
 # LeRobot needs ONE shape per key, so cam_high is written at 480x848 for every episode
@@ -41,8 +58,15 @@ HIGH_HW = (480, 848)
 TASK = 'grasp the object on the table'
 
 
-def state_from(axes: dict) -> list[float]:
+def action_from(axes: dict) -> list[float]:
+    """6 维关节目标（模型输出就是这 6 个）。"""
     return [float(axes[k]) / 1000.0 for k in ORDER]
+
+
+def state_from(axes: dict, obj_height_mm: float = None) -> list[float]:
+    """6 维关节 + 第 7 维物体高度（mm/100）。"""
+    h = HEIGHT_DEFAULT if obj_height_mm is None else obj_height_mm
+    return action_from(axes) + [float(h) / 100.0]
 
 
 def stats(values: np.ndarray) -> dict:
@@ -63,7 +87,7 @@ def write_episode(out: Path, idx: int, offset: int, frames: list[Path], states: 
     data_dir.mkdir(parents=True, exist_ok=True)
     n = len(frames)
     table = pa.table({
-        'observation.state': pa.array(states, type=pa.list_(pa.float32(), len(ORDER))),
+        'observation.state': pa.array(states, type=pa.list_(pa.float32(), len(ORDER) + 1)),
         'action': pa.array(actions, type=pa.list_(pa.float32(), len(ORDER))),
         'timestamp': pa.array([i / fps for i in range(n)], type=pa.float32()),
         'frame_index': pa.array(list(range(n)), type=pa.int64()),
@@ -163,8 +187,13 @@ def write_split(args, out, rows, tag, prompt):
         has_ext = len(frames_high) == len(steps)
         if not has_ext:
             frames_high = []          # no third-person view: cam_high will be written black
-        states = [state_from(s['axes']) for s in steps]
-        actions = [state_from({k: s['axes'][k] + s['delta'][k] for k in s['axes']}) for s in steps]
+        obj_h = HEIGHTS.get(r.get('object') or '', HEIGHT_DEFAULT)
+        if r.get('object') not in HEIGHTS:
+            print(f'   !! {r["id"]} 物体 {r.get("object")} 不在高度表，用 {HEIGHT_DEFAULT} mm 兜底',
+                  flush=True)
+        states = [state_from(s['axes'], obj_h) for s in steps]
+        actions = [action_from({k: s['axes'][k] + s['delta'][k] for k in s['axes']})
+                   for s in steps]
         info = write_episode(out, idx, offset, frames, states, actions, args.fps, prompt,
                              frames_high=frames_high)
         offset += info['length']
@@ -197,7 +226,8 @@ def write_split(args, out, rows, tag, prompt):
         'video_path': 'videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4',
         'features': {
             'action': {'dtype': 'float32', 'shape': [len(ORDER)], 'names': FEATURE_NAMES},
-            'observation.state': {'dtype': 'float32', 'shape': [len(ORDER)], 'names': FEATURE_NAMES},
+            'observation.state': {'dtype': 'float32', 'shape': [len(ORDER) + 1],
+                                  'names': FEATURE_NAMES + ['object.height_hm']},
             'observation.images.cam_high': {'dtype': 'video', 'shape': [HIGH_HW[0], HIGH_HW[1], 3],
                                             'names': ['height', 'width', 'channels']},
             'observation.images.cam_left_wrist': {'dtype': 'video', 'shape': [400, 640, 3],
