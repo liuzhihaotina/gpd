@@ -51,12 +51,15 @@ def capture(node, k, frames=8):
     return (rgb_acc / n).astype(np.uint8), dep_acc / n
 
 
-def find_objects(rgb, dep, k, bg, min_area=300, d_mm=8):
+def find_objects(rgb, dep, k, bg, min_area=300, d_mm=8, z_max=0.50):
     """Blobs whose depth differs from the background by more than d_mm."""
     import cv2
     fx, fy, cx, cy = k
     diff = np.abs(dep - bg['depth'])
-    valid = (dep > 0.15) & (bg['depth'] > 0.15)
+    # keep only the table zone: anything past z_max is the wall / shelf / cables behind it,
+    # and it appears whenever the background shot ages a little (2026-11-23: a 417 px blob at
+    # 0.87 m on the left edge showed up and looked like a second object)
+    valid = (dep > 0.15) & (dep < z_max) & (bg['depth'] > 0.15)
     cand = ((diff > d_mm / 1000.0) & valid).astype(np.uint8)
     # the arm moves: it shows up as a difference too. Mask dark plastic and its neighbourhood.
     from measure_height import dark_mask
@@ -90,6 +93,9 @@ def main():
     ap.add_argument('--frames', type=int, default=8)
     ap.add_argument('--min-area', type=int, default=300)
     ap.add_argument('--d-mm', type=float, default=8.0, help='和背景差多少毫米算物体')
+    ap.add_argument('--z-max', type=float, default=0.50, help='只看这个深度以内（桌面区）')
+    ap.add_argument('--tier', action='store_true',
+                    help='按相机横向 x 打印档位：A=±30mm，B≤-40mm（左），C≥+40mm（右）')
     args = ap.parse_args()
 
     os.environ.setdefault('ROS_DOMAIN_ID', '100')
@@ -126,9 +132,14 @@ def main():
         raise SystemExit('取帧失败')
 
     objs, cand = find_objects(rgb, dep, k, {'depth': bgd['depth']},
-                              min_area=args.min_area, d_mm=args.d_mm)
+                              min_area=args.min_area, d_mm=args.d_mm, z_max=args.z_max)
     if not objs:
         raise SystemExit('背景差分没找到物体（物体没放？和背景差太小？）')
+    if args.tier and objs:
+        x = objs[0]['xyz_mm'][0]
+        tier = 'A' if abs(x) <= 30 else ('B（机械臂左侧）' if x <= -40 else
+                                         ('C（机械臂右侧）' if x >= 40 else '档外（介于 A 与 B/C 之间）'))
+        print(f'>>> 当前档位：{tier}   （相机横向 x {x:+.0f} mm，目标 A=±30 / B≤-40 / C≥+40）')
     for i, o in enumerate(objs[:4], 1):
         print(f'  物体{i}: {o["area"]:5d}px  (u {o["u"]:6.1f} v {o["v"]:6.1f})  '
               f'深度 {o["depth"]:.3f} m  相机坐标 {o["xyz_mm"]} mm')
