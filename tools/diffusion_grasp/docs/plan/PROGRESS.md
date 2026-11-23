@@ -332,26 +332,30 @@ python3 scripts/scene_bg.py --objects --tier
 | `sla_ckpt_ours6_trainstate.tar` | 3.0 GB | ours6/24999 的 train_state（续训用，可不要） |
 | `SHA256SUMS` / `RESTORE.md` / `pip-freeze.txt` | 小 | 校验、恢复说明、版本 |
 
-### 拉到本机（备份机是 **Windows**，目录 `D:\_tina\tmp`）
+### 拉到本机（备份机是 **Windows**，放 `D:\_tina\tmp\sla-pack\`）
 
 PowerShell 里跑（Windows 自带 OpenSSH 与 tar.exe）：
 
 ```powershell
-# ① 单个文件（scp，简单）
-scp -P 14354 root@connect.bjb2.seetacloud.com:/root/autodl-tmp/pack/sla_ckpt_ours6_params.tar D:\_tina\tmp\
+# 先建子目录，所有包都放这里
+New-Item -ItemType Directory -Force D:\_tina\tmp\sla-pack | Out-Null
+$DST = "D:\_tina\tmp\sla-pack"
 
-# ② 一次拉全部小文件 + 数据（用 tar 流，比逐个 scp 快）
-ssh -p 14354 root@connect.bjb2.seetacloud.com "cd /root/autodl-tmp/pack && tar cf - sla_code.tar.gz sla_dg_code.tar.gz sla_data.tar.gz SHA256SUMS RESTORE.md pip-freeze.txt" | tar xf - -C D:\_tina\tmp
+# ① 小文件 + 数据（tar 流，比逐个 scp 快）
+ssh -p 14354 root@connect.bjb2.seetacloud.com "cd /root/autodl-tmp/pack && tar cf - sla_code.tar.gz sla_dg_code.tar.gz sla_data.tar.gz SHA256SUMS RESTORE.md pip-freeze.txt" | tar xf - -C $DST
 
-# ③ 需要续训再加这 3 GB
-scp -P 14354 root@connect.bjb2.seetacloud.com:/root/autodl-tmp/pack/sla_ckpt_ours6_trainstate.tar D:\_tina\tmp\
+# ② 6 GB 的 params
+scp -P 14354 root@connect.bjb2.seetacloud.com:/root/autodl-tmp/pack/sla_ckpt_ours6_params.tar $DST\
+
+# ③ 需要续训再加 3 GB 的 train_state
+scp -P 14354 root@connect.bjb2.seetacloud.com:/root/autodl-tmp/pack/sla_ckpt_ours6_trainstate.tar $DST\
 ```
 
 校验（PowerShell）：
 
 ```powershell
-cd D:\_tina\tmp
-Get-FileHash sla_*.tar*,sla_*.tar -Algorithm SHA256 | Format-Table Hash,Path
+cd D:\_tina\tmp\sla-pack
+Get-FileHash sla_code.tar.gz,sla_data.tar.gz,sla_ckpt_ours6_params.tar -Algorithm SHA256 | Format-Table Hash,Path
 # 与 SHA256SUMS 对照
 ```
 
@@ -362,8 +366,9 @@ Get-FileHash sla_*.tar*,sla_*.tar -Algorithm SHA256 | Format-Table Hash,Path
 
 ```powershell
 # PowerShell（Windows 备份机）
-scp -P <新端口> D:\_tina\tmp\sla_*.tar* root@<新host>:/root/autodl-tmp/pack/
-scp -P <新端口> D:\_tina\tmp\{SHA256SUMS,RESTORE.md,pip-freeze.txt} root@<新host>:/root/autodl-tmp/pack/
+$SRC = "D:\_tina\tmp\sla-pack"
+ssh -p <新端口> root@<新host> "mkdir -p /root/autodl-tmp/pack"
+scp -P <新端口> $SRC\sla_code.tar.gz $SRC\sla_dg_code.tar.gz $SRC\sla_data.tar.gz $SRC\sla_ckpt_ours6_params.tar $SRC\SHA256SUMS $SRC\RESTORE.md root@<新host>:/root/autodl-tmp/pack/
 ```
 
 Linux 机器上则用 rsync：
