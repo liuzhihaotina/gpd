@@ -160,6 +160,19 @@ def main():
     if g is None:
         raise SystemExit('没找到夹爪（暗色块）')
 
+    # For a LONG object the centroid is not the grasp point: a 12 cm tube gripped by its end
+    # still reads "63 mm from the centre" while physically being between the fingers
+    # (2026-11-23 operator: "if it closed now it would grip"). Use the distance from the
+    # fingertip to the NEAREST object pixel, plus whether the tip sits inside the mask.
+    ys_o, xs_o = np.nonzero(obj_mask)
+    tu, tv = g['u'], g['v']
+    d2 = (xs_o - tu) ** 2 + (ys_o - tv) ** 2
+    i_near = int(np.argmin(d2))
+    near_px = float(np.sqrt(d2[i_near]))
+    inside = bool(obj_mask[int(tv), int(tu)]) if (0 <= int(tv) < obj_mask.shape[0]
+                                                  and 0 <= int(tu) < obj_mask.shape[1]) else False
+    near_mm = near_px * od / fx * 1000.0
+
     gn = g['depth'] or od
     p_obj = np.array([(ou - cx) * od / fx, (ov - cy) * od / fy, od])
     p_tip = np.array([(g['u'] - cx) * gn / fx, (g['v'] - cy) * gn / fy, gn])
@@ -180,18 +193,23 @@ def main():
         args.save.parent.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(args.save), over[:, :, ::-1])
 
-    out = dict(object=dict(u=round(ou, 1), v=round(ov, 1), depth=round(od, 4)),
+    out = dict(gap_mm=round(near_mm, 1), tip_inside_object=inside,
+               object=dict(u=round(ou, 1), v=round(ov, 1), depth=round(od, 4)),
                gripper=dict(u=round(g['u'], 1), v=round(g['v'], 1),
                             depth=None if gn is None else round(gn, 4)),
                delta_mm=dict(u=round(du_mm, 1), v=round(dv_mm, 1), lateral=round(lat, 1)),
-               ok=bool(ok))
+               ok=ok)
     if args.json:
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return
     print(f'物体   ({ou:6.1f},{ov:6.1f})  深度 {od:.3f} m')
     print(f'夹爪尖 ({g["u"]:6.1f},{g["v"]:6.1f})  深度 {gn:.3f} m')
-    print(f'偏差   Δu {du_mm:+6.1f} mm  Δv {dv_mm:+6.1f} mm  |横向| {lat:5.1f} mm'
-          f'  →  {"对准" if ok else "未对准"}（阈值 {args.max_mm:.0f} mm）')
+    print(f'中心距 Δu {du_mm:+6.1f} mm  Δv {dv_mm:+6.1f} mm  |{lat:5.1f}| mm'
+          f'（长条物体看这个会偏大）')
+    print(f'指尖到物体最近处 {near_mm:5.1f} mm{"（指尖已在物体上方/内部）" if inside else ""}'
+          f'  →  {"对准" if (inside or near_mm <= args.max_mm) else "未对准"}'
+          f'（判据：指尖在物体上或 ≤{args.max_mm:.0f} mm）')
+    ok = bool(inside or near_mm <= args.max_mm)
     if args.save:
         print(f'叠加图 {args.save}')
 
