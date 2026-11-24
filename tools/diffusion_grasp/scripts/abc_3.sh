@@ -5,6 +5,12 @@
 set -u
 cd "$(dirname "$0")/.."
 
+# 第 7 维（物体高度）固定成本物体的真值，排除"自动测高不准"这个干扰，
+# 这一轮只回答一个问题：模型会不会用"高度"这个通道。
+#   H_MM=12 ./scripts/abc_3.sh        # 软管约 12 mm
+#   H_MM=30 ./scripts/abc_3.sh        # 30 mm 方块
+H_MM="${H_MM:-12}"
+
 for i in 1 2 3; do
   case $i in
     1) side="左";; 2) side="中";; 3) side="右";;
@@ -18,10 +24,11 @@ for i in 1 2 3; do
   echo "--- 看一眼摆位（相机横向 x）"
   python3 scripts/scene_bg.py --objects --tier 2>&1 | tail -2
 
-  echo "--- 开跑（要闭爪时按回车；最后问'起来了吗'请如实答 y/n）"
+  echo "--- 开跑（喂给模型的高度固定为 ${H_MM} mm；要闭爪时按回车；最后问'起来了吗'请如实答 y/n）"
   python3 scripts/run_v2.py --policy remote --object any_new_object --skip-detect \
     --no-close-fix --no-path-fix --no-servo --steps 60 --chunk 2 --blend 4 \
-    --tip-height-log 2>&1 | tee -a "data/validation/abc3_$(date +%Y%m%d).log" \
+    --tip-height-log --object-height-mm "$H_MM" \
+    2>&1 | tee -a "data/validation/abc3_$(date +%Y%m%d).log" \
     | grep -E "物体高度|要闭爪|指尖高度（真正|闭爪 →|抬升后 ID1|结果 \{"
 
   echo "--- 本集结束，按回车进入下一集"
