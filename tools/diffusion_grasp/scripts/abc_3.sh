@@ -25,11 +25,12 @@ for i in 1 2 3; do
   python3 scripts/scene_bg.py --objects --tier 2>&1 | tail -2
 
   echo "--- 开跑（喂给模型的高度固定为 ${H_MM} mm；要闭爪时按回车；最后问'起来了吗'请如实答 y/n）"
+  # 不做 grep：过滤会把 "回车=执行 a=之后全自动 c=闭爪 q=停" 这类交互提示一起吞掉，
+  # 看起来就像卡住不动（2026-11-24 用户反馈）。全部输出直给终端，同时存日志。
+  LOG="data/validation/abc3_$(date +%Y%m%d).log"
   python3 scripts/run_v2.py --policy remote --object any_new_object --skip-detect \
     --no-close-fix --no-path-fix --no-servo --steps 60 --chunk 2 --blend 4 \
-    --tip-height-log --object-height-mm "$H_MM" \
-    2>&1 | tee -a "data/validation/abc3_$(date +%Y%m%d).log" \
-    | grep -E "物体高度|要闭爪|指尖高度（真正|闭爪 →|抬升后 ID1|结果 \{"
+    --tip-height-log --object-height-mm "$H_MM" 2>&1 | tee -a "$LOG"
 
   echo "--- 本集结束，按回车进入下一集"
   read -r _
