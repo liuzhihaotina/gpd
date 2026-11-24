@@ -279,3 +279,46 @@ scp -P <新端口> $SRC\sla_code.tar.gz $SRC\sla_data.tar.gz $SRC\sla_ckpt_ours6
 可能原因：训练里这一维是类别常量（软管类不在训练集，靠插值），模型没学到"高度→停深"的映射。
 
 下一步：A/B（切回 ours6 跑同样 3 集），确认下探深度是否本来就一样。
+
+---
+
+## 九、启用 SLA 空间对齐：显存与依赖（2026-11-24 21:50）
+
+### 结论：显存够，但缺一个依赖
+
+```text
+batch 4 + 对齐：显存峰值 31.1 / 32.6 GB（40 步无 OOM）
+batch 8   不行（现在不带对齐就已 30.1 GB）
+```
+
+### 缺的依赖：DINOv2 骨干权重
+
+```text
+OmniVGGT（4.87 GB，HF Livioni/OmniVGGT）已下载到位
+但它初始化时还要 torch.hub 拉 dinov2_vitl14_reg4（1.13 GB，dl.fbaipublicfiles.com）
+实测速率 ~200 KB/s → 约 1.5 小时
+没有它，教师模型起不来 → 对齐损失不生效（训练照跑，但等于没开）
+```
+
+### 已确认的配置
+
+```text
+ALIGN-PRINT enabled=True teacher=/root/autodl-tmp/sla/checkpoints/component/omnivggt batch=4
+align_loss_coeff 0.5, vla_layers_align 12, target omnivggt
+```
+
+### 待办（DINOv2 下完后）
+
+```text
+1. 10 步验证：步时应从 0.45 → 1.5+ s/it（教师前向），loss 出现对齐项
+2. 通过 → 从 ours6/24999 续训到 30000（ours10，5k 步，预计 2–3 小时）
+3. 离线：51 集 + 新物体 5 集，对比 ours6（11.6/13.2、38/62）
+4. 真机 3 集
+```
+
+### 当前状态
+
+```text
+生产服务已切回 ours6/24999（ours10 未完成，不启用）
+模型：ours9（7 维）已证明无收益，留档不部署
+```
