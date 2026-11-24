@@ -282,43 +282,45 @@ scp -P <新端口> $SRC\sla_code.tar.gz $SRC\sla_data.tar.gz $SRC\sla_ckpt_ours6
 
 ---
 
-## 九、启用 SLA 空间对齐：显存与依赖（2026-11-24 21:50）
+## 九、SLA 空间对齐：终于真的开起来了（2026-11-24 晚）
 
-### 结论：显存够，但缺一个依赖
+### 四个坑（都踩过）
 
 ```text
-batch 4 + 对齐：显存峰值 31.1 / 32.6 GB（40 步无 OOM）
-batch 8   不行（现在不带对齐就已 30.1 GB）
+坑 1  对齐训练入口不是 scripts/train.py，而是 scripts/train_align.py
+      train.py 完全不读 align_enabled → 日志里 loss 没有 align 项，白跑
+坑 2  不能从无对齐的 ckpt 续训：新模型多 align_projector → orbax 参数树不匹配
+      → 只能从 SLA_base 全新训
+坑 3  OmniVGGT 权重（4.87 GB）不在 haofuly/SLA_base，在 HF Livioni/OmniVGGT
+坑 4  OmniVGGT 构造时要 dinov2 骨干；代码先找仓库内相对路径
+      checkpoints/dinov2/dinov2_vitl14_reg4_pretrain.pth
+      → 放一个空 dict 即可（后续 OmniVGGT.safetensors 覆盖全部骨干参数，
+        cls_token 逐位一致已验证），省掉 1.13 GB 慢速下载
 ```
 
-### 缺的依赖：DINOv2 骨干权重
+### 正在跑的训练（align10k）
 
 ```text
-OmniVGGT（4.87 GB，HF Livioni/OmniVGGT）已下载到位
-但它初始化时还要 torch.hub 拉 dinov2_vitl14_reg4（1.13 GB，dl.fbaipublicfiles.com）
-实测速率 ~200 KB/s → 约 1.5 小时
-没有它，教师模型起不来 → 对齐损失不生效（训练照跑，但等于没开）
+从 SLA_base 全新训 10k 步，batch 4，对齐系数 0.5，vla_layers_align 12
+速度 0.91 s/step（1.1 it/s），显存 22 GB（不带对齐 batch 8 要 30.1 GB）
+align_loss 0.0314（step200）→ 0.0184（step1400），action_loss 0.0124
+日志 /root/autodl-tmp/sla/logs/train_align10k.log
+ETA 01:30 左右
 ```
 
-### 已确认的配置
+### 自动化（无需人守）
 
 ```text
-ALIGN-PRINT enabled=True teacher=/root/autodl-tmp/sla/checkpoints/component/omnivggt batch=4
-align_loss_coeff 0.5, vla_layers_align 12, target omnivggt
+/root/autodl-tmp/sla/auto_eval_align.sh
+  轮询到 Step 9999 → 停服务 → 离线评测 51 集 + 新物体 5 集
+  → 写 /root/autodl-tmp/sla/logs/auto_align_result.md
+  → 服务切回 ours6（align10k 未真机验证，不当生产）
 ```
 
-### 待办（DINOv2 下完后）
+### 口径说明
 
 ```text
-1. 10 步验证：步时应从 0.45 → 1.5+ s/it（教师前向），loss 出现对齐项
-2. 通过 → 从 ours6/24999 续训到 30000（ours10，5k 步，预计 2–3 小时）
-3. 离线：51 集 + 新物体 5 集，对比 ours6（11.6/13.2、38/62）
-4. 真机 3 集
-```
-
-### 当前状态
-
-```text
-生产服务已切回 ours6/24999（ours10 未完成，不启用）
-模型：ours9（7 维）已证明无收益，留档不部署
+align10k = 基座 10k 步 + 对齐；ours6 = 基座 25k 步 + 无对齐
+步数不同 → 只看趋势，不能直接判优劣
+严格 A/B 还需一条 10k 步、不开对齐的基线（暂无）
 ```
