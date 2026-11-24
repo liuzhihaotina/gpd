@@ -324,3 +324,37 @@ align10k = 基座 10k 步 + 对齐；ours6 = 基座 25k 步 + 无对齐
 步数不同 → 只看趋势，不能直接判优劣
 严格 A/B 还需一条 10k 步、不开对齐的基线（暂无）
 ```
+
+### align10k 结果（2026-11-25 06:20）
+
+跑完 10k 步（0.91 s/step，2h32m，align_loss 0.0314→0.0093）。
+
+```text
+评测集 51 集（干净集，--all）
+              per-step                net
+              ID4   ID5   ID1        ID4   ID5
+align10k     14.5  15.3  20.2        58.5  64.5   ← 基座 + 10k 步 + 对齐
+ours6        11.6  13.2  10.7        38    62     ← 基座 + 25k 步，无对齐（生产）
+```
+
+新物体 5 集：align10k per-step ID4 17.4 / ID5 14.4（ours6 14.2 / 10.9）。
+
+**结论：10k 步的对齐模型全面不如 25k 步的 ours6，但步数不同，不能判优
+劣。** 严格 A/B 需要步数对齐：要么把 align 续到 25k（再 3.8 h），要么训
+一条 10k 步不开对齐的基线（3.4 h）。
+
+### 两个评测脚本的坑（重要）
+
+```text
+/root/sla/eval_ours.py                    → 只评 23 集，且 eval_newobj 报 KeyError start_u
+/root/autodl-tmp/sla/dg/eval_ours.py      → 正确：--all 评 51 集，含新物体集
+以后一律用后者，别用前者。
+```
+
+### 自动化脚本的 bug（已修）
+
+```text
+auto_eval_align.sh 原来 grep "Step 9999"，但训练日志每 100 步才打一行，
+永远匹配不到 → 训练其实 06:13 就跑完了，脚本还在干等。
+改成检测 checkpoint 目录 align10k/9999 存在。
+```
