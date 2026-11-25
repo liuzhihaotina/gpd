@@ -81,7 +81,8 @@ def stats(values: np.ndarray) -> dict:
 
 def write_episode(out: Path, idx: int, offset: int, frames: list[Path], states: list[list[float]],
                   actions: list[list[float]], fps: int, prompt: str,
-                  frames_high: list[Path] | None = None) -> dict:
+                  frames_high: list[Path] | None = None,
+                  frames_depth: list[Path] | None = None) -> dict:
     chunk = idx // 1000
     data_dir = out / 'data' / f'chunk-{chunk:03d}'
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -99,6 +100,7 @@ def write_episode(out: Path, idx: int, offset: int, frames: list[Path], states: 
 
     imgs = [np.asarray(imageio.imread(p)) for p in frames]
     hi = [np.asarray(imageio.imread(p)) for p in (frames_high or frames)]
+    dep = [np.asarray(imageio.imread(p)) for p in frames_depth] if frames_depth else []
 
     def _fit(a, hw):
         if a.shape[:2] == hw:
@@ -116,6 +118,9 @@ def write_episode(out: Path, idx: int, offset: int, frames: list[Path], states: 
                 # upscaled wrist image, so cam_high has ONE meaning (third-person view).
                 # single_arm_policy then sets image_mask=False for a blank slot.
                 src = [np.zeros((HIGH_HW[0], HIGH_HW[1], 3), np.uint8)] * len(imgs)
+        elif cam == 'cam_right_wrist':
+            # 有深度就用深度编码图占这个重复槽（模型没有槽位语义，见 pi0 embed_prefix）
+            src = dep if len(dep) == len(imgs) else imgs
         else:
             src = imgs
         imageio.mimsave(vdir / f'episode_{idx:06d}.mp4', src, fps=fps, codec='libx264',
@@ -187,6 +192,12 @@ def write_split(args, out, rows, tag, prompt):
         has_ext = len(frames_high) == len(steps)
         if not has_ext:
             frames_high = []          # no third-person view: cam_high will be written black
+        # 深度槽（计划 B）：--save-ext 时每步还会存 NN_depth_rgb.png；整集齐全才用，
+        # 否则退回腕部图（保持老数据集行为一致，不制造半黑半有）
+        frames_depth = [ep / 'frames' / f"{Path(s['frame']).stem}_depth_rgb.png" for s in steps]
+        has_depth = all(f.exists() for f in frames_depth)
+        if not has_depth:
+            frames_depth = []
         obj_h = HEIGHTS.get(r.get('object') or '', HEIGHT_DEFAULT)
         if r.get('object') not in HEIGHTS:
             print(f'   !! {r["id"]} 物体 {r.get("object")} 不在高度表，用 {HEIGHT_DEFAULT} mm 兜底',
@@ -195,7 +206,7 @@ def write_split(args, out, rows, tag, prompt):
         actions = [action_from({k: s['axes'][k] + s['delta'][k] for k in s['axes']})
                    for s in steps]
         info = write_episode(out, idx, offset, frames, states, actions, args.fps, prompt,
-                             frames_high=frames_high)
+                             frames_high=frames_high, frames_depth=frames_depth)
         offset += info['length']
         episodes.append(info)
         if idx % 25 == 0:

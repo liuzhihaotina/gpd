@@ -181,7 +181,8 @@ def open_remote(host, port, timeout_s=15.0):
 EXT_TMP = Path('/tmp/dg_ext.jpg')
 
 
-def grab_ext(path: Path | None = None, attempts: int = 2) -> Path | None:
+def grab_ext(path: Path | None = None, attempts: int = 2,
+             depth_target: Path | None = None) -> Path | None:
     """One D435i frame via scripts/ext_cam.py, retried once.
 
     A miss used to leave a hole in the middle of an episode, which made to_lerobot fall back
@@ -194,8 +195,10 @@ def grab_ext(path: Path | None = None, attempts: int = 2) -> Path | None:
                FASTDDS_BUILTIN_TRANSPORTS='UDPv4')
     for _ in range(max(1, attempts)):
         try:
-            r = subprocess.run([sys.executable, str(HERE / 'ext_cam.py'), '--out', str(out)],
-                               capture_output=True, text=True, timeout=12, env=env)
+            cmd = [sys.executable, str(HERE / 'ext_cam.py'), '--out', str(out)]
+            if depth_target is not None:
+                cmd += ['--depth', str(depth_target)]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=20, env=env)
             if r.returncode == 0 and out.exists():
                 return out
         except Exception:                               # noqa: BLE001
@@ -970,6 +973,9 @@ def main():
     ap.add_argument('--ext-policy', choices=('wrist', 'auto', 'off'), default='wrist',
                     help='what to feed as cam_high at inference: wrist = same as before (ours3), '
                          'auto = D435i frame if available else a black slot (ours4+), off = wrist')
+    ap.add_argument('--depth-slot', choices=('wrist', 'depth', 'auto'), default='wrist',
+                    help='第三个图像槽喂什么：wrist=腕部图复制（老模型），depth=D435i 深度编码图，'
+                         'auto=有深度就用深度。只有用深度训过的模型才该选 depth')
     ap.add_argument('--save-ext', action='store_true',
                     help='also store one D435i frame per snapshot (frames/NNN_ext.jpg); the '
                          'third-person view goes into cam_high when the dataset is converted')
@@ -1068,6 +1074,7 @@ def main():
         print(f'DAgger 记录：{dag.dir}')
 
     auto, outcome, still, depth_stalls = False, 'max_steps', 0, 0
+    last_depth = None
     result_id1, close_info, close_axes = None, None, None
     def _dump_on_crash(exc_type, exc, tb):
         try:
@@ -1268,7 +1275,9 @@ def main():
             if want_ext:
                 ext_target = (run_dir / 'frames' / f'{step:02d}_ext.jpg'
                               if args.save_ext else EXT_TMP)
-                ext = grab_ext(ext_target)
+                depth_target = (run_dir / 'frames' / f'{step:02d}_depth.npz'
+                                if args.save_ext else None)
+                ext = grab_ext(ext_target, depth_target=depth_target)
                 if ext is None and args.ext_policy == 'auto':
                     print('    !! 这一集没有外部视角（cam_high 是黑槽）：结果与带 D435i 的集不可比',
                           flush=True)
@@ -1280,6 +1289,12 @@ def main():
                           flush=True)
                 elif ext is not None:
                     last_ext = ext
+                if depth_target is not None and Path(depth_target).exists():
+                    enc_png = Path(str(depth_target).replace('.npz', '_rgb.png'))
+                    if enc_png.exists():
+                        from PIL import Image as _Im
+                        depth_rgb = np.asarray(_Im.open(enc_png).convert('RGB'))
+                        last_depth = depth_rgb
             if dag:
                 dag.snap(frame, axes, f'step{step}', ext_path=ext, ext_reused=ext_reused)
             if args.policy == 'local':
@@ -1296,10 +1311,15 @@ def main():
                     high_rgb = np.zeros((480, 848, 3), np.uint8)   # trained as "missing slot"
                 else:
                     high_rgb = wrist_rgb
+                slot3 = wrist_rgb
+                if args.depth_slot == 'depth':
+                    slot3 = last_depth if last_depth is not None else wrist_rgb
+                elif args.depth_slot == 'auto' and last_depth is not None:
+                    slot3 = last_depth
                 obs = {
                     'images': {'cam_high': high_rgb,
                                'cam_left_wrist': wrist_rgb,
-                               'cam_right_wrist': wrist_rgb},
+                               'cam_right_wrist': slot3},
                     'joint_state': np.array([float(axes[k]) / 1000.0 for k in REMOTE_ORDER]
                                             + [float(obj_h_mm) / 100.0], np.float32),
                     'prompt': args.prompt,
