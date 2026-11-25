@@ -14,6 +14,9 @@ PORT=14354
 GROUP="${3:-$([ "$CONFIG" = train_ours_ft ] && echo train_ours_ft || echo train_ours)}"
 CKPT=/root/autodl-tmp/sla/ckpt/$GROUP/$TAG
 LOG=/root/autodl-tmp/sla/logs/serve_${TAG//\//_}.log
+# 对齐 ckpt 带 align_projector，必须用 SLA_ALIGN=1 重建同结构 policy，否则加载报树不匹配
+ALIGN_ENV=""
+case "$CKPT" in *align*) ALIGN_ENV="SLA_ALIGN=1";; esac
 
 echo "== 检查 $CKPT"
 if ! ssh -p "$PORT" "$HOST" "test -f $CKPT/_CHECKPOINT_METADATA && echo 存档 OK"; then
@@ -28,9 +31,15 @@ ssh -p "$PORT" "$HOST" '
 '
 
 echo "== 启动 $TAG"
-ssh -p "$PORT" "$HOST" "cd /root/sla/SLA && setsid nohup env PYTHONPATH=src:/root/sla/SLA/packages/openpi-client/src \
+ssh -p "$PORT" "$HOST" "cd /root/sla/SLA && setsid nohup env $ALIGN_ENV PYTHONPATH=src:/root/sla/SLA/packages/openpi-client/src \
   /root/autodl-tmp/sla/venv/bin/python scripts/serve_policy.py --port 8000 policy:checkpoint \
   --policy.config=$CONFIG --policy.dir=$CKPT > $LOG 2>&1 < /dev/null & sleep 6; echo    launched"
+
+# RESOLVED: 以远端实际运行的进程为准，别信旧文件
+RUNNING=$(ssh -p "$PORT" "$HOST" 'pgrep -af "[s]erve_policy.py" | grep -o "policy.dir=[^ ]*" | head -1 | cut -d= -f2')
+[ -n "${RUNNING:-}" ] && CKPT="$RUNNING"
+mkdir -p data; printf "%s\t%s\t%s\n" "${CKPT#/root/autodl-tmp/sla/ckpt/}" "actual" "$(date +%Y-%m-%d\ %H:%M)" > data/served_model.txt
+echo "   实际加载：$CKPT"
 
 echo "== 等服务就绪（最多 240 s）"
 for i in $(seq 1 48); do
