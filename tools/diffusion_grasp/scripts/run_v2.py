@@ -1052,6 +1052,17 @@ def main():
         t0 = time.time()
         remote = open_remote(host, port)
         print(f'远程策略 {args.server}（连接 {time.time() - t0:.2f}s）')
+        # 预热：第一次推理带着 XLA 编译，形状对不上时会花 20-30 s（2026-11-25 实测 26.7 s）。
+        # 先用同形状的黑图跑一遍，把这笔一次性开销放在正式动作之前。
+        try:
+            _w = time.time()
+            remote.infer({'images': {'cam_high': np.zeros((480, 848, 3), np.uint8),
+                                     'cam_left_wrist': np.zeros((400, 640, 3), np.uint8),
+                                     'cam_right_wrist': np.zeros((400, 640, 3), np.uint8)},
+                          'joint_state': np.zeros(6, np.float32), 'prompt': 'warmup'})
+            print(f'   预热完成 {time.time() - _w:.1f}s')
+        except Exception as exc:                      # noqa: BLE001
+            print(f'   预热失败（不影响后续）：{type(exc).__name__}')
         # Which checkpoint is this? serve_ours4.sh writes data/served_model.txt; the server's
         # /health does not expose it, and result.json used to say model=None for every remote
         # run, which made cross-version comparison impossible.
