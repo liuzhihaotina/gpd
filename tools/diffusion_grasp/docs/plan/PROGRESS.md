@@ -383,3 +383,18 @@ net ID4 恶化 +26.6；只有 net ID5 略好 2 pulse。对齐路线结案。**
 
 原因推测：论文里对齐带来的增益来自 171 万集持续预训练；我们只在 577 集上
 后训练 25k 步，教师信号没有足够的动作数据去"落地"成空间推理。
+
+### 2026-11-25 关机交接（服务器 /root/autodl-tmp/HANDOVER_20261125.md）
+
+```text
+新补备份（pack/，共 1.03 GB）
+  sla_code_delta_20261125.tar.gz        7.2K  websocket 补丁 + train.py + 空 dinov2 pth
+  sla_logs_20261125.tar.gz              610K  90 个日志
+  sla_eval_newobj_20261125.tar.gz       730K  新物体评测 5 集
+  sla_lerobot_datasets_20261125.tar.gz  1.0G  ours_lerobot / ours_lerobot7
+建议不备：align10k(18G，否决) / ours9(8.9G，否决) / OmniVGGT(4.6G，HF 可下)
+          / SLA_base(12G，HF 可下) / venv(9.1G，pip-freeze 可重建)
+可清理 32G：11-03 旧包 4.5G + caches 1G + align10k/ours9 27G
+```
+
+数据采集改为纯人工 → 深度路线停在第 0 步（代码已提交，数据 0 集）。
