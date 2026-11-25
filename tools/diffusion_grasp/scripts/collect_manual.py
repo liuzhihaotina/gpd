@@ -99,10 +99,26 @@ def flex_ik(x, y, z, pitch, window=30, step=1.0):
     return None, None
 
 
+def read_id1(ch, tries=3, wait=0.3):
+    """ID1 with retries. The bus goes silent now and then (missing_axis) and `state`
+    then comes back without axes; 2026-11-25 23:31 that None crashed the collector
+    exactly at the close command, losing an otherwise good episode."""
+    for _ in range(max(1, tries)):
+        reply = ch.call({'cmd': 'state'})
+        axes = (reply or {}).get('axes') if isinstance(reply, dict) else None
+        if axes and axes.get('1') is not None:
+            return int(axes['1'])
+        time.sleep(wait)
+    return None
+
+
 def close_until_stop(ch, limit=CLOSE_MAX):
     """Close in 50-pulse steps up to ``limit``; stop when a step advances < 10 or ends far
-    short of its target. Returns the read-back ID1."""
-    now = ch.call({'cmd': 'state'})['axes']['1']
+    short of its target. Returns the read-back ID1 (None when the bus stays silent)."""
+    now = read_id1(ch)
+    if now is None:
+        print('    !! 总线静默（读不到 ID1），闭爪中止；本集不会记录闭爪', flush=True)
+        return None
     for _ in range(16):
         target = min(limit, now + 50)
         if target <= now:
