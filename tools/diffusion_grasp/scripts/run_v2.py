@@ -161,11 +161,15 @@ class _Tee:
         return False
 
 
-def open_remote(host, port, timeout_s=15.0):
+def open_remote(host, port, timeout_s=120.0):
     """Open the policy websocket and give the socket a timeout.
 
     With keepalive disabled a dead tunnel would block forever inside recv(); a socket timeout
     turns that into an exception our retry loop can handle.
+
+    2026-11-25: this used to be 15 s. Real inferences take 17-30 s on the 5090 (more when the
+    server is busy), so every slow step tripped the timeout and the run printed
+    "推理连接中断" while the server had actually answered. 120 s only fires on a dead tunnel.
     """
     sys.path.insert(0, str(ROOT / '.pydeps'))
     sys.path.insert(0, str(ROOT / 'sla_integration'))

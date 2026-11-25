@@ -34,6 +34,9 @@ class WebsocketClientPolicy(_base_policy.BasePolicy):
                 conn = websockets.sync.client.connect(
                     self._uri, compression=None, max_size=None, additional_headers=headers,
                     open_timeout=10,
+                    # 服务端一次推理 17-30 s 会阻塞事件循环；客户端默认 20 s 心跳同样会
+                    # 判定超时并断开（表现为 ConnectionClosedError: no close frame）
+                    ping_interval=None, close_timeout=10,
                 )
                 metadata = msgpack_numpy.unpackb(conn.recv())
                 return conn, metadata
