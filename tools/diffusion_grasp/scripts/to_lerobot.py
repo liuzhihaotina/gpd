@@ -63,8 +63,13 @@ def action_from(axes: dict) -> list[float]:
     return [float(axes[k]) / 1000.0 for k in ORDER]
 
 
+STATE_DIM = 7          # 由 --state-dim 覆盖（main 里设置）
+
+
 def state_from(axes: dict, obj_height_mm: float = None) -> list[float]:
     """6 维关节 + 第 7 维物体高度（mm/100）。"""
+    if STATE_DIM <= 6:
+        return action_from(axes)
     h = HEIGHT_DEFAULT if obj_height_mm is None else obj_height_mm
     return action_from(axes) + [float(h) / 100.0]
 
@@ -88,7 +93,7 @@ def write_episode(out: Path, idx: int, offset: int, frames: list[Path], states: 
     data_dir.mkdir(parents=True, exist_ok=True)
     n = len(frames)
     table = pa.table({
-        'observation.state': pa.array(states, type=pa.list_(pa.float32(), len(ORDER) + 1)),
+        'observation.state': pa.array(states, type=pa.list_(pa.float32(), len(states[0]))),
         'action': pa.array(actions, type=pa.list_(pa.float32(), len(ORDER))),
         'timestamp': pa.array([i / fps for i in range(n)], type=pa.float32()),
         'frame_index': pa.array(list(range(n)), type=pa.int64()),
@@ -120,7 +125,13 @@ def write_episode(out: Path, idx: int, offset: int, frames: list[Path], states: 
                 src = [np.zeros((HIGH_HW[0], HIGH_HW[1], 3), np.uint8)] * len(imgs)
         elif cam == 'cam_right_wrist':
             # 有深度就用深度编码图占这个重复槽（模型没有槽位语义，见 pi0 embed_prefix）
-            src = dep if len(dep) == len(imgs) else imgs
+            # 尺寸对齐腕部帧：info.json 里 cam_right_wrist 声明的是腕部尺寸，
+            # 深度图是 848x480，直接写进去会让元数据与视频不一致
+            if len(dep) == len(imgs):
+                hw = (imgs[0].shape[0], imgs[0].shape[1])
+                src = [_fit(a, hw) for a in dep]
+            else:
+                src = imgs
         else:
             src = imgs
         imageio.mimsave(vdir / f'episode_{idx:06d}.mp4', src, fps=fps, codec='libx264',
@@ -137,6 +148,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', type=Path, required=True, help='episodes dir with index.csv')
     ap.add_argument('--out', type=Path, required=True)
+    ap.add_argument('--state-dim', type=int, choices=(6, 7), default=7,
+                    help='6 = 只关节（ours6 那一代），7 = 关节 + 物体高度（ours9 那一代）')
     ap.add_argument('--fps', type=int, default=30)
     ap.add_argument('--prompt', default=None)
     ap.add_argument('--limit', type=int)
@@ -145,6 +158,8 @@ def main():
                     help='file with one episode id per line: those go to --holdout-out, not to --out')
     ap.add_argument('--holdout-out', type=Path, help='write the held-out episodes here (for eval_ours)')
     args = ap.parse_args()
+    global STATE_DIM
+    STATE_DIM = args.state_dim
 
     prompt = args.prompt or TASK
     rows = list(csv.DictReader(open(args.data / 'index.csv')))
@@ -178,7 +193,7 @@ def main():
 
 def write_split(args, out, rows, tag, prompt):
     """Write one LeRobot dataset (train or holdout) for the given rows."""
-    episodes, offset = [], 0
+    episodes, offset, depth_episodes = [], 0, 0
     for idx, r in enumerate(rows):
         ep = args.data / r['id']
         steps = [json.loads(l) for l in open(ep / 'steps.jsonl') if l.strip()]
@@ -198,6 +213,8 @@ def write_split(args, out, rows, tag, prompt):
         has_depth = all(f.exists() for f in frames_depth)
         if not has_depth:
             frames_depth = []
+        else:
+            depth_episodes += 1
         obj_h = HEIGHTS.get(r.get('object') or '', HEIGHT_DEFAULT)
         if r.get('object') not in HEIGHTS:
             print(f'   !! {r["id"]} 物体 {r.get("object")} 不在高度表，用 {HEIGHT_DEFAULT} mm 兜底',
@@ -209,6 +226,8 @@ def write_split(args, out, rows, tag, prompt):
                              frames_high=frames_high, frames_depth=frames_depth)
         offset += info['length']
         episodes.append(info)
+    if depth_episodes:
+        print(f'   {tag}: {depth_episodes} 集带深度（写进 cam_right_wrist 槽）', flush=True)
         if idx % 25 == 0:
             print(f'[{tag} {idx}/{len(rows)}] {r["id"]} frames {info["length"]}', flush=True)
 
@@ -237,8 +256,8 @@ def write_split(args, out, rows, tag, prompt):
         'video_path': 'videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4',
         'features': {
             'action': {'dtype': 'float32', 'shape': [len(ORDER)], 'names': FEATURE_NAMES},
-            'observation.state': {'dtype': 'float32', 'shape': [len(ORDER) + 1],
-                                  'names': FEATURE_NAMES + ['object.height_hm']},
+            'observation.state': {'dtype': 'float32', 'shape': [STATE_DIM],
+                                  'names': FEATURE_NAMES + (['object.height_hm'] if STATE_DIM > 6 else [])},
             'observation.images.cam_high': {'dtype': 'video', 'shape': [HIGH_HW[0], HIGH_HW[1], 3],
                                             'names': ['height', 'width', 'channels']},
             'observation.images.cam_left_wrist': {'dtype': 'video', 'shape': [400, 640, 3],
