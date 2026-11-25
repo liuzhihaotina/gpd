@@ -276,7 +276,8 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
                         print('  !! 闭爪结果读不到'); break
                     print(f'  ID1 {cur["1"]} → {got}（目标 {want}）', flush=True)
                     if got > cur['1'] + 10:          # closed further: this is now the grip
-                        closed_axes, closed_id1 = dict(read_axes(ch)[0]), got
+                        _ax, _ = read_axes(ch)            # 总线静默时是 (None, None)
+                        closed_axes, closed_id1 = (dict(_ax) if _ax else None), got
                     elif got < 300:                  # opened wide: nothing held any more
                         closed_axes = None
                     cur['1'] = got
@@ -313,7 +314,10 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
                     got = E.reply_id1(ch, ch.call({'cmd': 'open', 'to': target, 'tolerance': 40}))
                 else:
                     got = close_until_stop(ch)
-                closed_axes, closed_id1 = dict(read_axes(ch)[0]), got
+                _ax, _ = read_axes(ch)                    # 总线静默时是 (None, None)
+                closed_axes, closed_id1 = (dict(_ax) if _ax else None), got
+                if got is None:
+                    print('  !! 闭爪结果没读到（总线静默），本步只存帧', flush=True)
                 print(f'  闭爪 → ID1={got}')
                 after_move('after_close')
             elif tok == 'o':
