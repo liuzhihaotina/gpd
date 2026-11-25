@@ -397,6 +397,8 @@ def main():
     ap.add_argument('--n', type=int, default=10, help='stop after this many successful episodes')
     ap.add_argument('--open-to', type=int, default=180)
     ap.add_argument('--detector', choices=('cloud', 'local'), default='cloud')
+    ap.add_argument('--save-ext', action='store_true',
+                    help='每个快照同时存 D435i 外视角 + 对齐深度（cam_high 与计划 B 的深度槽都要）')
     args = ap.parse_args()
     law = json.loads(E.LAW.read_text()) if E.LAW.exists() else None
     session = COLLECT / time.strftime('%Y%m%d')
@@ -416,7 +418,7 @@ def main():
                 'schema': 'episode_v2', 'kind': 'manual', 'prompt': args.prompt, 'object': args.object,
                 'background': args.background, 'lighting': args.lighting, 'started': stamp,
                 'law_fitted_at': (law or {}).get('fitted_at')}, ensure_ascii=False, indent=1))
-            rec = E.Recorder(ep)
+            rec = E.Recorder(ep, save_ext=getattr(args, 'save_ext', False))
             result, home_ok = {'outcome': 'q'}, False
             try:
                 with DetectorChannel(detector, args.prompt or '', ep) as ch:

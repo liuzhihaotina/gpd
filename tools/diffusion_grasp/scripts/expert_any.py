@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -363,17 +364,38 @@ class Recorder:
     snapshots into training transitions: home -> hover -> closing height -> each
     probe -> after close -> after lift."""
 
-    def __init__(self, run_dir):
+    def __init__(self, run_dir, save_ext: bool = False):
         self.file = (run_dir / 'steps.jsonl').open('a')
+        self.run_dir = run_dir
+        self.save_ext = save_ext
 
     def snap(self, ch, tag, f=None):
         f = f or ch.call({'cmd': 'features'})
         axes, _ = read_axes(ch)
         if axes is None or ch.last_frame is None:
             return
+        ext_name = None
+        if self.save_ext:
+            # 每个快照同时存 D435i 外视角 + 对齐深度（深度供计划 B 用；手动采集原来只有腕部图）
+            stem = Path(ch.last_frame).stem
+            out = self.run_dir / 'frames' / f'{stem}_ext.jpg'
+            dep = self.run_dir / 'frames' / f'{stem}_depth.npz'
+            env = dict(os.environ, ROS_DOMAIN_ID=os.environ.get('ROS_DOMAIN_ID', '100'),
+                       FASTDDS_BUILTIN_TRANSPORTS='UDPv4')
+            try:
+                r = subprocess.run([sys.executable, str(Path(__file__).parent / 'ext_cam.py'),
+                                    '--out', str(out), '--depth', str(dep)],
+                                   capture_output=True, text=True, timeout=20, env=env)
+                if r.returncode == 0 and out.exists():
+                    ext_name = f'frames/{stem}_ext.jpg'
+            except Exception:                                     # noqa: BLE001
+                pass
         row = {'ts': time.strftime('%H:%M:%S'), 'kind': 'snapshot', 'tag': tag, 'axes': axes,
                **{k: f.get(k) for k in ('u', 'v', 'y_top', 'w', 'du', 'dv', 'score', 'box')},
                'status': f.get('status'), 'image': f'frames/{ch.last_frame}'}
+        if ext_name:
+            # build_dataset 认的是 image_ext（它再写成 data/episodes 里的 frame_ext）
+            row['image_ext'] = ext_name
         self.file.write(json.dumps(row, ensure_ascii=False) + '\n'); self.file.flush()
 
     def close(self):
