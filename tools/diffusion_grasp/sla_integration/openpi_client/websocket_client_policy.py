@@ -44,8 +44,35 @@ class WebsocketClientPolicy(_base_policy.BasePolicy):
                 logging.info("Still waiting for server...")
                 time.sleep(5)
 
+    @staticmethod
+    def _shrink(obs: Dict, max_w: int = 224) -> Dict:
+        """Downscale images before sending.
+
+        The policy resizes every view to 224x224 anyway, so full-resolution frames only
+        bloat the payload. 2026-11-25: a full-res request (848x480 + 2x400x640 = 2.7 MB)
+        stalled inside the ssh tunnel (large writes hang; small ones pass), which looked
+        exactly like a flaky server. Halving the width keeps ~4x the detail the model
+        actually consumes and makes the tunnel reliable.
+        """
+        import os as _os
+        import numpy as _np
+        from PIL import Image as _Im
+        max_w = int(_os.environ.get('REMOTE_MAX_W', max_w))
+        imgs = obs.get('images') or {}
+        out = {}
+        for k, v in imgs.items():
+            a = _np.asarray(v)
+            if a.ndim == 3 and a.shape[1] > max_w:
+                h = max(1, round(a.shape[0] * max_w / a.shape[1]))
+                a = _np.asarray(_Im.fromarray(a.astype(_np.uint8)).resize((max_w, h), _Im.BILINEAR))
+            out[k] = a
+        if out:
+            obs = dict(obs, images=out)
+        return obs
+
     @override
     def infer(self, obs: Dict) -> Dict:  # noqa: UP006
+        obs = self._shrink(obs)
         data = self._packer.pack(obs)
         self._ws.send(data)
         response = self._ws.recv()
