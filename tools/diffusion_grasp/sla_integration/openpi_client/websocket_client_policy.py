@@ -70,9 +70,37 @@ class WebsocketClientPolicy(_base_policy.BasePolicy):
             obs = dict(obs, images=out)
         return obs
 
+    @staticmethod
+    def _encode_jpeg(obs: Dict, quality: int = 85) -> Dict:
+        """Send images as JPEG bytes instead of raw arrays.
+
+        2026-11-25 measurement: server compute 0.1 s, but a 267 KB raw request took 6.5-7.4 s
+        over the cloud link (25-40 KB/s). At 224 px wide a q85 JPEG is ~10 KB per view, so the
+        whole request drops to ~30 KB and inference lands near the server time again.
+        The server decodes when it sees `images_jpeg` (websocket_policy_server.py).
+        """
+        import io as _io
+        import os as _os
+        from PIL import Image as _Im
+        q = int(_os.environ.get('REMOTE_JPEG_Q', quality))
+        if _os.environ.get('REMOTE_JPEG', '1') == '0':
+            return obs
+        imgs = obs.get('images')
+        if not imgs:
+            return obs
+        packed = {}
+        for k, v in imgs.items():
+            buf = _io.BytesIO()
+            _Im.fromarray(v.astype('uint8')).save(buf, format='JPEG', quality=q)
+            packed[k] = buf.getvalue()
+        out = dict(obs)
+        out.pop('images', None)
+        out['images_jpeg'] = packed
+        return out
+
     @override
     def infer(self, obs: Dict) -> Dict:  # noqa: UP006
-        obs = self._shrink(obs)
+        obs = self._encode_jpeg(self._shrink(obs))
         data = self._packer.pack(obs)
         self._ws.send(data)
         response = self._ws.recv()
