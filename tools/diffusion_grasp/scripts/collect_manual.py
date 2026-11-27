@@ -113,12 +113,19 @@ def read_id1(ch, tries=3, wait=0.3):
 
 
 def close_until_stop(ch, limit=CLOSE_MAX):
-    """Close in 50-pulse steps up to ``limit``; stop when a step advances < 10 or ends far
-    short of its target. Returns the read-back ID1 (None when the bus stays silent)."""
+    """Close in 50-pulse steps up to ``limit``.
+
+    Stops only after TWO consecutive sub-10-pulse steps, because one dead step is usually a
+    dropped servo command, not the object: 2026-11-27 05:06 the jaws sat at 488 for a whole
+    episode (`闭爪 488 → 488（目标 538）`) and the collector recorded an empty grasp as if the
+    jaws had hit something. On the first stall the same target is re-sent once before the
+    call is made. Returns the read-back ID1 (None when the bus stays silent).
+    """
     now = read_id1(ch)
     if now is None:
         print('    !! 总线静默（读不到 ID1），闭爪中止；本集不会记录闭爪', flush=True)
         return None
+    stalls = 0
     for _ in range(16):
         target = min(limit, now + 50)
         if target <= now:
@@ -128,7 +135,24 @@ def close_until_stop(ch, limit=CLOSE_MAX):
             return None
         print(f'    闭爪 {now} → {got}（目标 {target}）', flush=True)
         if got - now < 10:
-            return got                 # did not move: blocked by the object
+            stalls += 1
+            if stalls >= 2:
+                print('    连续两步没动，判定夹到物体', flush=True)
+                return got
+            print('    这一步没动（多半是舵机没执行），重发同一目标', flush=True)
+            got = E.reply_id1(ch, ch.call({'cmd': 'open', 'to': target, 'tolerance': 12}))
+            if got is None:
+                return None
+            print(f'    重发 → {got}（目标 {target}）', flush=True)
+            if got - now < 10:
+                stalls += 1
+                if stalls >= 2:
+                    print('    重发后仍没动，判定夹到物体', flush=True)
+                    return got
+            else:
+                stalls = 0
+        else:
+            stalls = 0
         now = got
     return now
 
