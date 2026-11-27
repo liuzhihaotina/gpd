@@ -427,7 +427,9 @@ def finish(ch, rec, closed_axes, args):
         if up:
             got = E.apply_to(ch, rec, up, rounds=6)
             if got:
-                print(f'松爪后竖直升起 +{dz * 1000:.0f} mm → z={K.fk(got)[2] * 1000:.0f} mm', flush=True)
+                _fk = K.fk(got)
+                z_txt = f'{_fk[2] * 1000:.0f} mm' if _fk else 'FK 算不出'
+                print(f'松爪后竖直升起 +{dz * 1000:.0f} mm → z={z_txt}', flush=True)
             return
     print('  （竖直升起的位形算不出，直接回 HOME）', flush=True)
 
@@ -473,7 +475,10 @@ def main():
                         try:
                             finish(ch, rec, result.get('closed_axes'), args)
                         except Exception as exc:      # never lose the episode because cleanup failed
+                            import traceback as _tb
                             print(f'  !! 收尾失败（本集照常保存）：{type(exc).__name__}: {exc}', flush=True)
+                            # 只报类型定位不到行号（2026-11-27 10:41 就吃了这个亏）
+                            print(''.join(_tb.format_exc().splitlines(True)[-6:]), flush=True)
                 rec.close()
                 print('回 HOME（reset_after_grasp.sh）', flush=True)
                 home_ok = subprocess.run(['bash', str(E.RESET)]).returncode == 0
