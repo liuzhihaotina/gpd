@@ -53,6 +53,10 @@ from pathlib import Path
 
 SOURCE = Path('/ws/tools/pure_vision_grasp/data/抓取红木块序列集合')
 ROOT = Path(__file__).resolve().parent.parent
+try:                                     # 每物体实测的空夹闭爪值（只有笔填了）
+    PROFILES = json.loads((ROOT / 'data' / 'object_profiles.json').read_text())
+except Exception:                        # noqa: BLE001
+    PROFILES = {}
 SOURCES = (('', SOURCE), ('collect/', ROOT / 'data/collect'))   # (source_path prefix, root)
 OUT = ROOT / 'data/episodes'
 EXCLUDED = ROOT / 'data/excluded.csv'
@@ -67,17 +71,22 @@ INDEX_FIELDS = ['id', 'source', 'object', 'background', 'lighting', 'start_u', '
                 'sequence_file', 'collected_at', 'source_path']
 
 
-def grip_kind(id1):
-    """Close-value bands from docs/HANDOVER_20261031.md (pure_vision_grasp)."""
+def grip_kind(id1, empty_id1=None):
+    """Grip verdict ONLY where a measured empty-clamp value exists.
+
+    The old version used fixed bands (503-508 flat, >=510 empty) taken from the 2026-10-31
+    gripper calibration. After the gripper/base changes those bands are simply wrong: the
+    2026-11-27 episodes close on a 30 mm block at 500-520 and 344 of 622 episodes were
+    labelled 'empty' although the operator watched every one of them being lifted.
+
+    Rule now: if the object carries a measured `empty_id1` (data/object_profiles.json, only
+    pen_10mm so far), compare against it; otherwise write 'n/a' instead of guessing.
+    """
     if id1 is None:
         return 'unknown'
-    if 503 <= id1 <= 508:
-        return 'flat'
-    if 494 <= id1 <= 500:
-        return 'edge'
-    if id1 >= 510:
-        return 'empty'
-    return 'other'
+    if empty_id1 is None:
+        return 'n/a'
+    return 'empty' if id1 >= int(empty_id1) else 'held'
 
 
 def read_json(path):
@@ -186,10 +195,11 @@ def build_episode(ep_dir, rel):
     net = {k: int(last['axes'][k]) - int(first['axes'][k]) for k in ARM}
     id1_closed = next(n for t, n in zip(transitions, next_id1) if t['close']) if closed else None
     lab_src = label.get('label_source') or ''
+    obj = meta.get('object') or 'red_block_30mm'
     row = {
         'id': f'{stamp}_{source}',
         'source': source,
-        'object': meta.get('object') or 'red_block_30mm',
+        'object': obj,
         'background': label.get('background') or meta.get('background') or '',
         'lighting': meta.get('lighting') or '',
         'start_u': None if first.get('u') is None else round(first['u'], 1),
@@ -198,7 +208,7 @@ def build_episode(ep_dir, rel):
         'n_transitions': len(transitions),
         **{f'net_id{k}': net[k] for k in ARM},
         'id1_closed': id1_closed,
-        'grip': grip_kind(id1_closed),
+        'grip': grip_kind(id1_closed, (PROFILES.get(obj) or {}).get('empty_id1')),
         'label_source': lab_src,
         'success': label.get('success') is True,
         'label_pending': 'pending' in lab_src,
