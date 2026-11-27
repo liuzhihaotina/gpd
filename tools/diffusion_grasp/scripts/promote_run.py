@@ -113,7 +113,10 @@ def main():
     (dest / 'frames').mkdir(parents=True)
     for s in steps:
         stem = Path(s['frame']).stem
-        for name in (s['frame'], f'{stem}_ext.jpg'):
+        # 深度编码图也要带上：深度模型评测时第三个槽必须和训练时一致，
+        # 只复制 wrist+ext 会让 EVAL_SLOT3=depth 无处可读（2026-11-28）
+        for name in (s['frame'], f'{stem}_ext.jpg',
+                     f'{stem}_depth_rgb.png', f'{stem}_depth_rgb.jpg'):
             src = run / 'frames' / name
             if src.exists():
                 shutil.copy2(src, dest / 'frames' / name)
