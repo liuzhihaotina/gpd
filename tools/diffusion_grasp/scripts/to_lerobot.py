@@ -153,6 +153,8 @@ def main():
     ap.add_argument('--fps', type=int, default=30)
     ap.add_argument('--prompt', default=None)
     ap.add_argument('--limit', type=int)
+    ap.add_argument('--ids-file', type=Path,
+                    help='只导出这些 id（每行一个，来自 index.csv 的 id 列）')
     ap.add_argument('--overwrite', action='store_true')
     ap.add_argument('--holdout', type=Path,
                     help='file with one episode id per line: those go to --holdout-out, not to --out')
@@ -182,6 +184,10 @@ def main():
         if path is not None:
             path.mkdir(parents=True, exist_ok=True)
 
+    if getattr(args, 'ids_file', None):
+        keep = {x.strip() for x in args.ids_file.read_text().split() if x.strip()}
+        rows = [r for r in rows if r['id'] in keep]
+        print(f'--ids-file: 只导出 {len(rows)} 集')
     train_rows = [r for r in rows if r['id'] not in held]
     out_dirs = [(args.out, train_rows, 'train')]
     if held:
