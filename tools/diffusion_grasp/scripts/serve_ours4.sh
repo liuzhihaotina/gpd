@@ -8,7 +8,7 @@ set -uo pipefail
 TAG="${1:-ours4/14999}"          # <exp>/<step>, e.g. ours4/14999 or ours3/9999
 CONFIG="${2:-train_ours}"        # config used at train time; ours7 (B') is train_ours_ft
 HOST=root@connect.bjb2.seetacloud.com
-PORT=14354
+PORT="${SSH_PORT:-11678}"        # 新实例 2026-11-28（旧 14354 已释放）
 # checkpoints are grouped by the config that produced them (train_ours vs train_ours_ft),
 # so the group must follow the config or the path silently points at the wrong tree.
 GROUP="${3:-$([ "$CONFIG" = train_ours_ft ] && echo train_ours_ft || echo train_ours)}"
@@ -25,12 +25,17 @@ fi
 
 echo "== 停旧服务（按监听端口，避免 pkill 匹配到自己的命令行）"
 ssh -p "$PORT" "$HOST" '
-  PID=$(ss -ltnp 2>/dev/null | grep ":8000 " | grep -o "pid=[0-9]*" | head -1 | cut -d= -f2)
-  if [ -n "${PID:-}" ]; then kill "$PID"; sleep 6; echo "   killed $PID"; else echo "   端口 8000 上没有进程"; fi
+  pkill -f "[s]erve_policy.py" && echo "   killed serve_policy" || echo "   没有 serve_policy 进程"
+  sleep 6
   nvidia-smi --query-gpu=memory.used --format=csv,noheader
 '
 
 echo "== 启动 $TAG"
+# SERVED_MODEL_EARLY: 先把实际加载的路径写进 served_model.txt，再等就绪。
+# 之前这句在等待之后，脚本一旦被超时/中断就留下旧值，导致 run_v2 把模型标错
+# （2026-11-28：ours12 的 5 集全被记成 ours11）
+mkdir -p data
+printf "%s\t%s\t%s\n" "$TAG" "$CONFIG" "$(date +%Y-%m-%d\ %H:%M)" > data/served_model.txt
 ssh -p "$PORT" "$HOST" "cd /root/sla/SLA && setsid nohup env $ALIGN_ENV PYTHONPATH=src:/root/sla/SLA/packages/openpi-client/src \
   /root/autodl-tmp/sla/venv/bin/python scripts/serve_policy.py --port 8000 policy:checkpoint \
   --policy.config=$CONFIG --policy.dir=$CKPT > $LOG 2>&1 < /dev/null & sleep 6; echo    launched"
