@@ -8,7 +8,7 @@ set -uo pipefail
 TAG="${1:-ours4/14999}"          # <exp>/<step>, e.g. ours4/14999 or ours3/9999
 CONFIG="${2:-train_ours}"        # config used at train time; ours7 (B') is train_ours_ft
 HOST=root@connect.bjb2.seetacloud.com
-PORT="${SSH_PORT:-11678}"        # 新实例 2026-11-28（旧 14354 已释放）
+PORT="${SSH_PORT:-34398}"        # 当前实例（2026-11-29 起）
 # checkpoints are grouped by the config that produced them (train_ours vs train_ours_ft),
 # so the group must follow the config or the path silently points at the wrong tree.
 GROUP="${3:-$([ "$CONFIG" = train_ours_ft ] && echo train_ours_ft || echo train_ours)}"

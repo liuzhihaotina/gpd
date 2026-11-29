@@ -10,7 +10,7 @@ set -uo pipefail
 
 PORT="${PORT:-18000}"
 TARGET="${TARGET:-root@connect.bjb2.seetacloud.com}"
-SSH_PORT="${SSH_PORT:-14354}"
+SSH_PORT="${SSH_PORT:-34398}"        # 当前实例（2026-11-29 起；换机只改这里或用 SSH_PORT 覆盖）
 REMOTE="${REMOTE:-127.0.0.1:8000}"
 
 # A half-open socket is the usual "ConnectionClosedError: no close frame received or sent":
