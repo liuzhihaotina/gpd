@@ -6,6 +6,7 @@
 #   ./scripts/validate_round.sh block 3      # red_block_30mm  (offset 0)
 #   ./scripts/validate_round.sh yellow_eraser_20mm 3     # any key from data/object_profiles.json
 #   BLEND=0 ./scripts/validate_round.sh red_block_30mm 6 # turn the ensembling off (A/B)
+#   DEPTH_SLOT=depth ./scripts/validate_round.sh block 3  # 深度模型：第三槽喂 D435i 深度编码图
 #   默认 BLEND=4：A/B 里 4/6 → 6/6、步数 7.7 → 7.0（6 集，方向明确）
 #
 # Per-object knobs (colour preset, close height offset, expected size) come from
@@ -82,6 +83,7 @@ for i in $(seq 1 "$n"); do
   esac
   python3 scripts/run_v2.py --policy remote --steps 60 --object "$obj" \
       --ext-policy auto --save-ext --z-min-mm 10 --chunk "${CHUNK:-2}" \
+      --depth-slot "${DEPTH_SLOT:-wrist}" \
       --blend "${BLEND:-4}" --blend-tau "${BLEND_TAU:-1.0}" \
       $( [ "${TIP_LOG:-1}" = "1" ] && echo --tip-height-log ) "${fix_flags[@]}" "${extra[@]}" 2>&1 | tee -a "$log"
   code=${PIPESTATUS[0]}
