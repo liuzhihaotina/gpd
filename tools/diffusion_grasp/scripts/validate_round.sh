@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Run one validation batch and log everything to data/validation/.
 #
-#   ./scripts/validate_round.sh right 5      # little_orange_45mm (+12 close offset)
-#   ./scripts/validate_round.sh middle 5
-#   ./scripts/validate_round.sh block 3      # red_block_30mm  (offset 0)
+#   ./scripts/validate_round.sh block 3      # 红木块 30mm（别名 block）
+#   ./scripts/validate_round.sh bigblock 3   # 大木块 40mm（别名 bigblock / wblock）
+#   ./scripts/validate_round.sh orange 3     # 小橘子（别名 orange）
 #   ./scripts/validate_round.sh yellow_eraser_20mm 3     # any key from data/object_profiles.json
 #   BLEND=0 ./scripts/validate_round.sh red_block_30mm 6 # turn the ensembling off (A/B)
 #   DEPTH_SLOT=depth ./scripts/validate_round.sh block 3  # 深度模型：第三槽喂 D435i 深度编码图
@@ -14,12 +14,17 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-mode="${1:-right}"
+mode="${1:-}"
 n="${2:-5}"
+# 别名只做“打字方便”，不再把位置词（right/middle）映射成物体：
+# 之前 right/middle 都指小橘子，验大木块时有人写 block 结果标签全错（2026-11-27）
 case "$mode" in
-  right|middle) obj=little_orange_45mm ;;
-  block)        obj=red_block_30mm ;;
-  *)            obj="$mode" ;;
+  block)            obj=red_block_30mm ;;      # 30 mm 红方块
+  bigblock|wblock)  obj=wooden_block_40mm ;;   # 40 mm 大木块
+  cuboid)           obj=blue_cuboid_30mm ;;
+  orange)           obj=little_orange_45mm ;;
+  "")               echo "用法: ./scripts/validate_round.sh <物体名|别名> [集数]";                     echo "别名: block=红木块 bigblock=大木块 cuboid=蓝长方体 orange=小橘子"; exit 2 ;;
+  *)                obj="$mode" ;;
 esac
 
 extra=()

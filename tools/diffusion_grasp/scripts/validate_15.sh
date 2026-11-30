@@ -18,10 +18,10 @@ pause() {
 }
 
 pause "第 1 批：小橘子放到【右列】（画面右侧，木块 u 应约 470-580）"
-./scripts/validate_round.sh right 5
+./scripts/validate_round.sh orange 5
 
 pause "第 2 批：小橘子放到【中列】（画面中间，木块 u 应约 260-420）"
-./scripts/validate_round.sh middle 5
+./scripts/validate_round.sh orange 5
 
 pause "第 3 批：换成【红木块 30mm】，放中间偏右"
 ./scripts/validate_round.sh block 5
