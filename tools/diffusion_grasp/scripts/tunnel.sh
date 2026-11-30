@@ -9,8 +9,12 @@
 set -uo pipefail
 
 PORT="${PORT:-18000}"
-TARGET="${TARGET:-root@connect.bjb2.seetacloud.com}"
-SSH_PORT="${SSH_PORT:-34398}"        # 当前实例（2026-11-29 起；换机只改这里或用 SSH_PORT 覆盖）
+SRV_FILE="$(dirname "$0")/../data/server.txt"     # 唯一来源："host port"
+if [ -f "$SRV_FILE" ]; then
+  read -r SRV_HOST SRV_PORT < "$SRV_FILE"
+fi
+TARGET="${TARGET:-root@${SRV_HOST:-connect.bjb2.seetacloud.com}}"
+SSH_PORT="${SSH_PORT:-${SRV_PORT:-39895}}"
 REMOTE="${REMOTE:-127.0.0.1:8000}"
 
 # A half-open socket is the usual "ConnectionClosedError: no close frame received or sent":
