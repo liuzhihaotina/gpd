@@ -78,6 +78,12 @@ if [ "$DRY" = 1 ]; then
   for i in $(seq 1 "$N"); do idx=$(( (i - 1) % 9 )); echo "  第 $i 集 → ${POS_NAME[$idx]}（${POS_HINT[$idx]}）"; done
 fi
 
+# 整轮期间挂一个自愈隧道：断线自动重开（摆物体/走神时的网络抖动）
+if [ "$DRY" = 0 ] && ! pgrep -f "[t]unnel.sh --watch" >/dev/null; then
+  setsid nohup ./scripts/tunnel.sh --watch >/tmp/tunnel_watch.log 2>&1 < /dev/null &
+  echo "   已启动 tunnel --watch（断线自愈）"
+fi
+
 CONSEC=0
 rc=0
 i=0

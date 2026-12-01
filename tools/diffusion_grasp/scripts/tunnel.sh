@@ -20,8 +20,10 @@ REMOTE="${REMOTE:-127.0.0.1:8000}"
 # A half-open socket is the usual "ConnectionClosedError: no close frame received or sent":
 # ssh keeps the fd open and the client blocks until the socket timeout. 30x3 = up to 90 s of
 # that; 10x2 = ~20 s. TCPKeepAlive also keeps the laptop-side NAT entry warm.
-SSH_OPTS=(-o ExitOnForwardFailure=yes -o TCPKeepAlive=yes -o ServerAliveInterval=10
-          -o ServerAliveCountMax=2 -o ConnectTimeout=10)
+# 10s×2 = 20 秒就被判死，摆物体时的一次网络抖动就把隧道掐了（2026-12-01 在 A/B 中途发生）
+# 15s×6 = 90 秒容忍，足够覆盖换位摆块/走神
+SSH_OPTS=(-o ExitOnForwardFailure=yes -o TCPKeepAlive=yes -o ServerAliveInterval=15
+          -o ServerAliveCountMax=6 -o ConnectTimeout=10)
 
 probe() {
   python3 - "$PORT" <<'EOF'

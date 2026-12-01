@@ -55,7 +55,12 @@ mkdir -p data/validation
 log="data/validation/${mode}_$(date +%Y%m%d_%H%M%S).log"
 [ -f data/served_model.txt ] && echo "== 当前服务模型：$(cut -f1,2 data/served_model.txt | tr '\t' ' ')"
 echo "== 批次 $mode：$n 集  object=$obj  extra=${extra[*]:-none}  log=$log"
-python3 scripts/health.py || { echo "通道不通，先修好再跑"; exit 1; }
+if ! python3 scripts/health.py; then
+  echo "   健康检查不过，自动重开隧道再试一次（2026-12-01：摆物体时的网络抖动会把隧道掐掉）"
+  ./scripts/tunnel.sh >/dev/null 2>&1
+  sleep 3
+  python3 scripts/health.py || { echo "通道不通，先修好再跑"; exit 1; }
+fi
 
 # cam_high is the D435i view in training, so every evaluation episode must have it.
 # Without the driver the whole batch would run on a black slot and the numbers would not be
