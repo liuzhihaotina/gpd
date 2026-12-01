@@ -1265,8 +1265,11 @@ def main():
                 # Only near the table is a stall suspicious: at HOME a dead ID5 (2026-11-12
                 # 13:27 moved 0 on a 48-pulse command) is a servo/load issue, not contact.
                 near_table = int(axes['5']) < 480
-                stall = stall + 1 if (last_cmd > 25 and d_act < 8 and near_table) else 0
-                if last_cmd > 25 and d_act < 8 and not near_table:
+                # 阈值 25 → 45：单轴命令常常是 12-16 pulse（正好在死区 12-15 附近），
+                # 这种"命令 28 只动 2"是死区/负载，不是顶到东西。2026-12-01 14:08 在
+                # 指尖离桌 41 mm（FK 实测）的地方被误判成"压到桌面"，白抬了一次。
+                stall = stall + 1 if (last_cmd > 45 and d_act < 8 and near_table) else 0
+                if last_cmd > 45 and d_act < 8 and not near_table:
                     print(f'    （ID5 {axes["5"]} 还很高，命令 {last_cmd:.0f} 没动：疑似舵机没响应，继续）',
                           flush=True)
                 if stall >= 2:
