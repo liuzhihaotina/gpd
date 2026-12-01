@@ -1446,8 +1446,10 @@ def main():
                     raw = np.array([float(axes[a]) for a in AXES]) + deltas[:k].sum(0)
                     diff = float(np.abs(blended - raw).max())
                     if diff >= 5:
-                        print(f'    混合 {len(blender.acc)} 个时刻的预测，最大修正 {diff:.0f} pulse',
-                              flush=True)
+                        # len(acc) 是"待决的未来时刻"数量（4-8 随调用相位变化），
+                        # 不是这个时刻的票数；每个时刻最多 BLEND 票（--blend）
+                        print(f'    混合 {len(blender.acc)} 个待决时刻（每时刻≤{blender.max_age}票），'
+                              f'最大修正 {diff:.0f} pulse', flush=True)
                     # go to the blended pose for the last step we are about to execute
                     total = blended - np.array([float(axes[a]) for a in AXES])
                 else:
