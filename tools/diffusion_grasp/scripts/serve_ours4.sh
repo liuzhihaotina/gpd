@@ -63,7 +63,7 @@ done
 
 echo "== 显存"; ssh -p "$PORT" "$HOST" 'nvidia-smi --query-gpu=memory.used --format=csv,noheader'
 
-echo "== 记录当前模型"; mkdir -p data; printf "%s\t%s\t%s\n" "$TAG" "$CONFIG" "$(date +%Y-%m-%d\ %H:%M)" > data/served_model.txt; echo "   data/served_model.txt = $TAG ($CONFIG)"
+echo "== 记录当前模型"; echo "   data/served_model.txt = $(cut -f1 data/served_model.txt)（远端实际路径）"
 
 echo "== 开隧道"; ./scripts/tunnel.sh
 

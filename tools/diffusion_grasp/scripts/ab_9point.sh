@@ -36,7 +36,7 @@ ask() {  # 返回 0 继续，1 退出
 }
 
 run_arm() {  # $1=tag $2=ckpt $3=log
-  local tag="$1" ckpt="$2" log="$3" i
+  local tag="$1" ckpt="$2" log="$3" i consec=0
   echo "===== 臂 $tag（$ckpt）=====" | tee -a "$log"
   if [ "$DRY" = 1 ]; then
     echo "[dry] ./scripts/serve_ours4.sh $ckpt"
@@ -46,12 +46,20 @@ run_arm() {  # $1=tag $2=ckpt $3=log
   fi
   for i in $(seq 1 "$N"); do
     local idx=$(( (i - 1) % 9 ))
-    ask "第 $i/$N 集：把红木块摆到【${POS_NAME[$idx]}】（${POS_HINT[$idx]}），回车开始，q 退出 > " || return 0
+    ask "第 $i/$N 集：把红木块摆到【${POS_NAME[$idx]}】（${POS_HINT[$idx]}），回车开始，q 退出 > " || { echo "!! 操作员中止（本臂已跑 $((i-1))/$N 集）"; return 2; }
     if [ "$DRY" = 1 ]; then
       echo "[dry] DEPTH_SLOT=depth FIX=none ./scripts/validate_round.sh block 1"
       continue
     fi
     DEPTH_SLOT=depth FIX=none ./scripts/validate_round.sh block 1 2>&1 | tee -a "$log"
+    # validate_round 异常时 break 后正常退出（退出码 0），又经过 tee，拿不到失败。
+    # 只能从它末尾的 "  #N  FAIL" 行判断；连续两集失败就停，别刷满 9 次
+    if tail -25 "$log" | grep -qE "^  #[0-9]+  FAIL"; then
+      consec=$((consec + 1))
+      [ "$consec" -ge 2 ] && { echo "!! 连续 2 集失败，停这一臂（看 $log）"; return 1; }
+    else
+      consec=0
+    fi
   done
 }
 
@@ -64,22 +72,29 @@ if [ "$DRY" = 1 ]; then
   done
 fi
 
-run_arm "$ARM_A" "$ARM_A" "$LOGA" || exit 1
-run_arm "$ARM_B" "$ARM_B" "$LOGB" || exit 1
+rc=0
+run_arm "$ARM_A" "$ARM_A" "$LOGA" || rc=$?
+if [ "$rc" = 0 ]; then run_arm "$ARM_B" "$ARM_B" "$LOGB" || rc=$?; fi
+[ "$rc" = 0 ] || echo "!! 本轮提前结束（rc=$rc），已跑完的集照样进汇总"
 [ "$DRY" = 1 ] && { echo "[dry] 结束，未动机械臂"; exit 0; }
 
 # ---------- 对照表 ----------
 {
   echo "A/B 真机对照  $(date '+%F %H:%M')"
-  echo "臂 A $ARM_A   臂 B $ARM_B   每臂 $N 集   两臂 DEPTH_SLOT=depth"
+  echo "臂 A $ARM_A   臂 B $ARM_B   每臂计划 $N 集   两臂 DEPTH_SLOT=depth"
   echo
   printf "%-22s %-6s %-6s %-8s %-8s\n" "臂" "结果" "闭爪" "指尖z" "步数"
   for pair in "A $LOGA" "B $LOGB"; do
     set -- $pair
     tag=$1; log=$2
-    ok=$(grep -cE "^  #[0-9]+  OK" "$log" 2>/dev/null || echo 0)
-    fail=$(grep -cE "^  #[0-9]+  FAIL" "$log" 2>/dev/null || echo 0)
-    printf "%-22s %s/%s\n" "$tag" "$ok" "$((ok + fail))"
+    # grep -c 无匹配时自己就打印 0 并返回 1；写成 "|| echo 0" 会得到 "0<换行>0"，
+    # 后面 $((ok+fail)) 直接 syntax error（2026-12-01 实测）
+    ok=$(grep -cE "^  #[0-9]+  OK" "$log" 2>/dev/null || true)
+    fail=$(grep -cE "^  #[0-9]+  FAIL" "$log" 2>/dev/null || true)
+    ran=$((ok + fail))
+    flag=""
+    [ "$ran" -lt "$N" ] && flag="   ← 只跑了 $ran/$N 集，不算满分"
+    printf "%-22s %s/%s（计划 %s）%s\n" "$tag" "$ok" "$ran" "$N" "$flag"
     grep -E "^  #[0-9]+  (OK|FAIL)" "$log" 2>/dev/null | sed 's/^/    /'
   done
   echo
