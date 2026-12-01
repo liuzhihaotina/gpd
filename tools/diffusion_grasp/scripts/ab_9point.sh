@@ -48,7 +48,8 @@ serving() {  # $1=臂标记 $2=ckpt
   [ "$SERVE" = "$1" ] && return 0
   if [ "$DRY" = 1 ]; then echo "[dry] ./scripts/serve_ours4.sh $2"; SERVE="$1"; return 0; fi
   echo "== 切服务到 $2"
-  ./scripts/serve_ours4.sh "$2" 2>&1 | tail -3
+  echo "   （切服务约 1-3 分钟，下面会实时输出）"
+  ./scripts/serve_ours4.sh "$2" 2>&1
   python3 scripts/health.py >/dev/null 2>&1 || { echo "!! 自检不过（隧道/机械臂），停在这里"; return 1; }
   SERVE="$1"
 }

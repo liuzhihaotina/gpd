@@ -42,9 +42,10 @@ echo "== 启动 $TAG"
 # （2026-11-28：ours12 的 5 集全被记成 ours11）
 mkdir -p data
 printf "%s\t%s\t%s\n" "$TAG" "$CONFIG" "$(date +%Y-%m-%d\ %H:%M)" > data/served_model.txt
-ssh -p "$PORT" "$HOST" "cd /root/sla/SLA && setsid nohup env $ALIGN_ENV PYTHONPATH=src:/root/sla/SLA/packages/openpi-client/src \
+# 用子 shell 包住后台任务：否则 ssh 会一直等后台进程退出（2026-12-01 卡死 5 分钟才发现）
+ssh -p "$PORT" "$HOST" "cd /root/sla/SLA && ( setsid nohup env $ALIGN_ENV PYTHONPATH=src:/root/sla/SLA/packages/openpi-client/src \
   /root/autodl-tmp/sla/venv/bin/python scripts/serve_policy.py --port 8000 policy:checkpoint \
-  --policy.config=$CONFIG --policy.dir=$CKPT > $LOG 2>&1 < /dev/null & sleep 6; echo    launched"
+  --policy.config=$CONFIG --policy.dir=$CKPT > $LOG 2>&1 < /dev/null & ) ; sleep 6; echo    launched"
 
 # RESOLVED: 以远端实际运行的进程为准，别信旧文件
 RUNNING=$(ssh -p "$PORT" "$HOST" 'pgrep -af "[s]erve_policy.py" | grep -o "policy.dir=[^ ]*" | head -1 | cut -d= -f2')
