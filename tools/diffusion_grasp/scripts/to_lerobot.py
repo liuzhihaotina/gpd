@@ -148,11 +148,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', type=Path, required=True, help='episodes dir with index.csv')
     ap.add_argument('--out', type=Path, required=True)
+    ap.add_argument('--no-depth-slot', action='store_true',
+                    help='有深度也不写进第 3 槽（统一写腕部图）。用于做"同数据、无深度"的对照')
     ap.add_argument('--state-dim', type=int, choices=(6, 7), default=7,
                     help='6 = 只关节（ours6 那一代），7 = 关节 + 物体高度（ours9 那一代）')
     ap.add_argument('--fps', type=int, default=30)
     ap.add_argument('--prompt', default=None)
     ap.add_argument('--limit', type=int)
+    ap.add_argument('--duplicate-ids', action='store_true',
+                    help='--ids-file 里同一 id 出现几次就写几集（用于对难例过采样）')
     ap.add_argument('--ids-file', type=Path,
                     help='只导出这些 id（每行一个，来自 index.csv 的 id 列）')
     ap.add_argument('--overwrite', action='store_true')
@@ -184,10 +188,24 @@ def main():
         if path is not None:
             path.mkdir(parents=True, exist_ok=True)
 
+    missing_dirs = [r['id'] for r in rows if not (args.data / r['id']).is_dir()]
+    if missing_dirs:
+        print(f'!! 跳过 {len(missing_dirs)} 集（目录还没上传到服务器）：{missing_dirs[:3]}')
+        rows = [r for r in rows if (args.data / r['id']).is_dir()]
     if getattr(args, 'ids_file', None):
-        keep = {x.strip() for x in args.ids_file.read_text().split() if x.strip()}
-        rows = [r for r in rows if r['id'] in keep]
-        print(f'--ids-file: 只导出 {len(rows)} 集')
+        seq = [x.strip() for x in args.ids_file.read_text().split() if x.strip()]
+        if getattr(args, 'duplicate_ids', False):
+            # 保留重复：同一 id 出现几次就写几集（难例过采样用）
+            by_id = {r['id']: r for r in rows}
+            missing = [i for i in seq if i not in by_id]
+            rows = [by_id[i] for i in seq if i in by_id]
+            if missing:
+                print(f'!! 缺 {len(missing)} 个 id（服务器上还没有）：{missing[:3]}')
+            print(f'--ids-file(--duplicate-ids): 导出 {len(rows)} 集（含重复）')
+        else:
+            keep = set(seq)
+            rows = [r for r in rows if r['id'] in keep]
+            print(f'--ids-file: 只导出 {len(rows)} 集')
     train_rows = [r for r in rows if r['id'] not in held]
     out_dirs = [(args.out, train_rows, 'train')]
     if held:
@@ -215,8 +233,18 @@ def write_split(args, out, rows, tag, prompt):
             frames_high = []          # no third-person view: cam_high will be written black
         # 深度槽（计划 B）：--save-ext 时每步还会存 NN_depth_rgb.png；整集齐全才用，
         # 否则退回腕部图（保持老数据集行为一致，不制造半黑半有）
-        frames_depth = [ep / 'frames' / f"{Path(s['frame']).stem}_depth_rgb.png" for s in steps]
-        has_depth = all(f.exists() for f in frames_depth)
+        # 深度编码图可能是 PNG（本地原始）或 JPEG（窄带上传时的转码版）
+        frames_depth = []
+        for s in steps:
+            stem = Path(s['frame']).stem
+            for suf in ('_depth_rgb.png', '_depth_rgb.jpg'):
+                f = ep / 'frames' / f'{stem}{suf}'
+                if f.exists():
+                    frames_depth.append(f)
+                    break
+            else:
+                frames_depth.append(ep / 'frames' / f'{stem}_depth_rgb.png')   # 不存在，后面判空
+        has_depth = all(f.exists() for f in frames_depth) and not args.no_depth_slot
         if not has_depth:
             frames_depth = []
         else:
