@@ -670,3 +670,33 @@ ChunkBlender.add() 每次预测会写入 step..step+max_age-1 这 4 个未来时
    任何跳过预测的步（手动模式、重连、闭爪步）会让它回落
 每个时刻真正参与平均的票数仍受 max_age(=BLEND) 限制
 ```
+
+### 2026-12-02 四版训练排期（ours21–24）+ 评测集扩到 116 集
+
+```text
+服务器：ssh -p 49215（connect.bjb3），RTX 4090D 48G，数据盘 150G
+实测训练速度：batch 8 稳态 1.5 s/it（5090 是 1.0-1.2，慢约 30%）
+
+数据：
+  episodes 857 集（+114 边缘集，全带深度）
+  lerobot857       857 集 / 13,596 转移 / 边缘占 13.6%
+  lerobot857_edge2 971 集 / 15,446 转移 / 边缘占 24.0%（--duplicate-ids 过采样）
+
+四版（各 4k 步 ≈ 1.7 h，串行约 6.7 h）：
+  ours21 = ours20a + 4k，lerobot857
+  ours22 = ours20a + 4k，lerobot857_edge2
+  ours23 = ours20b + 4k，lerobot857
+  ours24 = ours20b + 4k，lerobot857_edge2
+
+评测集：102 → 116 集（推入 12-01 A/B 的 14 个成功集，两臂各 7 个，
+       index.csv 的 policy_model 记录为 train_ours/ours20a|ours20b）
+```
+
+判读矩阵：
+
+```text
+ours22 vs ours21 → 过采样有没有用（A 起点）
+ours24 vs ours23 → 过采样在 B 上有没有用
+ours23 vs ours21 → 起点换 B 有没有用
+真机难点列（左右各 3 点 × 5 集）是最终判据
+```
