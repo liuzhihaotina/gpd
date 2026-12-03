@@ -33,6 +33,10 @@ else
   pgrep -f "[t]unnel.sh --watch" >/dev/null || setsid nohup ./scripts/tunnel.sh --watch >/tmp/tunnel_watch.log 2>&1 < /dev/null &
 fi
 
+# Ctrl-C 只跳过当前这一集，不退出批次（2026-12-03 用户要求）
+SKIPPED=0; N_SKIP=0
+trap 'SKIPPED=1; echo; echo "   （已中断本集，继续下一集；想整批退出按 q）"' INT
+
 consec=0
 for i in $(seq 1 "$N"); do
   idx=$(( (BLOCK_START + i - 1) % 9 ))
@@ -43,7 +47,13 @@ for i in $(seq 1 "$N"); do
   read -r -p "第 $i/$N 集：把物体摆到【${POS_NAME[$idx]}】（${POS_HINT[$idx]}），回车开始，q 退出 > " a
   [ "${a:-}" = "q" ] && { echo "操作员中止（已跑 $((i - 1))/$N）"; break; }
   { echo "===== 第 $i 集（${POS_NAME[$idx]}）====="; } >> "$log"
+  SKIPPED=0
   DEPTH_SLOT=depth FIX=none ./scripts/validate_round.sh "$OBJ" 1 2>&1 | tee -a "$log"
+  if [ "$SKIPPED" = 1 ]; then
+    N_SKIP=$((N_SKIP + 1))
+    echo "   第 $i 集记为跳过（不计成功也不计失败）；先把它放到一边，继续下一个位置"
+    continue
+  fi
   if tail -25 "$log" | grep -qE "^  #[0-9]+  FAIL"; then
     consec=$((consec + 1))
     if [ "$consec" -ge 2 ]; then
@@ -60,6 +70,6 @@ echo
 echo "== 本臂汇总（$CKPT）"
 ok=$(grep -cE "^  #[0-9]+  OK" "$log" 2>/dev/null || true)
 fail=$(grep -cE "^  #[0-9]+  FAIL" "$log" 2>/dev/null || true)
-echo "  $ok/$((ok + fail)) 成功（计划 $N）"
+echo "  $ok/$((ok + fail)) 成功（计划 $N，跳过 $N_SKIP）"
 grep -E "^  #[0-9]+  (OK|FAIL)" "$log" 2>/dev/null | sed 's/^/  /'
 echo "成功集可推评测集：python3 scripts/promote_run.py --run data/real_runs/v2_<时间戳>"
