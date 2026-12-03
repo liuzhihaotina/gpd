@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Distil the pi0.5 teacher into a static, Hailo-friendly CNN.
+
+    python3 train_distill.py --shards student_shards --width 64 --epochs 20
+
+Model: Conv-BN-ReLU x7 -> GAP -> FC (Safe structure, no attention, no
+dynamic shapes).  Input is 12x160x160 uint8:
+    ch 0-2   cam_high RGB
+    ch 3-5   wrist RGB
+    ch 6-11  state planes, value = round((state_norm + 1) * 127.5)
+
+Normalisation happens inside the graph ((x - 127.5) / 127.5), so both the
+training script and the HEF see raw 0-255 bytes.
+
+Loss: 0.5 * MSE(demo) + 0.5 * MSE(teacher), weight 0.7 per pose dim and 1.0
+for the gripper dim (the gripper decides grasp/no-grasp, it must not be
+washed out by five pose dims).
+"""
+from __future__ import annotations
+import argparse, json, pathlib, time
+import numpy as np
+import torch
+import torch.nn as nn
+
+H, D, S = 10, 6, 160
+POSE_W = 0.7
+GRIP_W = 1.0
+
+
+class Safe(nn.Module):
+    def __init__(self, width: int = 64, in_ch: int = 12):
+        super().__init__()
+        layers, c = [], in_ch
+        for _ in range(7):
+            layers += [nn.Conv2d(c, width, 3, stride=2, padding=1),
+                       nn.BatchNorm2d(width), nn.ReLU(inplace=True)]
+            c = width
+        self.body = nn.Sequential(*layers)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.head = nn.Linear(width, H * D)
+        self.register_buffer('mean', torch.tensor(127.5))
+        self.register_buffer('scale', torch.tensor(127.5))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = (x.float() - self.mean) / self.scale
+        x = self.pool(self.body(x)).flatten(1)
+        return self.head(x).view(-1, H, D)
+
+
+def load_shard(p: pathlib.Path, norm: dict):
+    z = np.load(p, allow_pickle=True)
+    x6 = z['x']                                     # (N,6,160,160) uint8
+    sn = z['state_norm'].astype(np.float32)         # (N,6)
+    n = x6.shape[0]
+    planes = np.round((sn + 1.0) * 127.5).clip(0, 255).astype(np.uint8)
+    x12 = np.concatenate([x6, planes[:, :, None, None].repeat(S, 2).repeat(S, 3)], 1)
+    return (torch.from_numpy(x12), torch.from_numpy(z['y_gt'].astype(np.float32)),
+            torch.from_numpy(z['y_te'].astype(np.float32)))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--shards', type=pathlib.Path,
+                    default=pathlib.Path('/root/autodl-tmp/sla/distill/student_shards'))
+    ap.add_argument('--width', type=int, default=64)
+    ap.add_argument('--epochs', type=int, default=20)
+    ap.add_argument('--batch', type=int, default=64)
+    ap.add_argument('--lr', type=float, default=1e-3)
+    ap.add_argument('--out', type=pathlib.Path,
+                    default=pathlib.Path('/root/autodl-tmp/sla/distill/ckpt'))
+    ap.add_argument('--net', default='safe')
+    args = ap.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    dev = 'cuda' if torch.cuda.is_available() else 'cpu'
+
+    files = sorted(args.shards.glob('shard_*.npz'))
+    print(f'{len(files)} shards', flush=True)
+    X, Yg, Yt = [], [], []
+    for f in files:
+        x, a, b = load_shard(f, {})
+        X.append(x); Yg.append(a); Yt.append(b)
+    X = torch.cat(X); Yg = torch.cat(Yg); Yt = torch.cat(Yt)
+    print(f'{len(X)} rows  x={tuple(X.shape)}', flush=True)
+
+    w = torch.full((H, D), POSE_W); w[:, 5] = GRIP_W
+    w = w.to(dev)
+
+    net = Safe(args.width).to(dev)
+    n_par = sum(p.numel() for p in net.parameters())
+    opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
+    steps = max(1, len(X) // args.batch) * args.epochs
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, args.lr, total_steps=steps, pct_start=0.1)
+
+    perm = torch.randperm(len(X))
+    n_val = max(1, int(0.05 * len(X)))
+    val_idx, tr_idx = perm[:n_val], perm[n_val:]
+    print(f'params {n_par/1e6:.2f}M  train {len(tr_idx)}  val {len(val_idx)}  steps {steps}', flush=True)
+
+    def batches(idx, bs, shuffle=True):
+        idx = idx[torch.randperm(len(idx))] if shuffle else idx
+        for i in range(0, len(idx) - bs + 1, bs):
+            j = idx[i:i + bs]
+            yield X[j].to(dev), Yg[j].to(dev), Yt[j].to(dev)
+
+    best = 1e9
+    for ep in range(1, args.epochs + 1):
+        net.train(); t0 = time.time(); run = 0.0; nb = 0
+        for xb, gb, tb in batches(tr_idx, args.batch):
+            pred = net(xb)
+            l_gt = (((pred - gb) ** 2) * w).mean()
+            l_te = (((pred - tb) ** 2) * w).mean()
+            loss = 0.5 * l_gt + 0.5 * l_te
+            opt.zero_grad(set_to_none=True); loss.backward(); opt.step(); sched.step()
+            run += float(loss); nb += 1
+        net.eval(); vl = 0.0; vb = 0
+        with torch.no_grad():
+            for xb, gb, tb in batches(val_idx, args.batch, shuffle=False):
+                pred = net(xb)
+                vl += float(0.5 * (((pred - gb) ** 2) * w).mean()
+                            + 0.5 * (((pred - tb) ** 2) * w).mean()); vb += 1
+        vl /= max(vb, 1)
+        print(f'epoch {ep:2d}/{args.epochs}  train {run/max(nb,1):.4f}  val {vl:.4f}  '
+              f'{time.time()-t0:.0f}s', flush=True)
+        if vl < best:
+            best = vl
+            torch.save({'state': net.state_dict(), 'width': args.width,
+                        'val': vl, 'norm': json.loads((args.shards / 'norm_stats.json').read_text())},
+                       args.out / f'student_{args.net}_w{args.width}.pt')
+            print(f'  saved (val {vl:.4f})', flush=True)
+    print('done', flush=True)
+
+
+if __name__ == '__main__':
+    main()
