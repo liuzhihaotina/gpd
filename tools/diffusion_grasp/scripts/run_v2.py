@@ -977,6 +977,8 @@ def main():
     ap.add_argument('--ext-policy', choices=('wrist', 'auto', 'off'), default='wrist',
                     help='what to feed as cam_high at inference: wrist = same as before (ours3), '
                          'auto = D435i frame if available else a black slot (ours4+), off = wrist')
+    ap.add_argument('--auto-close-pulse', type=float, default=15.0,
+                    help='靠近 3 次仍差不超过这个 pulse 数就自动闭爪（不再问人）；0=每次都问')
     ap.add_argument('--depth-slot', choices=('wrist', 'depth', 'auto'), default='wrist',
                     help='第三个图像槽喂什么：wrist=腕部图复制（老模型），depth=D435i 深度编码图，'
                          'auto=有深度就用深度。只有用深度训过的模型才该选 depth')
@@ -2052,6 +2054,13 @@ def main():
                                 print(f'    !! 靠近 {approach_attempts} 次仍差 {gap:.0f} pulse'
                                       f'（约 {gap * 0.8:.0f} mm）', flush=True)
                                 if args.guards == 'minimal':
+                                    wants_close = approach_close = True
+                                    plan_done = True
+                                elif args.auto_close_pulse > 0 and gap <= args.auto_close_pulse:
+                                    # 残差已经很小（默认 ≤15 pulse ≈12 mm），人在这里按 c 也是同样结果
+                                    # ——全自动跑的时候不该停在这一步（2026-12-03 用户要求）
+                                    print(f'       （差 {gap:.0f} pulse ≤ {args.auto_close_pulse:.0f}，'
+                                          f'按当前位形自动闭爪，不再问）', flush=True)
                                     wants_close = approach_close = True
                                     plan_done = True
                                 elif ask('       按 c=就按当前位形闭爪 / q=结束这一集 > ') == 'c':

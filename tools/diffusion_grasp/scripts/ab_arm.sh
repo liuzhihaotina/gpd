@@ -21,7 +21,7 @@ BLOCK_START=$(( (START - 1) % 9 ))
 POS_NAME=("上排左" "上排中" "上排右" "中排左" "中排中" "中排右" "下排左" "下排中" "下排右")
 POS_HINT=("u186 v125" "u343 v125" "u500 v125" "u186 v228" "u343 v228" "u500 v228" "u186 v332" "u343 v332" "u500 v332")
 # EDGES=1：只跑难点列（左右两列各 3 行），中列省略——中列两臂都是 6/6，跑了浪费
-if [ "${EDGES:-0}" = "1" ]; then
+if [ "${EDGES:-0}" != "0" ]; then
   POS_NAME=("上排左" "中排左" "下排左" "上排右" "中排右" "下排右")
   POS_HINT=("u110 v100" "u110 v210" "u95  v295" "u600 v100" "u610 v215" "u625 v350")
 fi
@@ -61,10 +61,13 @@ for i in $(seq 1 "$N"); do
   fi
   if tail -25 "$log" | grep -qE "^  #[0-9]+  FAIL"; then
     consec=$((consec + 1))
-    if [ "$consec" -ge 2 ]; then
-      echo "!! 连续 2 集失败，停（已跑 $i/$N）。看 $log"
+    # 默认不停跑（2026-12-03 用户要求：停下来还得重跑剩下的，更浪费）
+    # 要旧行为就 STOP_AFTER_FAIL=2 ./scripts/ab_arm.sh ...
+    if [ "${STOP_AFTER_FAIL:-0}" != "0" ] && [ "$consec" -ge "${STOP_AFTER_FAIL}" ]; then
+      echo "!! 连续 $consec 集失败，按 STOP_AFTER_FAIL=$STOP_AFTER_FAIL 停（已跑 $i/$N）。看 $log"
       break
     fi
+    [ "$consec" -ge 2 ] && echo "   （已连续 $consec 集失败，仍继续；想停用 STOP_AFTER_FAIL=2）"
   else
     consec=0
   fi
