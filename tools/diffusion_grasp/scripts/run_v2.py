@@ -461,10 +461,10 @@ def forward_step(axes: dict, dx_mm: float, dz_mm: float = 0.0,
         probe[ax] += 5.0
         x, z = _fk_xz(probe)
         cols.append([(x - base_x) / 5.0, (z - base_z) / 5.0])
-    J = np.array(cols, dtype=float)                      # (3, 2)
+    J = np.array(cols, dtype=float)                      # (3 axes, 2 outputs)
     b = np.array([dx_mm, dz_mm], dtype=float)
-    lam = 0.5                                            # damping: stay near the current pose
-    d = J.T @ np.linalg.solve(J @ J.T + lam * np.eye(2), b)
+    lam = max(1e-3, 1e-3 * float(np.trace(J @ J.T)))      # damping: stay near the current pose
+    d = np.linalg.solve(J @ J.T + lam * np.eye(3), J @ b)
     d = np.clip(d, -limit, limit)
     return {ax: int(round(d[i])) for i, ax in enumerate(('3', '4', '5'))
             if abs(d[i]) >= 1}
