@@ -439,6 +439,37 @@ class ChunkBlender:
         self.acc.clear()
 
 
+def _fk_xz(axes: dict) -> tuple[float, float]:
+    p = K.fk({k: float(axes[k]) for k in AXES})
+    return p[0] * 1000.0, p[2] * 1000.0
+
+
+def forward_step(axes: dict, dx_mm: float, dz_mm: float = 0.0,
+                 limit: int = 25) -> dict:
+    """Joint deltas that move the tool point by (dx_mm, dz_mm), clamped.
+
+    Numeric Jacobian on ID3/ID4/ID5 (the three axes that move the tip in the
+    vertical plane), damped least squares, then a hard clamp so one attempt can
+    never travel more than ~10 mm.  Measured sensitivities at a typical close
+    pose: ID3 +10 pulse -> x +5.4 / z +2.8 mm, ID4 +10 -> x -3.6 / z -6.1,
+    ID5 +10 -> x -0.8 / z +7.0.
+    """
+    base_x, base_z = _fk_xz(axes)
+    cols = []
+    for ax in ('3', '4', '5'):
+        probe = {k: float(v) for k, v in axes.items()}
+        probe[ax] += 5.0
+        x, z = _fk_xz(probe)
+        cols.append([(x - base_x) / 5.0, (z - base_z) / 5.0])
+    J = np.array(cols, dtype=float)                      # (3, 2)
+    b = np.array([dx_mm, dz_mm], dtype=float)
+    lam = 0.5                                            # damping: stay near the current pose
+    d = J.T @ np.linalg.solve(J @ J.T + lam * np.eye(2), b)
+    d = np.clip(d, -limit, limit)
+    return {ax: int(round(d[i])) for i, ax in enumerate(('3', '4', '5'))
+            if abs(d[i]) >= 1}
+
+
 def close_toolpoint(obj: str | None, u: float, v: float) -> tuple[float, float] | None:
     """Demonstrated tool point (x, z in mm from the arm base) for an object seen at u, v.
 
@@ -977,6 +1008,11 @@ def main():
     ap.add_argument('--ext-policy', choices=('wrist', 'auto', 'off'), default='wrist',
                     help='what to feed as cam_high at inference: wrist = same as before (ours3), '
                          'auto = D435i frame if available else a black slot (ours4+), off = wrist')
+    ap.add_argument('--forward-fix', type=float, default=0.0,
+                    help='闭爪前若工具点与示范差超过这个 mm 数（且 <= --forward-fix-max）就先修正，'
+                         '0=关闭。2026-12-03 实测失败集 dx 中位 -13 mm')
+    ap.add_argument('--forward-fix-max', type=float, default=25.0,
+                    help='超过这个 mm 数就不修（照原样闭爪），避免在大偏差上反复试')
     ap.add_argument('--auto-close-pulse', type=float, default=15.0,
                     help='靠近 3 次仍差不超过这个 pulse 数就自动闭爪（不再问人）；0=每次都问')
     ap.add_argument('--depth-slot', choices=('wrist', 'depth', 'auto'), default='wrist',
@@ -2127,9 +2163,33 @@ def main():
                             if start_uv[0] is not None else None
                         if tp:
                             here = K.fk({k: float(axes[k]) for k in AXES})
+                            dx_mm = here[0] * 1000 - tp[0]
                             print(f'    示范工具点 x {tp[0]:.0f} z {tp[1]:.0f} mm ｜ 当前 x {here[0] * 1000:.0f} '
-                                  f'z {here[2] * 1000:.0f} mm ｜ 差 {here[0] * 1000 - tp[0]:+.0f} / '
+                                  f'z {here[2] * 1000:.0f} mm ｜ 差 {dx_mm:+.0f} / '
                                   f'{here[2] * 1000 - tp[1]:+.0f} mm', flush=True)
+                            # 2026-12-03: 失败集 dx 中位 -13 mm（成功 -4 mm），
+                            # 即模型在离示范还有一段距离时就闭爪 -> 空夹。
+                            # 这里只做"退回去再走一次"，目标仍是示范工具点，不发明位置。
+                            if (args.forward_fix > 0 and not args.dry_run
+                                    and args.forward_fix > abs(dx_mm) > 8.0
+                                    and abs(dx_mm) <= args.forward_fix_max):
+                                for attempt in range(2):
+                                    if abs(dx_mm) <= 8.0:
+                                        break
+                                    step = forward_step(axes, -dx_mm)
+                                    if not step:
+                                        break
+                                    print(f'    前向误差 {dx_mm:+.0f} mm → 第 {attempt + 1} 次修正 '
+                                          f'{step}', flush=True)
+                                    move_to(channel, {k: int(axes[k]) + v for k, v in step.items()},
+                                            chunk=20, sink=None)
+                                    new_axes, _ = read_axes(channel)
+                                    if new_axes is None:
+                                        break
+                                    axes = new_axes
+                                    here = K.fk({k: float(axes[k]) for k in AXES})
+                                    dx_mm = here[0] * 1000 - tp[0]
+                                    print(f'      修正后 差 {dx_mm:+.0f} mm', flush=True)
                     if args.tip_height_log:
                         tip_h_at_close = tip_height_log(read_axes(channel, quiet=True)[0] or axes,
                                                        obj_top_mm, '（真正闭爪时）')
