@@ -33,6 +33,9 @@ def main() -> None:
     ap.add_argument('--shards', type=pathlib.Path,
                     default=pathlib.Path('/root/autodl-tmp/sla/distill/student_shards'))
     ap.add_argument('--val-every', type=int, default=20, help='每 N 行取 1 行做验证')
+    ap.add_argument('--holdout-episodes', type=int, default=0,
+                    help='>0 就只用按 episode 留出的那些集（与训练同一 seed）')
+    ap.add_argument('--split-seed', type=int, default=0)
     args = ap.parse_args()
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
 
@@ -41,10 +44,26 @@ def main() -> None:
     net = Safe(ck['width']).to(dev)
     net.load_state_dict(ck['state']); net.eval()
 
+    files = sorted(args.shards.glob('shard_*.npz'))
+    hold = None
+    if args.holdout_episodes > 0:
+        eps = sorted(set(np.concatenate([np.asarray(np.load(f, allow_pickle=True)['ep'], dtype=str)
+                                         for f in files]).tolist()))
+        rng = np.random.default_rng(args.split_seed)
+        hold = set(rng.choice(eps, size=min(args.holdout_episodes, len(eps)),
+                              replace=False).tolist())
+        print(f'只评估留出的 {len(hold)} 个 episode')
+
     X, Yg, Yt = [], [], []
-    for f in sorted(args.shards.glob('shard_*.npz')):
+    for f in files:
         x, a, b = load_shard(f, ns)
-        X.append(x[::args.val_every]); Yg.append(a[::args.val_every]); Yt.append(b[::args.val_every])
+        if hold is None:
+            X.append(x[::args.val_every]); Yg.append(a[::args.val_every]); Yt.append(b[::args.val_every])
+        else:
+            ep = np.asarray(np.load(f, allow_pickle=True)['ep'], dtype=str)
+            m = np.isin(ep, list(hold))
+            X.append(x[torch.from_numpy(m)]); Yg.append(a[torch.from_numpy(m)])
+            Yt.append(b[torch.from_numpy(m)])
     X = torch.cat(X); Yg = torch.cat(Yg).numpy(); Yt = torch.cat(Yt).numpy()
     with torch.no_grad():
         P = net(X.to(dev)).cpu().numpy()

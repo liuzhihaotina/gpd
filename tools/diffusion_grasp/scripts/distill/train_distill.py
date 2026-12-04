@@ -69,6 +69,11 @@ def main() -> None:
     ap.add_argument('--out', type=pathlib.Path,
                     default=pathlib.Path('/root/autodl-tmp/sla/distill/ckpt'))
     ap.add_argument('--net', default='safe')
+    ap.add_argument('--kd', type=float, default=0.5,
+                    help='教师损失权重：0=纯 BC，1=纯 KD，0.5=BC+KD')
+    ap.add_argument('--holdout-episodes', type=int, default=60,
+                    help='按 episode 留出多少个做验证（0=旧的按行随机 5%%）')
+    ap.add_argument('--split-seed', type=int, default=0)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     dev = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -91,9 +96,25 @@ def main() -> None:
     steps = max(1, len(X) // args.batch) * args.epochs
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, args.lr, total_steps=steps, pct_start=0.1)
 
-    perm = torch.randperm(len(X))
-    n_val = max(1, int(0.05 * len(X)))
-    val_idx, tr_idx = perm[:n_val], perm[n_val:]
+    # episode-level split (guide section 3.4/6): rows of one episode are highly
+    # correlated, so a row-level split leaks.  --holdout-episodes picks whole episodes.
+    eps = sorted(set(map(str, np.concatenate([np.asarray(np.load(f, allow_pickle=True)['ep'], dtype=str)
+                                              for f in files]))))
+    n_hold = args.holdout_episodes
+    if n_hold > 0:
+        rng = np.random.default_rng(args.split_seed)
+        hold = set(rng.choice(eps, size=min(n_hold, len(eps)), replace=False).tolist())
+        ep_of_row = np.concatenate([np.asarray(np.load(f, allow_pickle=True)['ep'], dtype=str)
+                                    for f in files])
+        is_val = np.isin(ep_of_row, list(hold))
+        val_idx = torch.from_numpy(np.nonzero(is_val)[0])
+        tr_idx = torch.from_numpy(np.nonzero(~is_val)[0])
+        print(f'episode split: {len(hold)} held-out episodes, {len(val_idx)} val rows, '
+              f'{len(tr_idx)} train rows', flush=True)
+    else:
+        perm = torch.randperm(len(X))
+        n_val = max(1, int(0.05 * len(X)))
+        val_idx, tr_idx = perm[:n_val], perm[n_val:]
     print(f'params {n_par/1e6:.2f}M  train {len(tr_idx)}  val {len(val_idx)}  steps {steps}', flush=True)
 
     def batches(idx, bs, shuffle=True):
@@ -109,15 +130,15 @@ def main() -> None:
             pred = net(xb)
             l_gt = (((pred - gb) ** 2) * w).mean()
             l_te = (((pred - tb) ** 2) * w).mean()
-            loss = 0.5 * l_gt + 0.5 * l_te
+            loss = (1.0 - args.kd) * l_gt + args.kd * l_te
             opt.zero_grad(set_to_none=True); loss.backward(); opt.step(); sched.step()
             run += float(loss); nb += 1
         net.eval(); vl = 0.0; vb = 0
         with torch.no_grad():
             for xb, gb, tb in batches(val_idx, args.batch, shuffle=False):
                 pred = net(xb)
-                vl += float(0.5 * (((pred - gb) ** 2) * w).mean()
-                            + 0.5 * (((pred - tb) ** 2) * w).mean()); vb += 1
+                vl += float((1.0 - args.kd) * (((pred - gb) ** 2) * w).mean()
+                            + args.kd * (((pred - tb) ** 2) * w).mean()); vb += 1
         vl /= max(vb, 1)
         print(f'epoch {ep:2d}/{args.epochs}  train {run/max(nb,1):.4f}  val {vl:.4f}  '
               f'{time.time()-t0:.0f}s', flush=True)
