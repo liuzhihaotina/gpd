@@ -95,7 +95,10 @@ for i in $(seq 1 "$n"); do
       --ext-policy auto --save-ext --z-min-mm 10 --chunk "${CHUNK:-2}" \
       --depth-slot "${DEPTH_SLOT:-wrist}" \
       --blend "${BLEND:-4}" --blend-tau "${BLEND_TAU:-1.0}" \
-      $( [ "${TIP_LOG:-1}" = "1" ] && echo --tip-height-log ) "${fix_flags[@]}" "${extra[@]}" 2>&1 | tee -a "$log"
+      $( [ "${TIP_LOG:-1}" = "1" ] && echo --tip-height-log ) "${fix_flags[@]}" \
+      $( [ -n "${FORWARD_FIX:-}" ] && echo --forward-fix "$FORWARD_FIX" ) \
+      $( [ -n "${FORWARD_FIX_MAX:-}" ] && echo --forward-fix-max "$FORWARD_FIX_MAX" ) \
+      "${extra[@]}" 2>&1 | tee -a "$log"
   code=${PIPESTATUS[0]}
   if [ "$code" -ne 0 ]; then
     echo "!! 第 $i 集异常退出（code $code），停下来看看 $log" | tee -a "$log"

@@ -53,7 +53,7 @@ for i in $(seq 1 "$N"); do
   [ "${a:-}" = "q" ] && { echo "操作员中止（已跑 $((i - 1))/$N）"; break; }
   { echo "===== 第 $i 集（${POS_NAME[$idx]}）====="; } >> "$log"
   SKIPPED=0
-  DEPTH_SLOT=depth FIX=none ./scripts/validate_round.sh "$OBJ" 1 2>&1 | tee -a "$log"
+  DEPTH_SLOT=depth FIX=none FORWARD_FIX="${FORWARD_FIX:-}" FORWARD_FIX_MAX="${FORWARD_FIX_MAX:-}" ./scripts/validate_round.sh "$OBJ" 1 2>&1 | tee -a "$log"
   if [ "$SKIPPED" = 1 ]; then
     N_SKIP=$((N_SKIP + 1))
     echo "   第 $i 集记为跳过（不计成功也不计失败）；先把它放到一边，继续下一个位置"
