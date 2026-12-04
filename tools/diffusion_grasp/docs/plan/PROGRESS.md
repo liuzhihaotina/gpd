@@ -832,3 +832,20 @@ val674.csv     674 行（shard/row/episode/frame），与 eval_distill 的 5% �
 ref_12ch.py    12 通道构造参考实现（含 decode，反向验证：state 平面 126/63/234/255/128/61）
 116 集 teacher npz  生成中
 ```
+
+### 2026-12-04 student v3（teacher 钉 ours20a）
+
+| 宽度 | epoch | 参数 | val | student−demo | teacher−demo | 夹爪一致率 |
+|---|---|---|---|---|---|---|
+| w64 | 20 | 0.23M | 0.0226 | 12.4 | 13.5 | 93.4% |
+| w128 | 20 | 0.91M | 0.0210 | 10.8 | 13.5 | 94.1% |
+| w192 | 40 | 2.03M | 0.0188 | **8.8** | 13.5 | 95.4% |
+
+```text
+w192 20 epoch 只有 0.0226（比 w128 差），40 epoch 才 0.0188
+→ v2 那版 w192 "更差" 是欠训，不是容量问题
+QDQ 量化损失 w192 0.2 pulse：掉点 100% 来自学生≠老师
+```
+
+交付 `docs/加速板/distill/onnx_v3/`：三档 ONNX + norm_stats + teacher_eval116.tar.gz
++ val674.csv + ref_12ch.py + calib_512.npz；口径见 `reply8-端侧.md`。
