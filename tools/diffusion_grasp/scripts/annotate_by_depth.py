@@ -44,8 +44,10 @@ def segment(depth, K, amin=800, amax=9000, zmax=0.9):
     hmm = (P @ plane[0] + plane[1]) * 1000.0
     h, w = depth.shape
     m = (hmm > 6) & (hmm < 200) & (depth > 0) & (depth < zmax)
-    m[: int(0.35 * h)] = False          # 机械臂
-    m[:, : int(0.33 * w)] = False
+    m[: int(0.35 * h)] = False          # 机械臂在上方
+    # 左侧只切掉 6%：物体可能就摆在机械臂底座旁边（唇膏 20261202_064133 在 u=154），
+    # 靠下面的 3D 尺寸过滤把底座排除，而不是靠位置门限
+    m[:, : int(0.06 * w)] = False
     yy, xx = np.nonzero(m)
     if len(xx) < 400:
         return None
@@ -67,7 +69,21 @@ def segment(depth, K, amin=800, amax=9000, zmax=0.9):
                         if nk in vox and nk not in seen:
                             seen.add(nk); q.append(nk)
         clusters.append(comp)
-    good = [c for c in clusters if amin <= len(c) <= amax]
+    def extent(c):
+        q = pts[np.array(c)]
+        return (float(np.ptp(q[:, 0]) * 1000), float(np.ptp(q[:, 1]) * 1000),
+                float(np.ptp(q[:, 2]) * 1000))
+
+    good = []
+    for c in clusters:
+        if not (amin <= len(c) <= amax):
+            continue
+        ex, ey, ez = extent(c)
+        # 指尖大小：18 mm 唇膏 3D 尺寸约 19-21 × 62-64 × 22-28 mm；
+        # 机械臂底座要宽得多，靠这一条排除
+        if ex > 45 or ey > 130:
+            continue
+        good.append(c)
     if not good:
         return None
     # 最近的簇（相机 z 最小）= 桌上待抓的物体；墙上的线缆在 z≈0.5 m
@@ -81,11 +97,14 @@ def segment(depth, K, amin=800, amax=9000, zmax=0.9):
             'area_px': int(len(sub)), 'mask': None}
 
 
-def depths(ep: pathlib.Path):
+def depths(ep: pathlib.Path, all_frames: bool = False):
     out = []
     files = sorted((ep / 'frames').glob('*_depth.npz'))
-    # 物体是静态的，机械臂会盖住它：只看开头未遮挡的那几帧
-    for f in files[:6]:
+    # 物体是静态的，机械臂会盖住它：默认只看开头未遮挡的那几帧；
+    # 有些集前几帧物体还没进视野（2026-12-03），失败时扫全片
+    if not all_frames:
+        files = files[:6]
+    for f in files:
         z = np.load(f)
         out.append((z['depth'], z['K']))
     return out
@@ -109,6 +128,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument('--object', required=True)
     ap.add_argument('--apply', action='store_true')
+    ap.add_argument('--scan-all', action='store_true',
+                    help='失败时扫全片（物体可能前几帧还不在视野里）')
     args = ap.parse_args()
 
     rows = [r for r in csv.DictReader(open(ROOT / 'data/episodes/index.csv'))
@@ -138,6 +159,16 @@ def main() -> None:
             near = [x for x in votes if abs(x['u'] - v['u']) < 25 and abs(x['v'] - v['v']) < 25]
             if len(near) > n:
                 n, best = len(near), v
+        if n < 1 and args.scan_all:
+            votes = []
+            for depth, K in depths(ep, all_frames=True):
+                res = segment(depth, K)
+                if res and res.get('found'):
+                    votes.append(res)
+            for v in votes:
+                near = [x for x in votes if abs(x['u'] - v['u']) < 25 and abs(x['v'] - v['v']) < 25]
+                if len(near) > n:
+                    n, best = len(near), v
         if n < 1:
             fail.append((r['id'], 'no vote'))
             continue
@@ -158,7 +189,8 @@ def main() -> None:
     for ep, res in todo:
         row = {'frame': '000',
                'features': {'u': float(res['u']), 'v': float(res['v']),
-                            'w': int(res.get('w') or 0), 'h': int(res.get('h') or 0)},
+                            'w': int(res.get('w') or 0), 'h': int(res.get('h') or 0),
+                            'height_mm': res.get('height_mm'), 'z_m': res.get('z_m')},
                'source': 'backfill_depth'}
         with (ep / 'detections.jsonl').open('a') as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + '\n')

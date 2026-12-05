@@ -16,10 +16,13 @@ Decision rule used in docs/plan/20261125_depth_channel_plan.md:
 from __future__ import annotations
 
 import argparse
+import pathlib
+import sys
 
 import numpy as np
 
-import depth_encode as de
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))   # 允许从仓库根直接跑
+import depth_encode as de  # noqa: E402
 
 ARM_X_MAX = 0.34          # 机械臂在画面左侧，物体一般在中/右
 TOP_Y_MIN = 0.50          # 只在下半部找（桌面）

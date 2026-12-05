@@ -302,6 +302,14 @@ def main():
                 src_ext = ep_dir / t['source_image_ext']
                 if src_ext.exists():
                     shutil.copy2(src_ext, dst / 'frames' / t['frame_ext'])
+            # 深度：采集时 --save-ext 会存 NNN_depth_rgb.png（喂模型）+ NNN_depth.npz（原始，
+            # 便于换编码参数重算）。以前没复制，结果 data/episodes 里一集都没有深度，
+            # to_lerobot 只能回退腕部图（2026-11-27 发现）
+            src_stem, dst_stem = Path(t['source_image']).stem, Path(t['frame']).stem
+            for suf in ('_depth_rgb.png', '_depth.npz'):
+                src_d = ep_dir / 'frames' / f'{src_stem}{suf}'
+                if src_d.exists():
+                    shutil.copy2(src_d, dst / 'frames' / f'{dst_stem}{suf}')
         shutil.copy2(ep_dir / b['final']['image'], dst / 'frames' / ('final' + (Path(b['final']['image']).suffix or '.png')))
         # Keep the placement record: coverage_report and the close-pose fits read u/v from it,
         # and rebuilding used to wipe them (coverage for the red block fell 135 -> 48).
