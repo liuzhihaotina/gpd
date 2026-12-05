@@ -40,6 +40,25 @@ def load_rgb(p: pathlib.Path, size: int) -> np.ndarray:
     return np.asarray(im, np.uint8)
 
 
+def ep_uv(episodes: pathlib.Path, eid: str) -> dict:
+    """{frame_stem: (u, v)} from detections.jsonl; only rows that carry u/v."""
+    out = {}
+    p = episodes / eid / 'detections.jsonl'
+    if not p.exists():
+        return out
+    for line in p.read_text().splitlines():
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        f = d.get('features') or {}
+        if f.get('u') is None or f.get('v') is None:
+            continue
+        stem = pathlib.Path(str(d.get('frame', ''))).stem
+        out[stem] = (float(f['u']), float(f['v']))
+    return out
+
+
 def ep_steps(episodes: pathlib.Path, eid: str):
     p = episodes / eid / 'steps.jsonl'
     steps = [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
@@ -63,6 +82,8 @@ def main() -> None:
                     default=pathlib.Path('/root/autodl-tmp/sla/distill/student_shards'))
     ap.add_argument('--size', type=int, default=160)
     ap.add_argument('--shard-size', type=int, default=500)
+    ap.add_argument('--with-uv', action='store_true',
+                    help='每行带物体像素 (u,v)，缺检测记 NaN（辅助头用）')
     ap.add_argument('--with-depth-flag', action='store_true',
                     help='只加一列 has_depth（不增加图像通道），用于同口径子集评估')
     ap.add_argument('--with-slot3', action='store_true',
@@ -119,6 +140,8 @@ def main() -> None:
     buf = {k: [] for k in ('x', 'state', 'state_norm', 'y_gt', 'y_te', 'ep', 'frame')}
     if args.with_slot3 or args.with_depth_flag:
         buf['has_depth'] = []
+    if args.with_uv:
+        buf['uv'] = []
     buf_keys = list(buf)
     buf = {k: [] for k in buf_keys}
 
@@ -142,6 +165,10 @@ def main() -> None:
     for i, eid in enumerate(eps):
         z = np.load(args.labels / f'{eid}.npz')
         steps, ax = ep_steps(args.episodes, eid)
+        uvm = ep_uv(args.episodes, eid) if args.with_uv else {}
+        # 物体在整集里不动：只有首帧带检测时，把那一对 (u,v) 复制到全集的帧上
+        uv_default = (float(np.median([v[0] for v in uvm.values()])),
+                      float(np.median([v[1] for v in uvm.values()]))) if uvm else None
         fr = args.episodes / eid / 'frames'
         # z['frames'] holds the frame STEM (some episodes start at 001) -> the
         # row order is positional, do not index steps with it.
@@ -176,6 +203,9 @@ def main() -> None:
             buf['frame'].append(z['frames'][j])
             if args.with_slot3 or args.with_depth_flag:
                 buf['has_depth'].append(has_d)
+            if args.with_uv:
+                uv = uvm.get(pathlib.Path(st['frame']).stem, uv_default)
+                buf['uv'].append(uv if uv else (np.nan, np.nan))
             total += 1
             if len(buf['x']) >= args.shard_size:
                 flush()

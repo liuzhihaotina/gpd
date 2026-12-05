@@ -59,7 +59,7 @@ def main() -> None:
 
     X, Yg, Yt = [], [], []
     for f in files:
-        x, a, b = load_shard(f, ns)
+        x, a, b, _uv = load_shard(f, ns)
         if hold is None:
             X.append(x[::args.val_every]); Yg.append(a[::args.val_every]); Yt.append(b[::args.val_every])
         else:

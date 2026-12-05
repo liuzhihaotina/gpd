@@ -41,14 +41,16 @@ class Safe(nn.Module):
         self.ss = SpatialSoftmax(width, k) if readout == 'spatial_softmax' else None
         self.pool = nn.AdaptiveAvgPool2d(1)
         self.head = nn.Linear(2 * k if readout == 'spatial_softmax' else width, H * D)
+        self.aux = nn.Linear(2 * k if readout == 'spatial_softmax' else width, 2)
         self.register_buffer('mean', torch.tensor(127.5))
         self.register_buffer('scale', torch.tensor(127.5))
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, aux: bool = False):
         x = (x.float() - self.mean) / self.scale
         f = self.body(x)
-        x = self.ss(f) if self.readout == 'spatial_softmax' else self.pool(f).flatten(1)
-        return self.head(x).view(-1, H, D)
+        feat = self.ss(f) if self.readout == 'spatial_softmax' else self.pool(f).flatten(1)
+        act = self.head(feat).view(-1, H, D)
+        return (act, self.aux(feat)) if aux else act
 
 
 class SpatialSoftmax(nn.Module):
@@ -131,8 +133,11 @@ def load_shard(p: pathlib.Path, norm: dict):
     planes = np.round((sn + 1.0) * 127.5).clip(0, 255).astype(np.uint8)
     imgs = x6 if x6.shape[1] in (6, 9) else x6[:, :6]
     x = np.concatenate([imgs, planes[:, :, None, None].repeat(S, 2).repeat(S, 3)], 1)
+    uv = None
+    if 'uv' in z.files:
+        uv = torch.from_numpy(np.asarray(z['uv'], np.float32))
     return (torch.from_numpy(x), torch.from_numpy(z['y_gt'].astype(np.float32)),
-            torch.from_numpy(z['y_te'].astype(np.float32)))
+            torch.from_numpy(z['y_te'].astype(np.float32)), uv)
 
 
 def main() -> None:
@@ -150,6 +155,8 @@ def main() -> None:
     ap.add_argument('--readout', default='gap', choices=('gap', 'spatial_softmax'))
     ap.add_argument('--keypoints', type=int, default=8)
     ap.add_argument('--no-pretrained', action='store_true')
+    ap.add_argument('--aux-uv', type=float, default=0.0,
+                    help='(u,v) 辅助头权重，0=关闭；坐标归一化到 [0,1]')
     ap.add_argument('--kd', type=float, default=0.5,
                     help='教师损失权重：0=纯 BC，1=纯 KD，0.5=BC+KD')
     ap.add_argument('--holdout-episodes', type=int, default=60,
@@ -161,11 +168,15 @@ def main() -> None:
 
     files = sorted(args.shards.glob('shard_*.npz'))
     print(f'{len(files)} shards', flush=True)
-    X, Yg, Yt = [], [], []
+    X, Yg, Yt, UV = [], [], [], []
     for f in files:
-        x, a, b = load_shard(f, {})
+        x, a, b, uv = load_shard(f, {})
         X.append(x); Yg.append(a); Yt.append(b)
+        UV.append(uv if uv is not None else torch.full((len(x), 2), float('nan')))
     X = torch.cat(X); Yg = torch.cat(Yg); Yt = torch.cat(Yt)
+    UV = torch.cat(UV)
+    has_uv = torch.isfinite(UV).all(1)
+    print(f'u/v 标注行 {int(has_uv.sum())}/{len(UV)}', flush=True)
     print(f'{len(X)} rows  x={tuple(X.shape)}', flush=True)
 
     w = torch.full((H, D), POSE_W); w[:, 5] = GRIP_W
@@ -205,21 +216,29 @@ def main() -> None:
         idx = idx[torch.randperm(len(idx))] if shuffle else idx
         for i in range(0, len(idx) - bs + 1, bs):
             j = idx[i:i + bs]
-            yield X[j].to(dev), Yg[j].to(dev), Yt[j].to(dev)
+            yield X[j].to(dev), Yg[j].to(dev), Yt[j].to(dev), UV[j].to(dev)
 
     best = 1e9
     for ep in range(1, args.epochs + 1):
         net.train(); t0 = time.time(); run = 0.0; nb = 0
-        for xb, gb, tb in batches(tr_idx, args.batch):
-            pred = net(xb)
+        for xb, gb, tb, ub in batches(tr_idx, args.batch):
+            if args.aux_uv > 0:
+                pred, uv_hat = net(xb, aux=True)
+            else:
+                pred = net(xb)
             l_gt = (((pred - gb) ** 2) * w).mean()
             l_te = (((pred - tb) ** 2) * w).mean()
             loss = (1.0 - args.kd) * l_gt + args.kd * l_te
+            if args.aux_uv > 0:
+                m = torch.isfinite(ub).all(1)
+                if m.any():
+                    tgt = torch.stack([ub[m, 0] / 848.0, ub[m, 1] / 480.0], 1)
+                    loss = loss + args.aux_uv * (((uv_hat[m] - tgt) ** 2).mean())
             opt.zero_grad(set_to_none=True); loss.backward(); opt.step(); sched.step()
             run += float(loss); nb += 1
         net.eval(); vl = 0.0; vb = 0
         with torch.no_grad():
-            for xb, gb, tb in batches(val_idx, args.batch, shuffle=False):
+            for xb, gb, tb, ub in batches(val_idx, args.batch, shuffle=False):
                 pred = net(xb)
                 vl += float((1.0 - args.kd) * (((pred - gb) ** 2) * w).mean()
                             + args.kd * (((pred - tb) ** 2) * w).mean()); vb += 1
@@ -229,6 +248,7 @@ def main() -> None:
         if vl < best:
             best = vl
             torch.save({'state': net.state_dict(), 'width': args.width, 'in_ch': in_ch,
+                        'aux_uv': args.aux_uv,
                         'net': args.net, 'readout': args.readout, 'k': args.keypoints,
                         'val': vl, 'norm': json.loads((args.shards / 'norm_stats.json').read_text())},
                        args.out / f'student_{args.net}_w{args.width}.pt')
