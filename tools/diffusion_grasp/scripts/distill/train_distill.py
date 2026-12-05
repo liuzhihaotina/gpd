@@ -28,7 +28,7 @@ GRIP_W = 1.0
 
 
 class Safe(nn.Module):
-    def __init__(self, width: int = 64, in_ch: int = 12):
+    def __init__(self, width: int = 64, in_ch: int = 15):
         super().__init__()
         layers, c = [], in_ch
         for _ in range(7):
@@ -53,8 +53,9 @@ def load_shard(p: pathlib.Path, norm: dict):
     sn = z['state_norm'].astype(np.float32)         # (N,6)
     n = x6.shape[0]
     planes = np.round((sn + 1.0) * 127.5).clip(0, 255).astype(np.uint8)
-    x12 = np.concatenate([x6, planes[:, :, None, None].repeat(S, 2).repeat(S, 3)], 1)
-    return (torch.from_numpy(x12), torch.from_numpy(z['y_gt'].astype(np.float32)),
+    imgs = x6 if x6.shape[1] in (6, 9) else x6[:, :6]
+    x = np.concatenate([imgs, planes[:, :, None, None].repeat(S, 2).repeat(S, 3)], 1)
+    return (torch.from_numpy(x), torch.from_numpy(z['y_gt'].astype(np.float32)),
             torch.from_numpy(z['y_te'].astype(np.float32)))
 
 
@@ -90,7 +91,9 @@ def main() -> None:
     w = torch.full((H, D), POSE_W); w[:, 5] = GRIP_W
     w = w.to(dev)
 
-    net = Safe(args.width).to(dev)
+    in_ch = int(X.shape[1])
+    print(f'input channels {in_ch}', flush=True)
+    net = Safe(args.width, in_ch=in_ch).to(dev)
     n_par = sum(p.numel() for p in net.parameters())
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
     steps = max(1, len(X) // args.batch) * args.epochs
@@ -144,7 +147,7 @@ def main() -> None:
               f'{time.time()-t0:.0f}s', flush=True)
         if vl < best:
             best = vl
-            torch.save({'state': net.state_dict(), 'width': args.width,
+            torch.save({'state': net.state_dict(), 'width': args.width, 'in_ch': in_ch,
                         'val': vl, 'norm': json.loads((args.shards / 'norm_stats.json').read_text())},
                        args.out / f'student_{args.net}_w{args.width}.pt')
             print(f'  saved (val {vl:.4f})', flush=True)

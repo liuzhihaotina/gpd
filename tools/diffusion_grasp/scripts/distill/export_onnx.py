@@ -28,11 +28,13 @@ def main() -> None:
     args = ap.parse_args()
 
     ck = torch.load(args.ckpt, map_location='cpu', weights_only=False)
-    net = Safe(ck['width']).eval()
+    in_ch = int(ck.get('in_ch', 12))
+    net = Safe(ck['width'], in_ch=in_ch).eval()
     net.load_state_dict(ck['state'])
-    out = args.out or args.ckpt.with_name(f'student_safe_12ch_{S}_w{ck["width"]}_innorm.onnx')
+    out = args.out or args.ckpt.with_name(
+        f'student_safe_{in_ch}ch_{S}_w{ck["width"]}_innorm.onnx')
 
-    dummy = torch.zeros(1, 12, S, S, dtype=torch.uint8)
+    dummy = torch.zeros(1, in_ch, S, S, dtype=torch.uint8)
     torch.onnx.export(net, dummy, str(out), input_names=['images'], output_names=['actions'],
                       opset_version=13, do_constant_folding=True, dynamo=False)
     print(f'{out}  {out.stat().st_size/1e6:.2f} MB')

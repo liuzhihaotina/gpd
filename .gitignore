@@ -80,3 +80,6 @@ models/lenet/3channels/
 /cloud_backup/
 *.pth
 /tools/arm_visual_servo_external/agent_context/data/
+
+# 本地临时备份（分片/权重/标签）
+/backup/

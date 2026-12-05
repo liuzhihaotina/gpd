@@ -33,6 +33,8 @@ def main() -> None:
     ap.add_argument('--shards', type=pathlib.Path,
                     default=pathlib.Path('/root/autodl-tmp/sla/distill/student_shards'))
     ap.add_argument('--val-every', type=int, default=20, help='每 N 行取 1 行做验证')
+    ap.add_argument('--only-depth', action='store_true',
+                    help='只在第 3 槽真是深度的那些行上评估（需要分片带 has_depth）')
     ap.add_argument('--holdout-episodes', type=int, default=0,
                     help='>0 就只用按 episode 留出的那些集（与训练同一 seed）')
     ap.add_argument('--split-seed', type=int, default=0)
@@ -41,7 +43,7 @@ def main() -> None:
 
     ck = torch.load(args.ckpt, map_location=dev, weights_only=False)
     ns = ck['norm']
-    net = Safe(ck['width']).to(dev)
+    net = Safe(ck['width'], in_ch=ck.get('in_ch', 12)).to(dev)
     net.load_state_dict(ck['state']); net.eval()
 
     files = sorted(args.shards.glob('shard_*.npz'))
@@ -60,8 +62,11 @@ def main() -> None:
         if hold is None:
             X.append(x[::args.val_every]); Yg.append(a[::args.val_every]); Yt.append(b[::args.val_every])
         else:
-            ep = np.asarray(np.load(f, allow_pickle=True)['ep'], dtype=str)
+            zz = np.load(f, allow_pickle=True)
+            ep = np.asarray(zz['ep'], dtype=str)
             m = np.isin(ep, list(hold))
+            if args.only_depth and 'has_depth' in zz.files:
+                m &= np.asarray(zz['has_depth']).astype(bool)
             X.append(x[torch.from_numpy(m)]); Yg.append(a[torch.from_numpy(m)])
             Yt.append(b[torch.from_numpy(m)])
     X = torch.cat(X); Yg = torch.cat(Yg).numpy(); Yt = torch.cat(Yt).numpy()

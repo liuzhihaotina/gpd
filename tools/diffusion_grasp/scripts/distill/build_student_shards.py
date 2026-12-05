@@ -63,6 +63,11 @@ def main() -> None:
                     default=pathlib.Path('/root/autodl-tmp/sla/distill/student_shards'))
     ap.add_argument('--size', type=int, default=160)
     ap.add_argument('--shard-size', type=int, default=500)
+    ap.add_argument('--with-depth-flag', action='store_true',
+                    help='只加一列 has_depth（不增加图像通道），用于同口径子集评估')
+    ap.add_argument('--with-slot3', action='store_true',
+                    help='第 3 个图像槽（教师当时看的那张：有深度就是深度编码，否则腕图副本）')
+
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -112,6 +117,13 @@ def main() -> None:
 
     # ---- pass 2: rows -------------------------------------------------------
     buf = {k: [] for k in ('x', 'state', 'state_norm', 'y_gt', 'y_te', 'ep', 'frame')}
+    if args.with_slot3 or args.with_depth_flag:
+        buf['has_depth'] = []
+    buf_keys = list(buf)
+    buf = {k: [] for k in buf_keys}
+
+    def reset():
+        return {k: [] for k in buf_keys}
     n_shard = 0
     total = 0
 
@@ -125,7 +137,7 @@ def main() -> None:
         np.savez_compressed(p, **out)
         print(f'  {p.name}: {len(buf["x"])} rows', flush=True)
         n_shard += 1
-        buf = {k: [] for k in buf}
+        buf = reset()
 
     for i, eid in enumerate(eps):
         z = np.load(args.labels / f'{eid}.npz')
@@ -141,8 +153,20 @@ def main() -> None:
                 continue
             s = z['state'][j].astype(np.float32)
             g = gt_chunk(ax, j)
-            x = np.concatenate([load_rgb(high, args.size).transpose(2, 0, 1),
-                                load_rgb(wrist, args.size).transpose(2, 0, 1)], 0)
+            imgs = [load_rgb(high, args.size).transpose(2, 0, 1),
+                    load_rgb(wrist, args.size).transpose(2, 0, 1)]
+            has_d = 0
+            if args.with_slot3 or args.with_depth_flag:
+                stem = pathlib.Path(st['frame']).stem
+                slot3 = wrist
+                for suf in ('_depth_rgb.png', '_depth_rgb.jpg'):
+                    cand = fr / f'{stem}{suf}'
+                    if cand.exists():
+                        slot3, has_d = cand, 1
+                        break
+                if args.with_slot3:
+                    imgs.append(load_rgb(slot3, args.size).transpose(2, 0, 1))
+            x = np.concatenate(imgs, 0)
             buf['x'].append(x)
             buf['state'].append(s)
             buf['state_norm'].append(((s - lo) / np.maximum(hi - lo, 1e-6) * 2 - 1).astype(np.float32))
@@ -150,6 +174,8 @@ def main() -> None:
             buf['y_te'].append(norm_target(z['action'][j].astype(np.float32), s))
             buf['ep'].append(eid)
             buf['frame'].append(z['frames'][j])
+            if args.with_slot3 or args.with_depth_flag:
+                buf['has_depth'].append(has_d)
             total += 1
             if len(buf['x']) >= args.shard_size:
                 flush()
