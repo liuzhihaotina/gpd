@@ -12,7 +12,13 @@ Hailo-10H 端侧蒸馏项目的文档与交付物。
 | `onnx_v3/hef/` | 编译产物（H10 HEF） |
 | `experiments/` | 端侧实验记录 |
 
-## 当前状态（2026-12-04）
+## 当前状态（2026-12-05）
+
+- 定版 **w128**；BC 与 BC+KD 两版 HEF 均已编好（0.43 ms，量化误差 1.5 / 2.1 pulse）
+- 安全网关落地：`safety_core.py` / `safety_ros.py` + 7 条单测，包络照抄 run_recorded_sequence.py
+- analyze-noise 结论：量化不是瓶颈，维持 INT8（详见 experiments/2026-12-05_analyze_noise.md）
+
+## 历史状态（2026-12-04）
 
 - w192 已编成 HEF：3.0 MB，设备延迟 **0.55 ms**
 - HEF vs ONNX：交付标定集 1.86 pulse；同分布标定 0.57 pulse → 待用随机标定集重编
