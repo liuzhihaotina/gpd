@@ -14,7 +14,7 @@ import argparse, json, pathlib
 import numpy as np
 import torch
 
-from train_distill import Safe, load_shard, H, D, S
+from train_distill import build_net, Safe, load_shard, H, D, S
 
 NAMES = ('ID2', 'ID3', 'ID4', 'ID5', 'ID6', 'ID1')
 
@@ -43,7 +43,8 @@ def main() -> None:
 
     ck = torch.load(args.ckpt, map_location=dev, weights_only=False)
     ns = ck['norm']
-    net = Safe(ck['width'], in_ch=ck.get('in_ch', 12)).to(dev)
+    net = build_net(ck.get('net', 'safe'), ck['width'], ck.get('in_ch', 12),
+                    ck.get('readout', 'gap'), ck.get('k', 8), False).to(dev)
     net.load_state_dict(ck['state']); net.eval()
 
     files = sorted(args.shards.glob('shard_*.npz'))

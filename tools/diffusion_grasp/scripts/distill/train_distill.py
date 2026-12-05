@@ -28,7 +28,8 @@ GRIP_W = 1.0
 
 
 class Safe(nn.Module):
-    def __init__(self, width: int = 64, in_ch: int = 15):
+    def __init__(self, width: int = 64, in_ch: int = 15,
+                 readout: str = 'gap', k: int = 8):
         super().__init__()
         layers, c = [], in_ch
         for _ in range(7):
@@ -36,15 +37,90 @@ class Safe(nn.Module):
                        nn.BatchNorm2d(width), nn.ReLU(inplace=True)]
             c = width
         self.body = nn.Sequential(*layers)
+        self.readout = readout
+        self.ss = SpatialSoftmax(width, k) if readout == 'spatial_softmax' else None
         self.pool = nn.AdaptiveAvgPool2d(1)
-        self.head = nn.Linear(width, H * D)
+        self.head = nn.Linear(2 * k if readout == 'spatial_softmax' else width, H * D)
         self.register_buffer('mean', torch.tensor(127.5))
         self.register_buffer('scale', torch.tensor(127.5))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = (x.float() - self.mean) / self.scale
-        x = self.pool(self.body(x)).flatten(1)
+        f = self.body(x)
+        x = self.ss(f) if self.readout == 'spatial_softmax' else self.pool(f).flatten(1)
         return self.head(x).view(-1, H, D)
+
+
+class SpatialSoftmax(nn.Module):
+    """K 个注意力图 → K 个关键点坐标（soft-argmax），坐标归一化到 [-1, 1]。"""
+
+    def __init__(self, in_ch: int, k: int = 8):
+        super().__init__()
+        self.k = k
+        self.attn = nn.Conv2d(in_ch, k, 1)
+
+    def forward(self, f: torch.Tensor) -> torch.Tensor:
+        b, _, h, w = f.shape
+        a = self.attn(f).flatten(2)                      # (B,K,HW)
+        a = torch.softmax(a, dim=-1)
+        xs = torch.linspace(-1, 1, w, device=f.device)
+        ys = torch.linspace(-1, 1, h, device=f.device)
+        gy, gx = torch.meshgrid(ys, xs, indexing='ij')
+        px = (a * gx.flatten()).sum(-1)                  # (B,K)
+        py = (a * gy.flatten()).sum(-1)
+        return torch.cat([px, py], 1)                    # (B,2K)
+
+
+class MBV3S(nn.Module):
+    """ImageNet MobileNetV3-Small 主干；首层权重按通道复制（12/15 通道输入）。
+
+    readout='gap'            自适应平均池化 + FC（与 Safe 同读出，只换主干）
+    readout='spatial_softmax' K 个关键点坐标 + FC（测"位置读出"）
+    """
+
+    def __init__(self, width: int = None, in_ch: int = 12, readout: str = 'gap',
+                 k: int = 8, pretrained: bool = True):
+        super().__init__()
+        import torchvision
+        m = torchvision.models.mobilenet_v3_small(
+            weights='IMAGENET1K_V1' if pretrained else None)
+        self.body = m.features
+        c = 576
+        w3 = self.body[0][0].weight.data.clone()          # (out,3,3,3)
+        out, _, kh, kw = w3.shape
+        new = torch.zeros(out, in_ch, kh, kw)
+        for i in range(in_ch):
+            new[:, i] = w3[:, i % 3] / max(1, in_ch // 3)
+        new *= 3.0 * max(1, in_ch // 3) / max(1, in_ch) * (in_ch / 3.0) / max(1, in_ch // 3)
+        # 上式等价于"复制并保持总能量"：每组 3 通道共享同一权重，幅度按 3/in_ch 缩放
+        new = torch.zeros(out, in_ch, kh, kw)
+        for i in range(in_ch):
+            new[:, i] = w3[:, i % 3] * (3.0 / in_ch)
+        self.body[0][0] = nn.Conv2d(in_ch, out, kh, stride=2, padding=1, bias=False)
+        self.body[0][0].weight.data = new
+        self.readout = readout
+        self.ss = SpatialSoftmax(c, k) if readout == 'spatial_softmax' else None
+        feat = 2 * k if readout == 'spatial_softmax' else c
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.head = nn.Linear(feat, H * D)
+        self.register_buffer('mean', torch.tensor(127.5))
+        self.register_buffer('scale', torch.tensor(127.5))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = (x.float() - self.mean) / self.scale
+        f = self.body(x)
+        if self.readout == 'spatial_softmax':
+            h = self.ss(f)
+        else:
+            h = self.pool(f).flatten(1)
+        return self.head(h).view(-1, H, D)
+
+
+def build_net(backbone: str, width: int, in_ch: int, readout: str, k: int,
+              pretrained: bool) -> nn.Module:
+    if backbone == 'mbv3s':
+        return MBV3S(width, in_ch=in_ch, readout=readout, k=k, pretrained=pretrained)
+    return Safe(width, in_ch=in_ch, readout=readout, k=k)
 
 
 def load_shard(p: pathlib.Path, norm: dict):
@@ -69,7 +145,11 @@ def main() -> None:
     ap.add_argument('--lr', type=float, default=1e-3)
     ap.add_argument('--out', type=pathlib.Path,
                     default=pathlib.Path('/root/autodl-tmp/sla/distill/ckpt'))
-    ap.add_argument('--net', default='safe')
+    ap.add_argument('--net', default='safe', choices=('safe', 'mbv3s'),
+                    help='safe = 我们自己的 7 层 CNN；mbv3s = ImageNet MobileNetV3-Small')
+    ap.add_argument('--readout', default='gap', choices=('gap', 'spatial_softmax'))
+    ap.add_argument('--keypoints', type=int, default=8)
+    ap.add_argument('--no-pretrained', action='store_true')
     ap.add_argument('--kd', type=float, default=0.5,
                     help='教师损失权重：0=纯 BC，1=纯 KD，0.5=BC+KD')
     ap.add_argument('--holdout-episodes', type=int, default=60,
@@ -93,7 +173,8 @@ def main() -> None:
 
     in_ch = int(X.shape[1])
     print(f'input channels {in_ch}', flush=True)
-    net = Safe(args.width, in_ch=in_ch).to(dev)
+    net = build_net(args.net, args.width, in_ch, args.readout, args.keypoints,
+                    not args.no_pretrained).to(dev)
     n_par = sum(p.numel() for p in net.parameters())
     opt = torch.optim.AdamW(net.parameters(), lr=args.lr, weight_decay=1e-4)
     steps = max(1, len(X) // args.batch) * args.epochs
@@ -148,6 +229,7 @@ def main() -> None:
         if vl < best:
             best = vl
             torch.save({'state': net.state_dict(), 'width': args.width, 'in_ch': in_ch,
+                        'net': args.net, 'readout': args.readout, 'k': args.keypoints,
                         'val': vl, 'norm': json.loads((args.shards / 'norm_stats.json').read_text())},
                        args.out / f'student_{args.net}_w{args.width}.pt')
             print(f'  saved (val {vl:.4f})', flush=True)

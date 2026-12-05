@@ -14,7 +14,7 @@ import argparse, json, pathlib
 import numpy as np
 import torch
 
-from train_distill import Safe, H, D, S
+from train_distill import build_net, Safe, H, D, S
 
 FORBID = {'If', 'Loop', 'Scan', 'Attention', 'MultiHeadAttention', 'Einsum',
           'NonMaxSuppression', 'GridSample', 'Resize', 'Upsample', 'LSTM', 'GRU'}
@@ -29,7 +29,8 @@ def main() -> None:
 
     ck = torch.load(args.ckpt, map_location='cpu', weights_only=False)
     in_ch = int(ck.get('in_ch', 12))
-    net = Safe(ck['width'], in_ch=in_ch).eval()
+    net = build_net(ck.get('net', 'safe'), ck['width'], in_ch,
+                    ck.get('readout', 'gap'), ck.get('k', 8), False).eval()
     net.load_state_dict(ck['state'])
     out = args.out or args.ckpt.with_name(
         f'student_safe_{in_ch}ch_{S}_w{ck["width"]}_innorm.onnx')
