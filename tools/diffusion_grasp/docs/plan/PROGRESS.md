@@ -959,3 +959,13 @@ QDQ：量化损失 0.2 pulse（与 12ch 一致）
 ```
 
 端侧已把编排从 4369 ms 降到 63-85 ms（reply19-训练侧），下一步优先 K 扫描。
+
+### 2026-12-05 端侧口径核对：41 pulse 是解码错误，正确 8.84
+
+```text
+用 onnxruntime 跑同一份 ckpt15d ONNX、同一份 shard_0026（60 行）：
+  ID2 4.3 ID3 6.3 ID4 11.0 ID5 8.6 ID6 4.1 ID1 18.9  均值 8.84（端侧报 41）
+两种常见错法：忘记加 state → 390 pulse；归一化值直接 *1000 → 65 pulse
+深度编码逐位验证：同一帧 raw depth → encode() 与存盘 _depth_rgb 逐通道最大差 = 0
+  注意：npz 的 plane 是 4 向量，encode() 要 (normal, dd)；先编码 848×480 再缩 160
+```
