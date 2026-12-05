@@ -889,3 +889,17 @@ QDQ 量化损失 w192 0.2 pulse：掉点 100% 来自学生≠老师
 方差来自动作生成（流模型采样）与执行时机。
 顺带记录：`diag_toolpoint_vs_depth.py` 里"当前 vs 示范工具点"那列在画面边缘是外推
 （v=466 超出拟合采样范围 ~350），会出现 100+ mm 的假偏差，不能当结论用。
+
+### 2026-12-05 蒸馏第 18 轮：闭合参数、定 w128、纯 BC 更正
+
+```text
+闭合参数（生产默认）：close_step 50 / rounds 12 / contact_advance 10 / retries 3 /
+  reopen 300 / retry_id5 40 / empty_id1 628 / max_id1 640 / lift 40mm ×2 / mode grab
+  逐物体覆盖：pen_10mm empty 648 max 655；小橘子 close_id5_offset +12
+
+宽度定 w128（0.92M）：留出上与 w192 打平（17.0 vs 16.8），HEF 1.7 vs 3.2 MB
+交付 onnx_v4/ckptBC_w128.onnx 与 ckptKD05_w128.onnx（各 3.63 MB）
+
+更正：纯 BC 的 student−demo = 14.7，teacher = 15.2 → 学生比老师更贴示范；
+      BC+KD 17.0、纯 KD 21.1（夹爪一致率 81.9%）→ KD 把学生从示范上拉开
+含义：容量够；教师标签不天然更好；BC vs BC+KD 只能真机裁
