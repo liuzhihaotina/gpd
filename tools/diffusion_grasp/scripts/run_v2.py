@@ -512,6 +512,24 @@ def object_uv(image, preset: str = 'orange', hsv: str | None = None, min_area: i
         return (float(np.median(xs)), float(np.median(ys)))
 
 
+# 抓取像素（2026-12-05 实测）：腕部 640x400 下，物体在闭爪瞬间的质心与物体无关，
+# 6 个物体 p50 只差 18 px。用它做"是否对准"的日志，不影响策略输出。
+GRASP_PX_WRIST = (378.0, 341.0)
+
+
+def grasp_px_error(image, args):
+    """(du, dv, dist) of the object centroid vs GRASP_PX_WRIST, or None."""
+    try:
+        st = object_stats(image, args.servo_color, args.servo_hsv, args.servo_min_area)
+    except Exception:                                     # noqa: BLE001
+        return None
+    if not st:
+        return None
+    du = float(st[0]) - GRASP_PX_WRIST[0]
+    dv = float(st[1]) - GRASP_PX_WRIST[1]
+    return du, dv, (du * du + dv * dv) ** 0.5
+
+
 def object_stats(image, preset: str = 'orange', hsv: str | None = None, min_area: int = 300):
     """(u, v, w, h) of the largest colour blob, or None.
 
@@ -953,6 +971,10 @@ def main():
     ap.add_argument('--object-height-mm', type=float, default=None,
                     help='物体顶面高度（mm）。不给则开局用 D435i 自动测（背景差分 + 桌面线），'
                          '测不到就用 data/object_heights.json 的默认值。作为第 7 维 state 喂给模型')
+    ap.add_argument('--grasp-px', type=float, default=1.0,
+                    help='闭爪前记录腕部抓取像素偏差（目标 378,341）；0=关闭')
+    ap.add_argument('--grasp-px-gate', type=float, default=0.0,
+                    help='>0 时偏差超过这个 px 数就拒绝自动闭爪（记 not_aligned）')
     ap.add_argument('--tip-height-log', action='store_true',
                     help='每集记录"模型闭爪时指尖离桌面多高"（用 data/tip_height_fit.json），'
                          '只记录、不改变行为')
@@ -2130,26 +2152,43 @@ def main():
                             print(f'    示范工具点 x {tp[0]:.0f} z {tp[1]:.0f} mm ｜ 当前 x {here[0] * 1000:.0f} '
                                   f'z {here[2] * 1000:.0f} mm ｜ 差 {here[0] * 1000 - tp[0]:+.0f} / '
                                   f'{here[2] * 1000 - tp[1]:+.0f} mm', flush=True)
-                    if args.tip_height_log:
-                        tip_h_at_close = tip_height_log(read_axes(channel, quiet=True)[0] or axes,
-                                                       obj_top_mm, '（真正闭爪时）')
-                    row['close'] = close_with_retries(channel, int(axes['1']), args,
-                                                      int(axes['5']), row,
-                                                      min_id5=(fit_now or {}).get('ID5', 0) - 25
-                                                      if fit_now else None, fit=fit_now,
-                                                      start_uv=start_uv)
-                    close_info = row['close']
-                    close_axes = dict(axes)
-                    result_id1 = row['close'].get('id1')
-                    print('    闭爪探测 ' + json.dumps({k: v for k, v in row['close'].items() if k != 'trail'}, ensure_ascii=False), flush=True)
-                    if dag:
-                        cf = run_dir / 'frames' / f'{step:02d}_close.jpg'
-                        grab(channel, cf)
-                        a_now, _ = read_axes(channel)
-                        dag.snap(cf, a_now or axes, 'after_close',
-                                 ext_path=grab_ext(run_dir / 'frames' / f'{step:02d}_close_ext.jpg')
-                                 if args.save_ext else None)
-                    outcome = 'close'
+                    if args.grasp_px and image is not None:
+                        g = grasp_px_error(image, args)
+                        if g:
+                            du, dv, dist = g
+                            row['grasp_px'] = {'du': round(du, 1), 'dv': round(dv, 1),
+                                               'dist': round(dist, 1)}
+                            print(f'    腕部抓取像素 偏差 du {du:+.0f} dv {dv:+.0f} px'
+                                  f'（目标 {GRASP_PX_WRIST[0]:.0f},{GRASP_PX_WRIST[1]:.0f}，'
+                                  f'距离 {dist:.0f}）', flush=True)
+                            if args.grasp_px_gate > 0 and dist > args.grasp_px_gate:
+                                outcome = 'not_aligned'
+                                print(f'    !! 偏离 {dist:.0f} px > 阈值 {args.grasp_px_gate:.0f}'
+                                      f'，拒绝自动闭爪（grasp_px_gate）', flush=True)
+                    if outcome == 'not_aligned':
+                        pass
+                    else:
+                        if args.tip_height_log:
+                            tip_h_at_close = tip_height_log(
+                                read_axes(channel, quiet=True)[0] or axes,
+                                obj_top_mm, '（真正闭爪时）')
+                        row['close'] = close_with_retries(channel, int(axes['1']), args,
+                                                          int(axes['5']), row,
+                                                          min_id5=(fit_now or {}).get('ID5', 0) - 25
+                                                          if fit_now else None, fit=fit_now,
+                                                          start_uv=start_uv)
+                        close_info = row['close']
+                        close_axes = dict(axes)
+                        result_id1 = row['close'].get('id1')
+                        print('    闭爪探测 ' + json.dumps({k: v for k, v in row['close'].items() if k != 'trail'}, ensure_ascii=False), flush=True)
+                        if dag:
+                            cf = run_dir / 'frames' / f'{step:02d}_close.jpg'
+                            grab(channel, cf)
+                            a_now, _ = read_axes(channel)
+                            dag.snap(cf, a_now or axes, 'after_close',
+                                     ext_path=grab_ext(run_dir / 'frames' / f'{step:02d}_close_ext.jpg')
+                                     if args.save_ext else None)
+                        outcome = 'close'
                 elif abs(want1 - int(axes['1'])) > 5:
                     reply = channel.call({'cmd': 'open', 'to': want1, 'tolerance': 40})
                     got1 = (reply.get('after') or {}).get('1')

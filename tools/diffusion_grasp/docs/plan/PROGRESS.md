@@ -1041,3 +1041,13 @@ spatial-softmax 无益：两套数据上都没赢过 GAP
 外视：随物体与摆位大幅变化 → 只能逐帧检测，不能当常数
 旧工具轴 (390,384) 的差别几乎全在 v（43 px ≈ 2.6 cm）：量的是被裁掉的指尖
 ```
+
+### 2026-12-05 run_v2 增加腕部抓取像素记录（--grasp-px）
+
+```text
+GRASP_PX_WRIST = (378.0, 341.0)   # 640x400，与物体无关
+默认只记录：闭爪前打印 du/dv/dist，并写进 step 行与 result.json 的 grasp_px 字段
+--grasp-px-gate N 才拦截（默认 0=不拦）：dist>N 时 outcome=not_aligned，不闭爪
+207 集红木块闭爪帧实测：dist p50 17 / p90 29 / max 170 px；du p50 +0、dv p50 +8
+→ 阈值若要启用建议 40 px；10 px 会把一半正常闭爪判成未对准
+```
