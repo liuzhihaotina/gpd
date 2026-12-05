@@ -1,0 +1,13 @@
+layer,snr_db
+conv6,25.48
+conv5,25.877
+conv3,26.597
+conv4,27.51
+fc1,28.354
+output_layer1,28.354
+conv7,28.819
+avgpool1,29.006
+conv2,31.731
+conv1,35.944
+normalization1,40.968
+input_layer1,163.39

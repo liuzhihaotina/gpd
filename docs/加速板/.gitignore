@@ -1,0 +1,9 @@
+# 凭据不进版本库
+materials/hailo-账号.md
+
+# 模型/编译产物/标定包（体积大，手动备份）
+distill/**/*.hef
+distill/**/*.har
+distill/**/*.npz
+distill/**/*.onnx
+distill/**/*.tar.gz
