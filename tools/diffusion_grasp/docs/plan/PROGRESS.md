@@ -1086,3 +1086,14 @@ MBV3S（2.5M）在深度行上也没赢（9.7 vs 9.6）。
 交付 onnx_v6/w384_depthonly_15ch.onnx（32.2 MB，训练用全部 4872 行，val 0.0109）
 待端侧回来 HEF 延迟与量化误差（估计 3-5 ms）
 ```
+
+### 2026-12-06 w384 部署包已备（端侧可并行验收）
+
+```text
+/ws/docs/加速板/distill/onnx_v6/
+  w384_depthonly_15ch.onnx   32.2 MB   Safe 8.05M，输入 (1,15,160,160)
+  val_depth200.npz           28.8 MB   200 行留出深度样本（x15 + state + y_gt + y_teacher）
+  norm_stats.json / check_w384.py     解码参考 + 三段对拍（HEF 段留空给端侧填）
+预期：HEF ~18-20 MB、3-5 ms；量化损失应小于 w128 的 1.5 pulse
+退回条件：编译失败或延迟 >10 ms → w256（14.4 MB，9.5 pulse）
+```
