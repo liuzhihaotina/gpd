@@ -72,11 +72,12 @@ def main():
     id4 = s[:, 2]
 
     print(f'rows {len(s)}  ' + (f'grip-cls 版本' if has_cls else '无分类头'))
-    print(f'1. 学生 vs 示范        {np.abs(ps[:, 0] - pg[:, 0]).mean():6.1f} pulse')
+    K = 1     # k=0 的示范增量恒为 0，用 k=1
+    print(f'1. 学生 vs 示范 (k={K})  {np.abs(ps[:, K] - pg[:, K]).mean():6.1f} pulse')
 
     hi = id4 > 830
     if hi.sum() > 5:
-        agree = (np.sign(ps[hi, 0, 2] - id4[hi]) == np.sign(pt[hi, 0, 2] - id4[hi])).mean()
+        agree = (np.sign(ps[hi, K, 2] - ps[hi, 0, 2]) == np.sign(pt[hi, K, 2] - pt[hi, 0, 2])).mean()
         print(f'2. ID4>830 方向一致    {agree:6.0%}   (n={int(hi.sum())})')
 
     closing = (pt[:, 0, 5] - s[:, 5]) > 10

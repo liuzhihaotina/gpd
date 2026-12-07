@@ -74,11 +74,12 @@ def main():
     P = run(X)
     ps, pt, pg = decode(P, S), decode(YT, S), decode(YG, S)
 
-    print('\n== 1. 逐维 MAE（pulse，k=0 那一步）')
+    K = 1        # k=0 的示范增量恒为 0（delta 定义），必须用 k>=1
+    print(f'\n== 1. 逐维 MAE（pulse，k={K} 那一步；k=0 的示范增量为 0，无意义）')
     print('       ' + ''.join(f'{a:>8s}' for a in ORDER) + f"{'均值':>9s}")
-    for name, a, b in (('学生 vs 教师', ps[:, 0], pt[:, 0]),
-                       ('学生 vs 示范', ps[:, 0], pg[:, 0]),
-                       ('教师 vs 示范', pt[:, 0], pg[:, 0])):
+    for name, a, b in (('学生 vs 教师', ps[:, K], pt[:, K]),
+                       ('学生 vs 示范', ps[:, K], pg[:, K]),
+                       ('教师 vs 示范', pt[:, K], pg[:, K])):
         e = np.abs(a - b).mean(0) * 1000
         print(f'{name:<10}' + ''.join(f'{v:8.1f}' for v in e) + f'{e.mean():9.1f}')
 
@@ -92,12 +93,12 @@ def main():
         m = (id4 >= lo) & (id4 < hi)
         if m.sum() < 10:
             continue
-        e_st = np.abs(ps[m, 0] - pt[m, 0]).mean() * 1000
-        e_tg = np.abs(pt[m, 0] - pg[m, 0]).mean() * 1000
-        e_sg = np.abs(ps[m, 0] - pg[m, 0]).mean() * 1000
+        e_st = np.abs(ps[m, K] - pt[m, K]).mean() * 1000
+        e_tg = np.abs(pt[m, K] - pg[m, K]).mean() * 1000
+        e_sg = np.abs(ps[m, K] - pg[m, K]).mean() * 1000
         # 第一步的 ID4 增量方向是否与教师一致
-        ds = ps[m, 0, 2] - S[m, 2]
-        dt = pt[m, 0, 2] - S[m, 2]
+        ds = ps[m, K, 2] - ps[m, 0, 2]
+        dt = pt[m, K, 2] - pt[m, 0, 2]
         agree = np.mean(np.sign(ds) == np.sign(dt))
         lab = (f'{lo:.0f}-{hi:.0f}' if np.isfinite(lo) and np.isfinite(hi) else
                (f'<{hi:.0f}' if not np.isfinite(lo) else f'>{lo:.0f}'))
@@ -122,10 +123,10 @@ def main():
     Xb[:, :9] = 127
     Pb = run(Xb)
     pb = decode(Pb, S)
-    delta = np.abs(pb[:, 0] - ps[:, 0]).mean(0) * 1000
+    delta = np.abs(pb[:, K] - ps[:, K]).mean(0) * 1000
     print('       ' + ''.join(f'{a:>8s}' for a in ORDER) + f"{'均值':>9s}")
     print('Δ输出  ' + ''.join(f'{v:8.1f}' for v in delta) + f'{delta.mean():9.1f}')
-    print(f'（对照：学生 vs 教师的差距均值 {np.abs(ps[:, 0] - pt[:, 0]).mean() * 1000:.1f} pulse）')
+    print(f'（对照：学生 vs 教师的差距均值 {np.abs(ps[:, K] - pt[:, K]).mean() * 1000:.1f} pulse）')
 
 
 if __name__ == '__main__':
