@@ -83,3 +83,6 @@ models/lenet/3channels/
 
 # 本地临时备份（分片/权重/标签）
 /backup/
+
+# Hailo DFC 工具链（venv + 512MB 安装包，不进版本库）
+tools/hailo_dfc/
