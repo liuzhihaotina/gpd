@@ -41,15 +41,19 @@ class Safe(nn.Module):
         self.ss = SpatialSoftmax(width, k) if readout == 'spatial_softmax' else None
         self.pool = nn.AdaptiveAvgPool2d(1)
         self.head = nn.Linear(2 * k if readout == 'spatial_softmax' else width, H * D)
-        self.aux = nn.Linear(2 * k if readout == 'spatial_softmax' else width, 2)
+        featdim = 2 * k if readout == 'spatial_softmax' else width
+        self.aux = nn.Linear(featdim, 2)
+        self.cls = nn.Linear(featdim, 1)
         self.register_buffer('mean', torch.tensor(127.5))
         self.register_buffer('scale', torch.tensor(127.5))
 
-    def forward(self, x: torch.Tensor, aux: bool = False):
+    def forward(self, x: torch.Tensor, aux: bool = False, cls: bool = False):
         x = (x.float() - self.mean) / self.scale
         f = self.body(x)
         feat = self.ss(f) if self.readout == 'spatial_softmax' else self.pool(f).flatten(1)
         act = self.head(feat).view(-1, H, D)
+        if cls:
+            return act, self.cls(feat).squeeze(1)
         return (act, self.aux(feat)) if aux else act
 
 
@@ -155,6 +159,10 @@ def main() -> None:
     ap.add_argument('--readout', default='gap', choices=('gap', 'spatial_softmax'))
     ap.add_argument('--keypoints', type=int, default=8)
     ap.add_argument('--no-pretrained', action='store_true')
+    ap.add_argument('--grip-cls', type=float, default=0.0,
+                    help='夹爪开/合二分类损失权重（0=关）；标签=示范下一步是否闭合')
+    ap.add_argument('--id4-boost', type=float, default=1.0,
+                    help='>1 时对 state ID4 高位的行加速采样（应对出分布失败）')
     ap.add_argument('--aux-uv', type=float, default=0.0,
                     help='(u,v) 辅助头权重，0=关闭；坐标归一化到 [0,1]')
     ap.add_argument('--kd', type=float, default=0.5,
@@ -168,12 +176,15 @@ def main() -> None:
 
     files = sorted(args.shards.glob('shard_*.npz'))
     print(f'{len(files)} shards', flush=True)
-    X, Yg, Yt, UV = [], [], [], []
+    X, Yg, Yt, UV, ST = [], [], [], [], []
     for f in files:
         x, a, b, uv = load_shard(f, {})
+        z = np.load(f, allow_pickle=True)
         X.append(x); Yg.append(a); Yt.append(b)
         UV.append(uv if uv is not None else torch.full((len(x), 2), float('nan')))
+        ST.append(torch.from_numpy(np.asarray(z['state'], np.float32)))
     X = torch.cat(X); Yg = torch.cat(Yg); Yt = torch.cat(Yt)
+    ST = torch.cat(ST)
     UV = torch.cat(UV)
     has_uv = torch.isfinite(UV).all(1)
     print(f'u/v 标注行 {int(has_uv.sum())}/{len(UV)}', flush=True)
@@ -212,23 +223,42 @@ def main() -> None:
         val_idx, tr_idx = perm[:n_val], perm[n_val:]
     print(f'params {n_par/1e6:.2f}M  train {len(tr_idx)}  val {len(val_idx)}  steps {steps}', flush=True)
 
+    # ID4 高位过采样：权重只作用于训练集
+    row_w = torch.ones(len(X))
+    if args.id4_boost > 1.0:
+        hi = ST[:, 2] > 0.83                     # pulse/1000，对应 ID4 > 830
+        row_w[hi] = args.id4_boost
+        print(f'ID4>830 训练行 {int(hi[tr_idx].sum())}/{len(tr_idx)}，权重 {args.id4_boost}', flush=True)
+
     def batches(idx, bs, shuffle=True):
-        idx = idx[torch.randperm(len(idx))] if shuffle else idx
+        if shuffle:
+            if args.id4_boost > 1.0:
+                p = row_w[idx] / row_w[idx].sum()
+                idx = idx[torch.multinomial(p, len(idx), replacement=True)]
+            else:
+                idx = idx[torch.randperm(len(idx))]
         for i in range(0, len(idx) - bs + 1, bs):
             j = idx[i:i + bs]
-            yield X[j].to(dev), Yg[j].to(dev), Yt[j].to(dev), UV[j].to(dev)
+            yield (X[j].to(dev), Yg[j].to(dev), Yt[j].to(dev), UV[j].to(dev), ST[j].to(dev))
 
     best = 1e9
     for ep in range(1, args.epochs + 1):
         net.train(); t0 = time.time(); run = 0.0; nb = 0
-        for xb, gb, tb, ub in batches(tr_idx, args.batch):
+        for xb, gb, tb, ub, sb in batches(tr_idx, args.batch):
             if args.aux_uv > 0:
                 pred, uv_hat = net(xb, aux=True)
+            elif args.grip_cls > 0:
+                pred, logit = net(xb, cls=True)
             else:
                 pred = net(xb)
             l_gt = (((pred - gb) ** 2) * w).mean()
             l_te = (((pred - tb) ** 2) * w).mean()
             loss = (1.0 - args.kd) * l_gt + args.kd * l_te
+            if args.grip_cls > 0:
+                # 标签：示范下一步是否在闭合（ID1 相对当前 state 增大 5 pulse 以上）
+                lab = ((gb[:, 0, 5] - sb[:, 5]) > 0.005).float()
+                l_cls = torch.nn.functional.binary_cross_entropy_with_logits(logit, lab)
+                loss = loss + args.grip_cls * l_cls
             if args.aux_uv > 0:
                 m = torch.isfinite(ub).all(1)
                 if m.any():
@@ -238,7 +268,7 @@ def main() -> None:
             run += float(loss); nb += 1
         net.eval(); vl = 0.0; vb = 0
         with torch.no_grad():
-            for xb, gb, tb, ub in batches(val_idx, args.batch, shuffle=False):
+            for xb, gb, tb, ub, sb in batches(val_idx, args.batch, shuffle=False):
                 pred = net(xb)
                 vl += float((1.0 - args.kd) * (((pred - gb) ** 2) * w).mean()
                             + args.kd * (((pred - tb) ** 2) * w).mean()); vb += 1
