@@ -82,6 +82,8 @@ def main() -> None:
                     default=pathlib.Path('/root/autodl-tmp/sla/distill/student_shards'))
     ap.add_argument('--size', type=int, default=160)
     ap.add_argument('--shard-size', type=int, default=500)
+    ap.add_argument('--history', type=int, default=1,
+                    help='>1 时把最近 N 帧的图像通道并排放进 x（帧数=1 表示现状）')
     ap.add_argument('--with-uv', action='store_true',
                     help='每行带物体像素 (u,v)，缺检测记 NaN（辅助头用）')
     ap.add_argument('--with-depth-flag', action='store_true',
@@ -166,6 +168,7 @@ def main() -> None:
         z = np.load(args.labels / f'{eid}.npz')
         steps, ax = ep_steps(args.episodes, eid)
         uvm = ep_uv(args.episodes, eid) if args.with_uv else {}
+        hist = []
         # 物体在整集里不动：只有首帧带检测时，把那一对 (u,v) 复制到全集的帧上
         uv_default = (float(np.median([v[0] for v in uvm.values()])),
                       float(np.median([v[1] for v in uvm.values()]))) if uvm else None
@@ -193,7 +196,13 @@ def main() -> None:
                         break
                 if args.with_slot3:
                     imgs.append(load_rgb(slot3, args.size).transpose(2, 0, 1))
-            x = np.concatenate(imgs, 0)
+            if args.history > 1:
+                hist.append(np.concatenate(imgs, 0))
+                while len(hist) < args.history:
+                    hist.insert(0, hist[0])
+                x = np.concatenate(hist[-args.history:], 0)
+            else:
+                x = np.concatenate(imgs, 0)
             buf['x'].append(x)
             buf['state'].append(s)
             buf['state_norm'].append(((s - lo) / np.maximum(hi - lo, 1e-6) * 2 - 1).astype(np.float32))
