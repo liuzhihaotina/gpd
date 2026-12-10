@@ -1,0 +1,404 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/FXY44dI3fEzdHVIsu0U7FskVArw</id>
+  <title>arXiv Query: search_query=all:"domain randomization" AND all:"sim-to-real"&amp;id_list=&amp;start=0&amp;max_results=12</title>
+  <updated>2026-12-09T23:30:47Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22domain+randomization%22+AND+all:%22sim-to-real%22&amp;start=0&amp;max_results=12&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>12</opensearch:itemsPerPage>
+  <opensearch:totalResults>184</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2612.12589v1</id>
+    <title>RoboRAS: A Unified Calibration and Domain Randomization System for Zero-Shot Sim-to-Real</title>
+    <updated>2026-12-08T07:00:28Z</updated>
+    <link href="https://arxiv.org/abs/2612.12589v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.12589v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Collecting real-world interaction data is expensive, limiting the scalability of robotic manipulation policies; synthesizing data at scale in simulation for zero-shot real-world transfer is a key path to overcoming this bottleneck. However, real robots and simulators suffer from simultaneous kinematic, sensing, and control mismatches, and existing work lacks an end-to-end Real-to-Sim-to-Real (R2S2R) pipeline connecting calibration with domain randomization (DR). To address this gap, we present RoboRAS (Robot Reality-Alignment System), a unified cross-embodiment R2S2R calibration and posterior-driven DR system requiring no external metrology -- relying solely on onboard sensors and low-cost calibration boards. In calibration, RoboRAS performs robust MAP estimation on a product manifold with second-moment covariance calibration to eliminate posterior collapse. In transfer, we introduce Sim-Admissible Equivalent Projection (SAEP) to optimally map the high-dimensional calibrated posterior onto simulator-tunable parameters, yielding a tuning-free joint DR distribution and theoretical bounds linking calibration error to real-world transfer success. Across dual-arm, wheeled-arm, and humanoid platforms, RoboRAS cuts reprojection error by up to 84% over open-source tools, reduces closed-loop 3D tracking error by nearly an order of magnitude, and restores 90% confidence coverage from &lt;2% to 93.3% overall. The resulting DR achieves 88% zero-shot manipulation success, outperforming hand-tuned DR and other baselines.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T07:00:28Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Zengxiang Huang</name>
+    </author>
+    <author>
+      <name>Zhexiong Wang</name>
+    </author>
+    <author>
+      <name>Zhengyi Fang</name>
+    </author>
+    <author>
+      <name>Yuchen Bian</name>
+    </author>
+    <author>
+      <name>Hanbing Zhang</name>
+    </author>
+    <author>
+      <name>Qimai Yan</name>
+    </author>
+    <author>
+      <name>Guangxin Yang</name>
+    </author>
+    <author>
+      <name>Shengze Xu</name>
+    </author>
+    <author>
+      <name>Jianjie Chen</name>
+    </author>
+    <author>
+      <name>Haoyang Luo</name>
+    </author>
+    <author>
+      <name>Mingzhe Liu</name>
+    </author>
+    <author>
+      <name>Haifeng Zhang</name>
+    </author>
+    <author>
+      <name>Qiaozhi Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.03747v1</id>
+    <title>What Matters for Sim-to-Real Locomotion on Your Newly Built Humanoid</title>
+    <updated>2026-12-02T12:36:19Z</updated>
+    <link href="https://arxiv.org/abs/2612.03747v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.03747v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Humanoid locomotion policies trained with reinforcement learning in simulation are increasingly deployed on real robots, supported by sim-to-real techniques such as domain randomization and actuator modeling. Most such deployments use commercial humanoids that ship with firmware and reference training code, so the interface and training choices that decide transfer are already made. On new humanoids, these choices must be made from scratch, yet how to make them is rarely documented. We address this on Asimov 1, an open-source humanoid for which we build the firmware and training pipeline ourselves. We describe how each choice is made and matched to simulation, and identify which mismatches must be modeled explicitly rather than randomized. With these layers matched, a single policy transfers to three independently assembled units without per-robot tuning, achieving omnidirectional walking that withstands kicks and remains stable on four floor surfaces. We release our training code at https://github.com/menloresearch/cyclotron.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-02T12:36:19Z</published>
+    <arxiv:comment>8 pages, 7 figures, 3 tables. Submitted to IEEE Robotics and Automation Letters (RA-L)</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Ariel Bowen Hu</name>
+    </author>
+    <author>
+      <name>Ishneet Sukhvinder Singh</name>
+    </author>
+    <author>
+      <name>Jasshan Kumeresh</name>
+    </author>
+    <author>
+      <name>Zhi Yoong Lim</name>
+    </author>
+    <author>
+      <name>Alejandro Elias Garcia</name>
+    </author>
+    <author>
+      <name>Jia Qi Yip</name>
+    </author>
+    <author>
+      <name>Selim Arguel</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.03552v1</id>
+    <title>Real-to-Sim-to-Real Apple Picking: Targeted Domain Randomization via System Identification</title>
+    <updated>2026-12-02T10:09:00Z</updated>
+    <link href="https://arxiv.org/abs/2612.03552v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.03552v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Automated apple harvesting remains a challenging domain for robotics due to large variation in tree structures and deformable branches and stems. While data-driven manipulation strategies offer a promising solution, training robust picking policies requires vast amounts of interaction data that are difficult to obtain for apples that grow seasonally. Simulation provides a scalable alternative for data generation, but existing simulators poorly capture the compliance of real trees, creating a sim-to-real gap that prevents learned policies from being deployed reliably on physical hardware. In this work, we present a deformable apple-picking simulator and learn a force-feedback apple picking policy in simulation. For improved policy learning, rather than unconstrained randomization, we use system identification to estimate a distribution over simulation parameter using data from a physical apple tree proxy. Compared to training on widely randomized environments, policies trained on our identified ranges require $3.1\times$ fewer samples to reach 90\% success rates on the system-identified set in simulation. Further, the learned policy applies reduced wrenches on the primary--spur junction which often fails as compared to manually tuned baselines. We also show zero-shot sim-to-real transfer on a physical proxy, where targeted identification yields faster policies.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-02T10:09:00Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Abhinav Jain</name>
+    </author>
+    <author>
+      <name>Stefan Lee</name>
+    </author>
+    <author>
+      <name>Cindy Grimm</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.01678v2</id>
+    <title>LocoMan: A Large-Scale Dataset and Benchmark for Whole-Body Humanoid Loco-Manipulation</title>
+    <updated>2026-12-02T16:44:24Z</updated>
+    <link href="https://arxiv.org/abs/2612.01678v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.01678v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Whole-body humanoid loco-manipulation is crucial and challenging for general-purpose embodied intelligence, requiring the integration of locomotion, dexterous manipulation, and adaptive posture control. However, existing datasets and benchmarks offer limited coverage of these coordinated behaviors or narrow task suites, hindering systematic assessment of humanoid capabilities. We introduce LocoMan, a large-scale dataset and benchmark comprising 121 tasks across six capability categories, emphasizing active lower-body engagement, coordinated manipulation, and long-horizon execution. With immersive whole-body teleoperation, we collect 14,510 human demonstration trajectories involving 301 objects and totaling 42.37 hours of motion. LocoMan is further enriched with diverse visual observations through hybrid rendering across 384 3D Gaussian Splatting scenes and domain randomization. We systematically design and benchmark four downstream evaluation tasks: humanoid policy capability assessment, high- and low-level policy integration, sim-to-real transfer, and unseen-task generalization. Extensive evaluation on representative policies reveals persistent challenges for whole-body coordination, long-horizon execution, and policy-controller compatibility. Real-world evaluation on established corresponding simulated and physical tasks demonstrates zero-shot sim-to-real transfer. The evaluated policies also achieve modest success on unseen tasks involving novel objects and goal combinations. Our benchmark and dataset provide a unified resource for learning whole-body skills and systematically assessing humanoid capabilities and generalization.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-01T12:27:04Z</published>
+    <arxiv:comment>26 pages</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Tengjie Zhu</name>
+    </author>
+    <author>
+      <name>Guanzhu Ren</name>
+    </author>
+    <author>
+      <name>Tianshuo Yang</name>
+    </author>
+    <author>
+      <name>Fulong Liu</name>
+    </author>
+    <author>
+      <name>Yuyao Zhu</name>
+    </author>
+    <author>
+      <name>Jiancong Ma</name>
+    </author>
+    <author>
+      <name>Jiacheng Yang</name>
+    </author>
+    <author>
+      <name>Guanyu Cai</name>
+    </author>
+    <author>
+      <name>Quanbao Lin</name>
+    </author>
+    <author>
+      <name>Zhongshan Liu</name>
+    </author>
+    <author>
+      <name>Ru Ying</name>
+    </author>
+    <author>
+      <name>Ping Luo</name>
+    </author>
+    <author>
+      <name>Xiaokang Yang</name>
+    </author>
+    <author>
+      <name>Liang Xu</name>
+    </author>
+    <author>
+      <name>Yichao Yan</name>
+    </author>
+    <author>
+      <name>Yao Mu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.28274v1</id>
+    <title>Neural Fidelity Calibration for Informative Sim-to-Real Adaptation</title>
+    <updated>2026-11-20T19:55:23Z</updated>
+    <link href="https://arxiv.org/abs/2611.28274v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.28274v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Deep reinforcement learning (RL) can transfer agile robot skills from simulation to the real world, but closing the sim-to-real gap by domain randomization requires expert physics knowledge, and simulator calibration from real data typically targets a few hand-picked parameters. Even then, simulators miss real-world effects, and environments reconstructed from onboard perception inherit sensing errors that limit policy improvement. We propose Neural Fidelity Calibration (NFC), which uses conditional flow matching to calibrate simulator physical parameters and residual fidelity domains online during deployment. Residual fidelity captures sim-to-real dynamics discrepancies and perception-induced environment uncertainty. NFC operates in a latent space so that realistic environments can be sampled from the inferred posterior for real-to-sim policy fine-tuning. The framework is informative: the pretrained policy is fine-tuned only when an anomaly is detected, sequential NFC seeds its proposal from the simulation-pretrained estimator, and a hallucination policy modulates posterior uncertainty following optimism in the face of uncertainty. NFC attains the most accurate posteriors among established simulation-based inference methods on five robots with up to 39 physical parameters and a 128x128 residual terrain. On a wheeled robot with a broken wheel axle deployed on snow, mud, and wet grass, NFC raises success on rough terrain from 26% to 70% and reduces orientation jerk by 88%. Code and videos will be released upon publication.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="eess.SY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-20T19:55:23Z</published>
+    <arxiv:comment>The code and demonstration videos are available at https://www.youwei-yu.com/nfc/</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Youwei Yu</name>
+    </author>
+    <author>
+      <name>Lantao Liu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.26293v2</id>
+    <title>LocoMuJoCo: A Comprehensive Imitation Learning Benchmark for Whole-Body Control</title>
+    <updated>2026-11-24T17:43:23Z</updated>
+    <link href="https://arxiv.org/abs/2611.26293v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.26293v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>LocoMuJoCo is an open-source benchmark for imitation learning (IL) and reinforcement learning (RL) on whole-body control. The library couples MuJoCo (CPU) with MJX and the MjWarp backend (GPU) under a single API, exposes 9 humanoid, 3 (musculo-)skeletal, and 4 quadruped embodiments, and ships a curated native motion-capture dataset for every humanoid, to which it can also retarget AMASS and LAFAN1. A modular plug-in architecture makes observations, rewards, control modes, terrains, and domain randomization fully interchangeable, while compact JAX implementations of many RL and IL algorithms provide JIT-compiled end-to-end training, and the companion loco-mujoco-real repository provides sim-to-real deployment. We describe the design, the SMPL-to-robot and robot-to-robot retargeting pipeline, and a usage example. LocoMuJoCo is released under MIT at https://github.com/robfiras/loco-mujoco.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-19T15:48:40Z</published>
+    <arxiv:comment>28 pages, 11 figures, 5 tables. Code: https://github.com/robfiras/loco-mujoco</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Firas Al-Hafez</name>
+    </author>
+    <author>
+      <name>Davide Tateo</name>
+    </author>
+    <author>
+      <name>Oleg Kaidanov</name>
+    </author>
+    <author>
+      <name>Aditya Bhatt</name>
+    </author>
+    <author>
+      <name>Artur Zelik</name>
+    </author>
+    <author>
+      <name>Zhengyi Luo</name>
+    </author>
+    <author>
+      <name>Jan Peters</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.15524v1</id>
+    <title>Reading the Table: Sim-to-Real Game State Detection for the Chef's Hat Card Game</title>
+    <updated>2026-11-11T14:14:19Z</updated>
+    <link href="https://arxiv.org/abs/2611.15524v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.15524v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Tabletop games offer a compelling scenario to study the interaction between artificial and human agents, combining social interaction with game state tracking and physical manipulation. To assess the game state, a robot needs to precisely detect closely related game objects, such as different card designs, requiring dedicated training data that is costly to annotate in the real world. Instead, we develop a fully automated synthetic data collection pipeline, using re-projection of known 3D coordinates to generate labels automatically and domain randomization to bridge the reality gap. This approach is used to collect a dataset of 25413 samples to finetune an object detection and a segmentation model, which are combined to assign detected cards to game-relevant zones and infer the game state. When evaluated on a real NICO humanoid robot, our pipeline achieves an F1-score of 0.906 for card-to-zone assignment, thus providing the perceptual foundation for a robot that can autonomously play Chef's Hat against human players.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-11T14:14:19Z</published>
+    <arxiv:comment>Presented at the Dungeons, Neurons, and Dialogues workshop (DnD-SIDC 2026) at ICANN 2026, https://dnd-sidc.github.io/</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Connor Gäde</name>
+    </author>
+    <author>
+      <name>Matthias Kerzel</name>
+    </author>
+    <author>
+      <name>Hauke Bünning</name>
+    </author>
+    <author>
+      <name>Jan-Gerrit Habekost</name>
+    </author>
+    <author>
+      <name>Mariana Barros</name>
+    </author>
+    <author>
+      <name>Stefan Wermter</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.15133v1</id>
+    <title>Sim-to-Real Powertrain Vibration Control via Model-Based Assisted Domain-Randomized Reinforcement Learning</title>
+    <updated>2026-11-11T07:20:58Z</updated>
+    <link href="https://arxiv.org/abs/2611.15133v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.15133v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Controllers designed from nominal models often degrade on mechanical systems with nonlinearities and parametric variations, such as automotive powertrains with backlash. Deep reinforcement learning (DRL) with domain randomization can acquire robustness to such model discrepancies, but wide randomization destabilizes training and yields conservative policies, and experimental transfer of such policies has rarely been demonstrated in vibration control. This paper presents model-based controller assisted domain randomization (MBCADR), a framework that integrates model-based control into domain-randomized DRL. An $H_{2}$ controller designed from the nominal model supplies a baseline action, while a residual policy trained with twin delayed deep deterministic policy gradient under randomized dynamics compensates for nonlinearities and uncertainties. This model-based assistance relieves the agent of synthesizing the entire control input, thereby stabilizing training under extensive randomization. For each realization of the uncertain parameters, the augmented plant--controller state is shown to be a Markov state of the closed loop, so that domain-randomized training is rigorously formulated as policy optimization over a parameterized family of Markov decision processes. A Lyapunov-based stability analysis further derives a forward-invariant set and an explicit ultimate bound, in which the learned action enters only through its saturation level. Monte Carlo simulations with multiple training seeds show that MBCADR reduces performance variability compared with either component alone. Experiments on a powertrain test bench with backlash, using the simulation-trained policy on an embedded processor without further tuning, confirm successful sim-to-real transfer.</summary>
+    <category term="eess.SY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-11T07:20:58Z</published>
+    <arxiv:primary_category term="eess.SY"/>
+    <author>
+      <name>Heisei Yonezawa</name>
+    </author>
+    <author>
+      <name>Ansei Yonezawa</name>
+    </author>
+    <author>
+      <name>Itsuro Kajiwara</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.09266v1</id>
+    <title>SUGARv2: Learning Diverse Visual Humanoid Loco-Manipulation Skills from Synthesized Interaction References</title>
+    <updated>2026-11-06T10:22:27Z</updated>
+    <link href="https://arxiv.org/abs/2611.09266v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.09266v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Scaling up visual humanoid loco-manipulation skill acquisition requires reducing the human effort needed as tasks and spatial configurations expand, particularly in demonstration collection and task-specific training design. We present SUGARv2, a unified framework for learning diverse visual humanoid loco-manipulation skills through interaction reference synthesis and a shared training pipeline. To obtain diverse references at low cost, we adapt reusable task templates to different spatial configurations, synthesizing coordinated robot and object motions. To reduce task-specific reward design and training effort, we use reference-based imitation as a common learning objective across tasks. We first train privileged teachers to execute these references, then train visual policies through teacher distillation and reinforcement learning with the same reference-based mimic rewards, using diverse object instances and visual domain randomization to support visual generalization and sim-to-real transfer. Across five humanoid loco-manipulation tasks, SUGARv2 achieves a mean success rate of 91.0% in simulation. Deployment on a real humanoid robot further demonstrates successful sim-to-real transfer for whole-body manipulation. These results demonstrate the framework's potential for learning diverse visual humanoid loco-manipulation skills.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-06T10:22:27Z</published>
+    <arxiv:comment>11 pages, 6 figures. Project page: https://tianshuwu.github.io/sugarv2-humanoid/</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Tianshu Wu</name>
+    </author>
+    <author>
+      <name>Tianxiang Gui</name>
+    </author>
+    <author>
+      <name>Yue Chen</name>
+    </author>
+    <author>
+      <name>Tingxu Liu</name>
+    </author>
+    <author>
+      <name>Ziye Peng</name>
+    </author>
+    <author>
+      <name>Guangjie Yang</name>
+    </author>
+    <author>
+      <name>Xiangqi Kong</name>
+    </author>
+    <author>
+      <name>Ye Shi</name>
+    </author>
+    <author>
+      <name>Jingya Wang</name>
+    </author>
+    <author>
+      <name>Hao Dong</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.07261v1</id>
+    <title>An Empirical Study of Reinforcement Learning for Keypoint Positioning of Deformable Linear Objects</title>
+    <updated>2026-11-05T00:27:32Z</updated>
+    <link href="https://arxiv.org/abs/2611.07261v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.07261v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Deformable linear object (DLO) manipulation is challenging because high-dimensional configurations, nonlinear contact dynamics, and diverse material and geometric properties produce a broad range of object responses that are both difficult to model and data-intensive to learn. This work studies reinforcement learning for planar manipulation of a one-end-grasped DLO, focusing on training efficiency, observation design, robustness, and zero-shot sim-to-real transfer. We compare three Proximal Policy Optimization training stacks and find that the GPU-parallel MuJoCo Playground stack enables faster convergence and more consistent performance than CPU-based alternatives under the same wall-clock budget. Relative keypoint observations and an asymmetric actor-critic formulation further improve learning efficiency. Policies trained with observation noise, delay, domain randomization, and disturbances achieve simulation success rates of 96.4% for single-point tracking, 98.0% for disturbance recovery, and 88.8% for two-point tracking. Using markerless RGB-D keypoint estimation, the policies transfer without real-world fine-tuning, succeeding in 9/10, 10/10, and 8/10 physical trials, respectively.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-05T00:27:32Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Vinay Rodrigues</name>
+    </author>
+    <author>
+      <name>Sara Zeynalpour</name>
+    </author>
+    <author>
+      <name>Gokhan Solak</name>
+    </author>
+    <author>
+      <name>Sebastian Hjorth</name>
+    </author>
+    <author>
+      <name>Arash Ajoudani</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.20336v1</id>
+    <title>AutoRSR: Automated Real-to-Sim-to-Real Data Generation for Scalable Robot Learning</title>
+    <updated>2026-10-14T15:19:00Z</updated>
+    <link href="https://arxiv.org/abs/2610.20336v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.20336v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Scaling embodied robot learning requires large and diverse manipulation datasets, but collecting real-world demonstrations remains expensive in human effort and robot time. Simulation provides a scalable alternative, yet converting a real workspace into a robot-learning-ready environment still requires substantial manual effort for object extraction, asset processing, coordinate calibration, and trajectory specification. We present AutoRSR, a highly automated real-to-sim-to real framework that converts scanned real-world workspaces into reusable embodied simulation assets and scalable manipulation data. Given multi-view observations, robot states, and open-vocabulary semantic queries, AutoRSR reconstructs the workspace, extracts individual object assets, and automatically registers the reconstructed scene to the robot base frame at metric scale. Starting from a small number of reference motions, AutoRSR then generates executable manipulation trajectories and scales them through trajectory interpolation and domain randomization. After workspace scanning and semantic queries, the remaining pipeline requires no manual object annotation, scene-to-robot calibration, or robot teleoperation. Across three real-world manipulation tasks, policies trained on 1K automatically generated episodes per task achieve 73.3--86.7% real-world success rates, comparable to pi 0.5 trained from 150 human teleoperated demonstrations, while reducing the human time required for data generation by an order of magnitude. These results demonstrate that real-world observations can be converted into metrically aligned, executable, and scalable simulation data with substantially reduced human effort.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-14T15:19:00Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Jiawei Zhang</name>
+    </author>
+    <author>
+      <name>Chang Liu</name>
+    </author>
+    <author>
+      <name>Litao Deng</name>
+    </author>
+    <author>
+      <name>Tao Zhang</name>
+    </author>
+    <author>
+      <name>Qin Jin</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.12877v1</id>
+    <title>TAME-Nav: Temporal Asymmetric Mixture-of-Experts Distillation for Agile and Versatile Robot Navigation</title>
+    <updated>2026-10-09T02:13:21Z</updated>
+    <link href="https://arxiv.org/abs/2610.12877v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.12877v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Agile and reliable navigation is a core capability for embodied robots navigating complex spatial constraints and dynamic interactions. However, a single policy often struggles to accommodate the distinct decision-making demands of diverse scenarios. We present TAME-Nav, an asymmetric Teacher-Student navigation framework built around a temporal soft mixture of experts (Soft-MoE). The Teacher combines clean observations with causally maintained dynamic-obstacle tracks to construct privileged representations, while the Student learns complementary navigation features from corrupted observation histories through temporal encoding, soft expert routing, and latent distillation. Procedural scenario generation and parallel task-level simulation broaden training coverage, while deployment-informed asymmetric domain randomization supports sim-to-real transfer. Across in-distribution and unseen compositional scenarios, TAME-Nav achieves higher success rates, lower collision rates, and higher navigation scores than representative baselines. On a real quadruped robot, it completes all twenty trials across local-trap escape and narrow-passage navigation with sudden dynamic obstacles, with only one minor contact.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-09T02:13:21Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Lingjie Zhang</name>
+    </author>
+    <author>
+      <name>Jun Xue</name>
+    </author>
+    <author>
+      <name>Shanze Wang</name>
+    </author>
+    <author>
+      <name>Haoyu Xi</name>
+    </author>
+    <author>
+      <name>Xinming Zhang</name>
+    </author>
+    <author>
+      <name>Xiaoyu Shen</name>
+    </author>
+    <author>
+      <name>Wei Zhang</name>
+    </author>
+  </entry>
+</feed>

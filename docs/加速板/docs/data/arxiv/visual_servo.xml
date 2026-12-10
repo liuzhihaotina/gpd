@@ -1,0 +1,292 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/BTT6z6OSikmGTVrGnLFfbK+BwfI</id>
+  <title>arXiv Query: search_query=ti:"visual servoing" AND all:grasp&amp;id_list=&amp;start=0&amp;max_results=12</title>
+  <updated>2026-12-09T23:30:59Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=ti:%22visual+servoing%22+AND+all:grasp&amp;start=0&amp;max_results=12&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>12</opensearch:itemsPerPage>
+  <opensearch:totalResults>22</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2611.30658v1</id>
+    <title>Active Observation for Robust Visual Servoing in Robotic Manipulation</title>
+    <updated>2026-11-23T13:21:01Z</updated>
+    <link href="https://arxiv.org/abs/2611.30658v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.30658v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Robust visual servoing during robotic grasping remains challenging, as approach-phase occlusion frequently disrupts closed-loop control. To address this, we present an active observation framework in which one arm of an existing dual-arm platform carries an RGB-D camera as an active observer while the other executes grasping. The observer repositions to maintain or recover a shared target-gripper view within the feasible shared-view workspace. Occlusion during the final approach is particularly acute: fixed eye-to-hand lacks an active recovery mechanism once the target is hidden, while eye-in-hand can suffer from self-occlusion and sensitivity to hand-eye calibration. The observer first uses an active two-phase viewpoint strategy to align high-precision RGB-D axes with task-relevant error components. If visibility later degrades, an occlusion-triggered exploration module pauses the worker arm and scores candidate viewpoints by observation quality to recover a shared target-gripper view. Because both objects are detected in a single RGB-D image, the resulting Relative Servo Error avoids differencing two independently transformed target and gripper estimates. We evaluate the system on a dual 6-DoF Piper platform using an open-vocabulary detector with text prompts, without task-specific fine-tuning or demonstrations. Across 50 randomized trials per object, the system achieves 94% grasp success versus 76% for a reactive viewpoint baseline and 64% for a fixed camera. On triggered severe-occlusion trials, recovery takes $1.8 \pm 0.6$ s on average.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-23T13:21:01Z</published>
+    <arxiv:comment>6 pages, 4 figures, 3 tables. Published in 2026 IEEE 22nd International Conference on Automation Science and Engineering (CASE), pp. 3026-3031</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <arxiv:journal_ref>2026 IEEE 22nd International Conference on Automation Science and Engineering (CASE), Shenyang, China, Aug. 17-21, 2026, pp. 3026-3031 (Published in IEEE Xplore: Oct. 6, 2026)</arxiv:journal_ref>
+    <author>
+      <name>Zhilun Hu</name>
+    </author>
+    <author>
+      <name>Yuqi Cheng</name>
+    </author>
+    <author>
+      <name>Yuxiang Tan</name>
+    </author>
+    <author>
+      <name>Wenpan Li</name>
+    </author>
+    <author>
+      <name>Weiming Shen</name>
+    </author>
+    <arxiv:doi>10.1109/CASE69030.2026.11704293</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1109/CASE69030.2026.11704293" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.19089v1</id>
+    <title>ART-VS: Adaptive Resolution Tiling for Vision Transformer Visual Servoing</title>
+    <updated>2026-06-17T13:58:06Z</updated>
+    <link href="https://arxiv.org/abs/2606.19089v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.19089v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Visual servoing with self-supervised Vision Transformer (ViT) features enables training-free robotic positioning with strong generalization, but faces a fundamental trade-off between robustness and precision. Coarse patch-level descriptors provide stable correspondences yet limit positioning accuracy. Increasing image resolution improves precision but yields only marginal robustness gains - under perturbation, high-resolution processing improves convergence success rate from 76.6% to just 81.0% despite 12x more ViT patches. Therefore, we propose Adaptive Resolution Tiling Visual Servoing (ART-VS), a two-phase method that adapts feature granularity to servoing progress: a coarse phase at native ViT resolution for stable alignment, then a tiled high-resolution phase that restricts matching to local neighborhoods improving positioning accuracy. Without any task-specific training, ART-VS achieves 95.4% convergence under perturbation, outperforming standard and full-resolution ViT-based servoing by 18.8 and 14.4 percentage points. Over the former it reduces positioning error by 53%, while running at over 10x higher speed and 27% lower VRAM than the latter. We validate ART-VS across three ViT backbones and demonstrate real-world category-level grasping of unseen object instances, achieving 95/100 on transparent bottles and 98/100 on shoes. Code available under https://art-vs.github.io/.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-17T13:58:06Z</published>
+    <arxiv:comment>Accepted at IROS2026</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Alessandro Scherl</name>
+    </author>
+    <author>
+      <name>Bernhard Neuberger</name>
+    </author>
+    <author>
+      <name>Simon Schwaiger</name>
+    </author>
+    <author>
+      <name>David Mulero-Pérez</name>
+    </author>
+    <author>
+      <name>Lucas Muster</name>
+    </author>
+    <author>
+      <name>Jose Garcia-Rodriguez</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2602.06834v2</id>
+    <title>Perception-Control Coupled Visual Servoing for Textureless Objects Using Keypoint-Based EKF</title>
+    <updated>2026-02-25T15:45:01Z</updated>
+    <link href="https://arxiv.org/abs/2602.06834v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2602.06834v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Visual servoing is fundamental to robotic applications, enabling precise positioning and control. However, applying it to textureless objects remains a challenge due to the absence of reliable visual features. Moreover, adverse visual conditions, such as occlusions, often corrupt visual feedback, leading to reduced accuracy and instability in visual servoing. In this work, we build upon learning-based keypoint detection for textureless objects and propose a method that enhances robustness by tightly integrating perception and control in a closed loop. Specifically, we employ an Extended Kalman Filter (EKF) that integrates per-frame keypoint measurements to estimate 6D object pose, which drives pose-based visual servoing (PBVS) for control. The resulting camera motion, in turn, enhances the tracking of subsequent keypoints, effectively closing the perception-control loop. Additionally, unlike standard PBVS, we propose a probabilistic control law that computes both camera velocity and its associated uncertainty, enabling uncertainty-aware control for safe and reliable operation. We validate our approach on real-world robotic platforms using quantitative metrics and grasping experiments, demonstrating that our method outperforms traditional visual servoing techniques in both accuracy and practical application.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-02-06T16:21:30Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Allen Tao</name>
+    </author>
+    <author>
+      <name>Jun Yang</name>
+    </author>
+    <author>
+      <name>Stanko Oparnica</name>
+    </author>
+    <author>
+      <name>Wenjie Xue</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2508.17643v1</id>
+    <title>SEBVS: Synthetic Event-based Visual Servoing for Robot Navigation and Manipulation</title>
+    <updated>2025-08-25T04:14:04Z</updated>
+    <link href="https://arxiv.org/abs/2508.17643v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2508.17643v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Event cameras offer microsecond latency, high dynamic range, and low power consumption, making them ideal for real-time robotic perception under challenging conditions such as motion blur, occlusion, and illumination changes. However, despite their advantages, synthetic event-based vision remains largely unexplored in mainstream robotics simulators. This lack of simulation setup hinders the evaluation of event-driven approaches for robotic manipulation and navigation tasks. This work presents an open-source, user-friendly v2e robotics operating system (ROS) package for Gazebo simulation that enables seamless event stream generation from RGB camera feeds. The package is used to investigate event-based robotic policies (ERP) for real-time navigation and manipulation. Two representative scenarios are evaluated: (1) object following with a mobile robot and (2) object detection and grasping with a robotic manipulator. Transformer-based ERPs are trained by behavior cloning and compared to RGB-based counterparts under various operating conditions. Experimental results show that event-guided policies consistently deliver competitive advantages. The results highlight the potential of event-driven perception to improve real-time robotic navigation and manipulation, providing a foundation for broader integration of event cameras into robotic policy learning. The GitHub repo for the dataset and code: https://eventbasedvision.github.io/SEBVS/</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-08-25T04:14:04Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Krishna Vinod</name>
+    </author>
+    <author>
+      <name>Prithvi Jai Ramesh</name>
+    </author>
+    <author>
+      <name>Pavan Kumar B N</name>
+    </author>
+    <author>
+      <name>Bharatesh Chakravarthi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2503.04545v1</id>
+    <title>ViT-VS: On the Applicability of Pretrained Vision Transformer Features for Generalizable Visual Servoing</title>
+    <updated>2025-03-06T15:33:19Z</updated>
+    <link href="https://arxiv.org/abs/2503.04545v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2503.04545v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Visual servoing enables robots to precisely position their end-effector relative to a target object. While classical methods rely on hand-crafted features and thus are universally applicable without task-specific training, they often struggle with occlusions and environmental variations, whereas learning-based approaches improve robustness but typically require extensive training. We present a visual servoing approach that leverages pretrained vision transformers for semantic feature extraction, combining the advantages of both paradigms while also being able to generalize beyond the provided sample. Our approach achieves full convergence in unperturbed scenarios and surpasses classical image-based visual servoing by up to 31.2\% relative improvement in perturbed scenarios. Even the convergence rates of learning-based methods are matched despite requiring no task- or object-specific training. Real-world evaluations confirm robust performance in end-effector positioning, industrial box manipulation, and grasping of unseen objects using only a reference from the same category. Our code and simulation environment are available at: https://alessandroscherl.github.io/ViT-VS/</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-03-06T15:33:19Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Alessandro Scherl</name>
+    </author>
+    <author>
+      <name>Stefan Thalhammer</name>
+    </author>
+    <author>
+      <name>Bernhard Neuberger</name>
+    </author>
+    <author>
+      <name>Wilfried Wöber</name>
+    </author>
+    <author>
+      <name>José García-Rodríguez</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2501.14557v1</id>
+    <title>Optimizing Grasping Precision for Industrial Pick-and-Place Tasks Through a Novel Visual Servoing Approach</title>
+    <updated>2025-01-24T15:02:18Z</updated>
+    <link href="https://arxiv.org/abs/2501.14557v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2501.14557v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The integration of robotic arm manipulators into industrial manufacturing lines has become common, thanks to their efficiency and effectiveness in executing specific tasks. With advancements in camera technology, visual sensors and perception systems have been incorporated to address more complex operations. This study introduces a novel visual serving control system designed for robotic operations in challenging environments, where accurate object pose estimation is hindered by factors such as vibrations, tool path deviations, and machining marks. To overcome these obstacles, our solution focuses on enhancing the accuracy of picking and placing tasks, ensuring reliable performance across various scenarios. This is accomplished by a novel visual servoing method based on the integration of two complementary methodologies: a technique for object localization and a separate approach for precise control through visual feedback, leveraging their strengths to address the challenges posed by the industrial context and thereby improving overall grasping accuracy. Our method employ feedback from perception sensors to adjust the control loop efficiently, enabling the robotic system to adeptly pick and place objects. We have introduced a controller capable of seamlessly managing the detection and manipulation of various shapes and types of objects within an industrial context, addressing numerous challenges that arise in such environments.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-01-24T15:02:18Z</published>
+    <arxiv:comment>arXiv admin comment: This version has been removed by arXiv administrators as the submitter did not have the rights to agree to the license at the time of submission</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Khairidine Benali</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2409.05295v1</id>
+    <title>Adaptive Visual Servoing for On-Orbit Servicing</title>
+    <updated>2024-09-09T03:05:43Z</updated>
+    <link href="https://arxiv.org/abs/2409.05295v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2409.05295v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This paper presents an adaptive visual servoing framework for robotic on-orbit servicing (OOS), specifically designed for capturing tumbling satellites. The vision-guided robotic system is capable of selecting optimal control actions in the event of partial or complete vision system failure, particularly in the short term. The autonomous system accounts for physical and operational constraints, executing visual servoing tasks to minimize a cost function. A hierarchical control architecture is developed, integrating a variant of the Iterative Closest Point (ICP) algorithm for image registration, a constrained noise-adaptive Kalman filter, fault detection and recovery logic, and a constrained optimal path planner. The dynamic estimator provides real-time estimates of unknown states and uncertain parameters essential for motion prediction, while ensuring consistency through a set of inequality constraints. It also adjusts the Kalman filter parameters adaptively in response to unexpected vision errors. In the event of vision system faults, a recovery strategy is activated, guided by fault detection logic that monitors the visual feedback via the metric fit error of image registration. The estimated/predicted pose and parameters are subsequently fed into an optimal path planner, which directs the robot's end-effector to the target's grasping point. This process is subject to multiple constraints, including acceleration limits, smooth capture, and line-of-sight maintenance with the target. Experimental results demonstrate that the proposed visual servoing system successfully captured a free-floating object, despite complete occlusion of the vision system.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="eess.SY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-09-09T03:05:43Z</published>
+    <arxiv:comment>arXiv admin note: substantial text overlap with arXiv:2209.02156</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Farhad Aghili</name>
+    </author>
+    <arxiv:doi>10.1109/TMECH.2021.3087729</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1109/TMECH.2021.3087729" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2405.11798v1</id>
+    <title>Self-Supervised Learning of Visual Servoing for Low-Rigidity Robots Considering Temporal Body Changes</title>
+    <updated>2024-05-20T05:44:11Z</updated>
+    <link href="https://arxiv.org/abs/2405.11798v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2405.11798v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In this study, we investigate object grasping by visual servoing in a low-rigidity robot. It is difficult for a low-rigidity robot to handle its own body as intended compared to a rigid robot, and calibration between vision and body takes some time. In addition, the robot must constantly adapt to changes in its body, such as the change in camera position and change in joints due to aging. Therefore, we develop a method for a low-rigidity robot to autonomously learn visual servoing of its body. We also develop a mechanism that can adaptively change its visual servoing according to temporal body changes. We apply our method to a low-rigidity 6-axis arm, MyCobot, and confirm its effectiveness by conducting object grasping experiments based on visual servoing.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-05-20T05:44:11Z</published>
+    <arxiv:comment>Accepted at IEEE Robotics and Automation Letters</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Kento Kawaharazuka</name>
+    </author>
+    <author>
+      <name>Naoaki Kanazawa</name>
+    </author>
+    <author>
+      <name>Kei Okada</name>
+    </author>
+    <author>
+      <name>Masayuki Inaba</name>
+    </author>
+    <arxiv:doi>10.1109/LRA.2022.3186074</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1109/LRA.2022.3186074" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2309.02997v2</id>
+    <title>Multi-log grasping using reinforcement learning and virtual visual servoing</title>
+    <updated>2024-01-24T07:54:46Z</updated>
+    <link href="https://arxiv.org/abs/2309.02997v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2309.02997v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We explore multi-log grasping using reinforcement learning and virtual visual servoing for automated forwarding in a simulated environment. Automation of forest processes is a major challenge, and many techniques regarding robot control pose different challenges due to the unstructured and harsh outdoor environment. Grasping multiple logs involves various problems of dynamics and path planning, where understanding the interaction between the grapple, logs, terrain, and obstacles requires visual information. To address these challenges, we separate image segmentation from crane control and utilise a virtual camera to provide an image stream from reconstructed 3D data. We use Cartesian control to simplify domain transfer to real-world applications. Since log piles are static, visual servoing using a 3D reconstruction of the pile and its surroundings is equivalent to using real camera data until the point of grasping. This relaxes the limits on computational resources and time for the challenge of image segmentation and allows for collecting data in situations where the log piles are not occluded. The disadvantage is the lack of information during grasping. We demonstrate that this problem is manageable and present an agent that is 95% successful in picking one or several logs from challenging piles of 2--5 logs.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-09-06T13:37:52Z</published>
+    <arxiv:comment>8 pages, 10 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Erik Wallin</name>
+    </author>
+    <author>
+      <name>Viktor Wiberg</name>
+    </author>
+    <author>
+      <name>Martin Servin</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2307.04918v1</id>
+    <title>Kinematically-Decoupled Impedance Control for Fast Object Visual Servoing and Grasping on Quadruped Manipulators</title>
+    <updated>2023-07-10T21:51:06Z</updated>
+    <link href="https://arxiv.org/abs/2307.04918v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2307.04918v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We propose a control pipeline for SAG (Searching, Approaching, and Grasping) of objects, based on a decoupled arm kinematic chain and impedance control, which integrates image-based visual servoing (IBVS). The kinematic decoupling allows for fast end-effector motions and recovery that leads to robust visual servoing. The whole approach and pipeline can be generalized for any mobile platform (wheeled or tracked vehicles), but is most suitable for dynamically moving quadruped manipulators thanks to their reactivity against disturbances. The compliance of the impedance controller makes the robot safer for interactions with humans and the environment. We demonstrate the performance and robustness of the proposed approach with various experiments on our 140 kg HyQReal quadruped robot equipped with a 7-DoF manipulator arm. The experiments consider dynamic locomotion, tracking under external disturbances, and fast motions of the target object.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="eess.IV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="eess.SY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-07-10T21:51:06Z</published>
+    <arxiv:comment>Accepted as contributed paper at 2023 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS 2023)</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Riccardo Parosi</name>
+    </author>
+    <author>
+      <name>Mattia Risiglione</name>
+    </author>
+    <author>
+      <name>Darwin G. Caldwell</name>
+    </author>
+    <author>
+      <name>Claudio Semini</name>
+    </author>
+    <author>
+      <name>Victor Barasuol</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2209.02156v1</id>
+    <title>Adaptive Visual Servo Control for Autonomous Robots</title>
+    <updated>2022-09-05T22:22:29Z</updated>
+    <link href="https://arxiv.org/abs/2209.02156v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2209.02156v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This paper focuses on an adaptive and fault-tolerant vision-guided robotic system that enables to choose the most appropriate control action if partial or complete failure of the vision system in the short term occurs. Moreover, the autonomous robotic system takes physical and operational constraints into account to perform the demands of a specific visual servoing task in a way to minimize a cost function. A hierarchical control architecture is developed based on interwoven integration of a variant of the iterative closest point (ICP) image registration, a constrained noise-adaptive Kalman filter, a fault detection logic and recovery, together with a constrained optimal path planner. The dynamic estimator estimates unknown states and uncertain parameters required for motion prediction while imposing a set of inequality constraints for consistency of the estimation process and adjusting adaptively the Kalman filter parameters in the face of unexpected vision errors. It is followed by the implementation of a fault recovery strategy based on a fault detection logic that monitors the health of the visual feedback using the metric fit error of the image registration. Subsequently, the estimated/predicted pose and parameters are passed to an optimal path planner in order to bring the robot end-effector to the grasping point of a moving target as quickly as possible subject to multiple constraints such as acceleration limit, smooth capture, and line-of-sight angle of the target.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="eess.SY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-09-05T22:22:29Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Farhad Aghili</name>
+    </author>
+    <arxiv:doi>10.1109/TMECH.2021.3087729</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1109/TMECH.2021.3087729" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2201.08046v1</id>
+    <title>DFBVS: Deep Feature-Based Visual Servo</title>
+    <updated>2022-01-20T08:25:04Z</updated>
+    <link href="https://arxiv.org/abs/2201.08046v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2201.08046v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Classical Visual Servoing (VS) rely on handcrafted visual features, which limit their generalizability. Recently, a number of approaches, some based on Deep Neural Networks, have been proposed to overcome this limitation by comparing directly the entire target and current camera images. However, by getting rid of the visual features altogether, those approaches require the target and current images to be essentially similar, which precludes the generalization to unknown, cluttered, scenes. Here we propose to perform VS based on visual features as in classical VS approaches but, contrary to the latter, we leverage recent breakthroughs in Deep Learning to automatically extract and match the visual features. By doing so, our approach enjoys the advantages from both worlds: (i) because our approach is based on visual features, it is able to steer the robot towards the object of interest even in presence of significant distraction in the background; (ii) because the features are automatically extracted and matched, our approach can easily and automatically generalize to unseen objects and scenes. In addition, we propose to use a render engine to synthesize the target image, which offers a further level of generalization. We demonstrate these advantages in a robotic grasping task, where the robot is able to steer, with high accuracy, towards the object to grasp, based simply on an image of the object rendered from the camera view corresponding to the desired robot grasping pose.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-01-20T08:25:04Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Nicholas Adrian</name>
+    </author>
+    <author>
+      <name>Van-Thach Do</name>
+    </author>
+    <author>
+      <name>Quang-Cuong Pham</name>
+    </author>
+  </entry>
+</feed>

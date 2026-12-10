@@ -1,0 +1,457 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/425LrKIpp1FcA3kaO5KflAwkyPU</id>
+  <title>arXiv Query: search_query=all:"vision-language-action"&amp;id_list=&amp;start=0&amp;max_results=12</title>
+  <updated>2026-12-09T23:18:59Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22vision-language-action%22&amp;start=0&amp;max_results=12&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>12</opensearch:itemsPerPage>
+  <opensearch:totalResults>3016</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13645v1</id>
+    <title>Controlling Robot Behavior at Inference Time: Weights-based SAE Steering in Vision Language Action Models</title>
+    <updated>2026-12-08T18:28:55Z</updated>
+    <link href="https://arxiv.org/abs/2612.13645v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13645v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Vision Language Action (VLA) models map multimodal inputs to robot actions, yet their interpretability remains critically underexplored (unlike in LLMs and VLMs) despite the direct physical consequences of failures. Furthermore, the scarcity of robotics data constrains conventional interpretability methods. We address both challenges via inference-time steering. We apply a Sparse Autoencoder (SAE) based steering method that operates directly on weight vectors rather than activations, disentangling polysemantic features to precisely amplify target concepts without additional training data. Using OpenVLA-Libero10 on long-horizon tasks, we first benchmark prompt based and prior weight space steering baselines. Our proposed SAE based steering reduces execution time by 0.5-1.42 seconds and improves task success at certain steering strengths on LIBERO-10 for the concept "fast". Our work establishes the effectiveness of SAE-based weight-space steering framework for VLA models and surfaces fundamental asymmetries in concept controllability, offering key insights for safe, interpretable robot deployment. Code: https://github.com/sweta-98/RSAI_VLA_interp</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T18:28:55Z</published>
+    <arxiv:comment>Accepted at the 1st IJCAI Workshop on Safe Physical AI (SPAI). 15 pages</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Sweta Jena</name>
+    </author>
+    <author>
+      <name>Shruthi Muthukumar</name>
+    </author>
+    <author>
+      <name>Adithya Casichetty Addepalli</name>
+    </author>
+    <author>
+      <name>Likhit Bhogadi</name>
+    </author>
+    <author>
+      <name>Ronit Jalihal</name>
+    </author>
+    <author>
+      <name>Hemang Jain</name>
+    </author>
+    <author>
+      <name>Ponnurangam Kumaraguru</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13613v1</id>
+    <title>VLA-HIL: Hardware-Aware Closed-Loop Evaluation of VLA Policies on Embedded Platforms</title>
+    <updated>2026-12-08T18:04:42Z</updated>
+    <link href="https://arxiv.org/abs/2612.13613v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13613v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Vision-Language-Action (VLA) models provide a unified interface for translating visual observations and natural-language instructions into robot manipulation. However, deploying VLA models on resource-constrained embedded platforms introduces computational and timing constraints that can affect closed-loop task performance. Evaluating inference efficiency alone is therefore insufficient to characterize their behavior during robotic execution. We propose VLA-HIL, a closed-loop Hardware-in-the-Loop (HIL) framework that integrates physical embedded computing hardware with physics-based robotic simulation. The framework enables joint evaluation of inference latency, energy consumption, task success, motion smoothness, and collision occurrence under realistic hardware constraints. We implement VLA-HIL using NVIDIA Isaac Sim and evaluate SmolVLA on grasping and pushing tasks with an NVIDIA Jetson Orin NX, including different CPU-GPU frequency configurations and a high-performance hardware baseline. Experimental results demonstrate the importance of jointly evaluating computational efficiency, hardware constraints, and robotic task outcomes when deploying VLA policies on embedded platforms. The source code is available at https://anonymous.4open.science/r/VLA_HIL-4886/</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T18:04:42Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Chen Wu</name>
+    </author>
+    <author>
+      <name>Amirhossein Nourian</name>
+    </author>
+    <author>
+      <name>Yubai Wei</name>
+    </author>
+    <author>
+      <name>Hashem Haghbayan</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13611v1</id>
+    <title>VAGA: Towards Scalable Subtask Supervision for Robot Foundation Models</title>
+    <updated>2026-12-08T18:02:58Z</updated>
+    <link href="https://arxiv.org/abs/2612.13611v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13611v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Recent robot foundation models use high-level policies to decompose complex tasks into executable subtasks, reducing the reasoning burden on low-level vision-language-action (VLA) policies. However, most existing robot datasets provide only episode-level instructions, lacking the temporally aligned subtask annotations needed to supervise high-level planning and subtask-conditioned action generation. Existing approaches based on vision-language models (VLMs) can overlook key events in robot videos, limiting the accuracy of subtask annotations. To address this issue, we propose Visual Action-Grounded subtask Annotation (VAGA). Our key insight is that visual observations around changes in the motion patterns of individual robot body parts provide key evidence of task progress. VAGA detects visual signal changes to localize action event boundaries, then uses visual evidence from boundary frames to guide a VLM in aggregating action events into subtasks. Experiments on our human-annotated VAGA-Bench and downstream robot learning tasks demonstrate improved temporal annotation quality and effective supervision for high-level policies, VLA models, and world models. The project page of this work is available at https://hu-zijing.github.io/VAGA/</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T18:02:58Z</published>
+    <arxiv:comment>Submitted to CVPR 2027, 18 pages, 12 figures, 8 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Zijing Hu</name>
+    </author>
+    <author>
+      <name>Fengda Zhang</name>
+    </author>
+    <author>
+      <name>Kesen Zhao</name>
+    </author>
+    <author>
+      <name>Jiachun Pan</name>
+    </author>
+    <author>
+      <name>Mingze Zhou</name>
+    </author>
+    <author>
+      <name>Weijia Wu</name>
+    </author>
+    <author>
+      <name>Kun Kuang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13580v1</id>
+    <title>FlashRUA: Fast and Safe Robot-Use Agents via Action--Stop Decoupling</title>
+    <updated>2026-12-08T17:41:43Z</updated>
+    <link href="https://arxiv.org/abs/2612.13580v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13580v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Robot-Use Agents (RUAs) enable coding Large Language Models (LLMs) to control robots without end-to-end Vision-Language-Action (VLA) or World-Action Model (WAM) training, yet face a horizon-latency dilemma: generating fresh control code at every short step is prohibitively slow, whereas packing many steps into one script risks blind overruns when execution deviates midway. We introduce FlashRUA, a three-role asynchronous Function-Call architecture that decouples motion execution from visual stopping. While the robot glides along a minimal 3-10 line micro-action, a fast binary Quick Spotter monitors the live RGB stream solely to issue a 1-token stop() interruption. Externalizing termination keeps micro-actions compact and reusable: the Slow Planner selects existing primitives from a dynamically grown harness toolset, invoking code generation with Abstract Syntax Tree (AST) Parameter Lifting only when no candidate matches. On all 10 libero_spatial tasks under strictly non-privileged RGB and proprioception using the retained three-primitive library built from an empty vocabulary, FlashRUA with a local RoboBrain2.0-7B Spotter achieves 60.0% (6/10) success (3.0x Step-Wise RUA) at 3.15x lower wall time (427.0 s vs. 1343.6 s) and zero logged monitor errors.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T17:41:43Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Lin Yao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13474v1</id>
+    <title>CoEvoDAgger: A Self-Improving Agentic DAgger Framework for Robot Manipulation</title>
+    <updated>2026-12-08T16:33:14Z</updated>
+    <link href="https://arxiv.org/abs/2612.13474v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13474v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Pretrained vision-language-action (VLA) policies often fail to recover once compounding errors push them into out-of-distribution states. DAgger addresses this distribution shift through expert interventions, but online human takeover is hard to scale. Replacing humans with agentic teachers in simulation raises two challenges. Unlike a human expert, an imperfect teacher makes mistakes during recovery and struggles to adapt across failures with static knowledge. Meanwhile, when the teacher takes over the rest of the episode, its programmatic trajectories diverge from the student's pretrained distribution, and fine-tuning on them degrades prior skills. We introduce CoEvoDAgger, an agentic DAgger framework that addresses both challenges in a single loop, co-evolving the teacher and a standalone student without online human supervision. Because recovery involves trial and error, CoEvoDAgger builds a reversible exploration tree where the teacher tries repairs, fails, and backtracks. Contrasting successful and failed branches from the same simulator snapshot turns these errors into reusable skills and code. To minimize intervention and distribution mismatch, the same tree alternates takeover with reversible handback, returning control to the student once a local failure is fixed and stepping in again only at new failures. Successfully recovered trajectories then update the student through agentic, retention-aware fine-tuning. On RoboCasa365, continual teacher evolution achieves higher correction success on transfer tasks at lower API cost than a static teacher, and the standalone pi0.5 student improves out-of-distribution success on eight target tasks while preserving retention-task performance. In real-world drawer and bowl-stacking tasks trained through digital twins, the CoEvoDAgger policy improves end-to-end drawer success and grasp success over a co-trained policy without DAgger.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T16:33:14Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Hangtian Hu</name>
+    </author>
+    <author>
+      <name>Zhekai Wang</name>
+    </author>
+    <author>
+      <name>Hongcheng Wang</name>
+    </author>
+    <author>
+      <name>Yan Shen</name>
+    </author>
+    <author>
+      <name>Shutian Zheng</name>
+    </author>
+    <author>
+      <name>Jiafeng Xu</name>
+    </author>
+    <author>
+      <name>Xiaoqi Li</name>
+    </author>
+    <author>
+      <name>Nuowei Han</name>
+    </author>
+    <author>
+      <name>Shui Jie</name>
+    </author>
+    <author>
+      <name>Ruihai Wu</name>
+    </author>
+    <author>
+      <name>Hao Dong</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13404v1</id>
+    <title>PrototypeBench: Real-World Robot Evaluation with Reproducible Scenes, Automated Scene Switching, and Process Understanding</title>
+    <updated>2026-12-08T15:52:05Z</updated>
+    <link href="https://arxiv.org/abs/2612.13404v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13404v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Reliable real-world benchmarking of vision-language-action (VLA) policies requires not only standardized task scenes, but also reproducible physical transitions and validated process assessment. We present PrototypeBench (PBench), a manipulation benchmarking platform integrating modular 3D-printed task fixtures, an automated tray-based scene-switching mechanism verified at 100% reliability over 180 consecutive exchanges, and rule-grounded process assessment of execution videos. PBench-VLA spans nine tasks across four scene families, scoring weighted partial credit, procedural rule compliance, and multi-stage prerequisites. Evaluating five VLA policies over 135 real-world trials reveals pronounced task-dependent variation, with normalized credit ranging from 19.91% to 64.44%, alongside recurring violations of non-target constraints and subtask boundaries. Across 675 multi-seed trials in corresponding MuJoCo scenes, simulation scores correlate positively with physical performance at r = 0.81 and preserve coarse capability tiers, yet exhibit fine-grained rank inversions, underscoring the necessity of physical testing. PBench-VLM evaluates whether vision-language models (VLMs) can reliably judge robot execution across supplied clips, endpoint prerequisites, and unsegmented videos. On fixed-evidence benchmarks, one-shot Qwen3.8-27B achieves 72.68% joint action-attribute accuracy and 77.34% prerequisite accuracy, whereas full-video retrieval across 215 episodes yields only 25.09% localization recall and 17.31% joint recall at temporal IoU 0.5, with zero dangerous-event recovery. Together, these findings underscore current gaps in policy compliance and automated video judging, and offer a practical, reproducible testbed for advancing real-world robot evaluation.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T15:52:05Z</published>
+    <arxiv:comment>Project page: https://pbench-team.github.io/PrototypeBench/</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Guoyang Xia</name>
+    </author>
+    <author>
+      <name>Kun Peng</name>
+    </author>
+    <author>
+      <name>Zeyu Liao</name>
+    </author>
+    <author>
+      <name>Chenbo Lü</name>
+    </author>
+    <author>
+      <name>Haofu Yu</name>
+    </author>
+    <author>
+      <name>Shuwen Zhang</name>
+    </author>
+    <author>
+      <name>Yueyan Li</name>
+    </author>
+    <author>
+      <name>Haibo Wang</name>
+    </author>
+    <author>
+      <name>Dapeng Li</name>
+    </author>
+    <author>
+      <name>Zundi Ke</name>
+    </author>
+    <author>
+      <name>Mengke Cui</name>
+    </author>
+    <author>
+      <name>Guanlin Li</name>
+    </author>
+    <author>
+      <name>Hongjin Ji</name>
+    </author>
+    <author>
+      <name>Luoyang Sun</name>
+    </author>
+    <author>
+      <name>Fengfa Li</name>
+    </author>
+    <author>
+      <name>Lei Ren</name>
+    </author>
+    <author>
+      <name>Xiaojie Wang</name>
+    </author>
+    <author>
+      <name>Caixia Yuan</name>
+    </author>
+    <author>
+      <name>Fangxiang Feng</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13296v1</id>
+    <title>Knowing Where It Matters: Branching Off Demonstrations for On-Policy and Corrective Preferences in VLA Post-Training</title>
+    <updated>2026-12-08T14:41:49Z</updated>
+    <link href="https://arxiv.org/abs/2612.13296v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13296v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Vision-Language-Action (VLA) policies trained by imitation learning often exhibit brittle behavior at deployment. Failures during task execution can originate from subtle deviations in seemingly reasonable earlier actions, driving the policy beyond the coverage of its training demonstrations and into unfamiliar states. Existing post-training methods typically rely on trajectory-level correction, treating all actions in failed rollouts as negative and potentially penalizing valid actions without distinguishing them from the decisions responsible for failure. We introduce ADAPT (Action-level Demonstration-Anchored Preference Tree), a framework that provides fine-grained action-level preference supervision without human intervention. ADAPT uses a successful demonstration as the trunk of a tree, branching at decision points along the demonstration and at selected states reached when the policy deviates from it. At each branch state, the policy samples alternative actions to form sibling branches. For each sampled action, ADAPT also generates a corrective branch by interpolating the action toward the reference action at the corresponding trunk state, or the nearest demonstration state when the policy has deviated from the trunk. This provides a path back toward the validated demonstration. Each candidate is evaluated using policy rollouts initialized from the same state, with the observed success rate serving as a clear reward for action-level preference comparisons. When no candidate achieves sufficient success, ADAPT constructs a short bridge back to the nearest demonstration state and uses it as a correction signal only if the policy can reliably complete the remaining task from that state. Experiments on benchmarks demonstrate that ADAPT outperforms state-of-the-art post-training baselines, while real-world e-waste disassembly experiments further validate its effectiveness.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T14:41:49Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Sibo Tian</name>
+    </author>
+    <author>
+      <name>Chang Liu</name>
+    </author>
+    <author>
+      <name>Minghui Zheng</name>
+    </author>
+    <author>
+      <name>Xiao Liang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13258v1</id>
+    <title>WorldAA: A Unified Framework for World Model Evaluation and Capability Analysis</title>
+    <updated>2026-12-08T14:19:46Z</updated>
+    <link href="https://arxiv.org/abs/2612.13258v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13258v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>World modeling is increasingly pursued across diverse model paradigms, including general world models, world action models, vision-language-action policies, video generation models, and foundation models. However, heterogeneity in evaluation protocols, model interfaces, and execution environments hinders systematic comparison across these paradigms. To address this challenge, we introduce World Artificial Analysis (WorldAA), a unified evaluation framework that characterizes world modeling capabilities across four task categories and eight capability dimensions. WorldAA is implemented through WorldAAKit, a modular and extensible toolkit that automates model-benchmark matching while preserving native evaluation protocols and result traceability. We evaluate 20 models across 24 benchmarks and propose the WorldAA Index to disentangle performance on supported tasks from coverage-aware overall performance. Our results reveal growing overlap in task capabilities across model paradigms, yet their relative strengths remain task-dependent. Foundation models rival specialized policies on selected manipulation tasks, while strong world understanding and planning do not necessarily translate into reliable physical execution. Similarly, high visual generation quality and strong single-task performance do not imply accurate physical dynamics or robust long-horizon execution. These findings highlight the importance of evaluating both world modeling capabilities and their utility for interaction and downstream task execution.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T14:19:46Z</published>
+    <arxiv:comment>53 pages, 15 figures, 17 tables. Leaderboard: https://worldaa.sii.sh.cn/ ; Code (WorldAAKit): https://github.com/MassLab-SII/WorldAAKit</arxiv:comment>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Junshu Pan</name>
+    </author>
+    <author>
+      <name>Zhixiang Zhou</name>
+    </author>
+    <author>
+      <name>Xingyu Hu</name>
+    </author>
+    <author>
+      <name>Wenhan Wang</name>
+    </author>
+    <author>
+      <name>Kejia Bian</name>
+    </author>
+    <author>
+      <name>Xiaoyang Yuan</name>
+    </author>
+    <author>
+      <name>Ji Zhao</name>
+    </author>
+    <author>
+      <name>Yuanshi Wang</name>
+    </author>
+    <author>
+      <name>Zongkai Liu</name>
+    </author>
+    <author>
+      <name>Ningxin Hu</name>
+    </author>
+    <author>
+      <name>Tiancheng Yu</name>
+    </author>
+    <author>
+      <name>Tiancheng Han</name>
+    </author>
+    <author>
+      <name>Jiayin Chen</name>
+    </author>
+    <author>
+      <name>Kaipeng Zhang</name>
+    </author>
+    <author>
+      <name>Bin Fu</name>
+    </author>
+    <author>
+      <name>Tianxing Chen</name>
+    </author>
+    <author>
+      <name>Yu Qiao</name>
+    </author>
+    <author>
+      <name>Qiaosheng Zhang</name>
+    </author>
+    <author>
+      <name>Wenqi Shao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13239v1</id>
+    <title>PhysGuide: Steering Robotic Actions through Active Physical Perception</title>
+    <updated>2026-12-08T14:13:24Z</updated>
+    <link href="https://arxiv.org/abs/2612.13239v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13239v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Vision-language-action (VLA) models and world-action models (WAMs) enable versatile manipulation, yet tasks sensitive to physical properties require quantitative information that visual and tactile observations do not directly specify. Large language model (LLM) agents possess physical priors and reasoning capabilities, but need task-relevant property estimates to apply them effectively. Inspired by human exploratory actions, we develop an active physical perception approach that couples controlled visuo-tactile interactions with a shared global Transformer estimator, achieving 98.00% tolerance-based validation accuracy. We present PhysGuide, an agent framework whose harness connects an LLM agent, active perception tools, this estimator, and a shared robot executor. The agent invokes active perception tools, uses the resulting property estimates to select actions, and updates its decisions from execution feedback. We also introduce PhysVarBench to assess different policy paradigms on manipulation tasks with individual and coupled physical dependencies. Its eight simulation tasks support training and evaluation of agent, VLA, and WAM policies, with property-labeled interaction data and synchronized manipulation demonstrations. PhysGuide achieves 68.00% average success on PhysVarBench, outperforming the strongest VLA/WAM baseline by 47.63 percentage points, and achieves 51.25% average success across four real-world tasks, exceeding the strongest baseline by 38.75 percentage points.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T14:13:24Z</published>
+    <arxiv:comment>19 pages, 8 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Xiyu Zhu</name>
+    </author>
+    <author>
+      <name>Yunfan Lou</name>
+    </author>
+    <author>
+      <name>Boxian Yao</name>
+    </author>
+    <author>
+      <name>Weile Li</name>
+    </author>
+    <author>
+      <name>Zinuo Jin</name>
+    </author>
+    <author>
+      <name>Xuan Han</name>
+    </author>
+    <author>
+      <name>Zhibo Pang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13192v1</id>
+    <title>GraphGit: A Robotic Manipulation System with Scene-Graph Memory and Checkable World Modeling</title>
+    <updated>2026-12-08T13:46:56Z</updated>
+    <link href="https://arxiv.org/abs/2612.13192v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13192v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Many manipulation tasks depend on things the robot can no longer see, such as how many blocks are already inside an opaque bin, which cube was highlighted a moment ago, or whether an object was moved by the robot or by a person. Vision-language-action policies act on what is currently in view and fail once the view no longer tells the whole story, and existing memories kept as text, keyframes, or predicted images make it hard to tell whether the next step has actually been completed. We present GraphGit, a manipulation system that remembers the scene as a versioned scene graph, in which every change is recorded as a typed commit together with the agent that caused it. A world model reads this history and predicts the next change the task requires. The prediction is turned into a grounded subgoal for a vision-language-action executor, and because it is written in the same form as the graph's own records, the system confirms its completion by comparing it with later observations instead of training a separate verifier. In simulation on the memory tasks of the RoboMME benchmark and on a real Piper X arm, GraphGit clearly outperforms a memoryless pi_0.5 policy in counting, object permanence, and telling the robot's own actions from a person's, and the full history of changes proves far more useful than a snapshot of the current graph. These results suggest that recording what has changed, rather than only what currently is, gives robots a memory that is both useful for planning and directly checkable.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T13:46:56Z</published>
+    <arxiv:comment>6 pages, 1 figure, 2 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Xin Long</name>
+    </author>
+    <author>
+      <name>Yue Cao</name>
+    </author>
+    <author>
+      <name>Ziyue Zhang</name>
+    </author>
+    <author>
+      <name>Guanqiu Guo</name>
+    </author>
+    <author>
+      <name>Chuan Yan</name>
+    </author>
+    <author>
+      <name>Haojia Gao</name>
+    </author>
+    <author>
+      <name>Zhuo Zou</name>
+    </author>
+    <author>
+      <name>Xueqian Wang</name>
+    </author>
+    <author>
+      <name>Bokui Chen</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.13120v1</id>
+    <title>vla-hip: Real-Time Vision-Language-Action Inference on an AMD APU with HIP Kernels and Reference-Gated Numerics</title>
+    <updated>2026-12-08T13:02:58Z</updated>
+    <link href="https://arxiv.org/abs/2612.13120v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.13120v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Vision-language-action (VLA) policies are deployed on small computers next to the robot, where their inference latency sets the control rate. Optimized VLA inference exists for NVIDIA GPUs and for CPUs, but on AMD hardware only generic compilation is available, and a recent benchmark on an AMD Ryzen AI Max+ 395 finds no fused kernels or low-bit paths for VLAs there. We present vla-hip, a single HIP inference engine that runs eleven open policies on the Radeon 8060S integrated GPU of that chip (gfx1151): SmolVLA, pi0.5, GR00T N1.7, VLA-JEPA, TurboVLA, VLA-Adapter, Xiaomi-Robotics-0 and -1, LingBot-VLA-V2, X-VLA, and the world-action model LingBot-VA. Every model is gated numerically against an independent CPU reference (action cosine at least 0.9999 for the models with a C++ reference), every release is checked bit for bit against the previous one, and every model runs in a simulated closed loop, where its task success matches the reference engine's. vla-hip is 7.9 to 22.7 times faster than the CPU reference engines, 2.4 to 8.1 times faster than vla.cpp's own ROCm backend, 1.7 to 3.7 times faster than the best PyTorch configuration on the same GPU, and uses 3 to 13 times less energy per inference than vla.cpp's engines. In a GEAR-SONIC whole-body stack on a simulated Unitree G1, the same GR00T N1.7 checkpoint runs at half the observation-to-action latency of a PyTorch ROCm path on this chip (approximately 65 ms against 123 ms at 5 Hz), holds that margin for thirty minutes, and leaves the 1 kHz bus and 50 Hz decoder their own cores. An ablation shows that the gain comes from GEMM and attention kernels shaped for the few-row matrices of a VLA call, not from launch overhead: graph capture changes latency by at most 2%. The code, the gates and every measurement script are open source.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.PF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T13:02:58Z</published>
+    <arxiv:comment>16 pages, 7 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Alex He</name>
+    </author>
+    <author>
+      <name>Andy Luo</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.12927v1</id>
+    <title>Structured Experience Distillation for VLA Self-Improvement</title>
+    <updated>2026-12-08T11:00:15Z</updated>
+    <link href="https://arxiv.org/abs/2612.12927v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.12927v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Recursive self-improvement (RSI) of vision-language-action (VLA) models requires turning limited interactions into effective supervision. Homogeneous collection and uniform imitation underuse the structure of successful experience, restricting behavioral coverage across trajectories and overlooking action-value differences among alternatives from the same state. Our diagnostic study shows that broader behavioral coverage and evaluation-guided supervision both promote subsequent policy improvement. Building on this observation, we propose StED (Structured Experience Distillation), which converts search experience into structured supervision, capturing diverse successful behaviors and their relative action values to support recursive VLA self-improvement. StED uses Monte Carlo tree search with enhanced branch exploration to efficiently acquire diverse successful behaviors and record the outcomes of alternative actions from shared states. It distills this experience through the policy's native supervised objective, using empirical action values backed up during search to give higher-value actions greater influence while retaining multiple successful alternatives. The updated policy proposes actions for the next round, while a Q-evaluator trained on search outcomes guides further search. StED improves direct-policy success by 8.1 points on RoboTwin 2.0 and 27.2 points on EB-Habitat. After three rounds, Qwen3.5-4B surpasses Qwen3.5-27B by 6.7 points on EB-Habitat. On an AgileX PiPER-X dual-arm robot, StED raises success from 38.3% to 57.8% (+19.5 points) across six real-world manipulation tasks.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-08T11:00:15Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Yuchen Yang</name>
+    </author>
+    <author>
+      <name>Yue Wu</name>
+    </author>
+    <author>
+      <name>Shilin Zhang</name>
+    </author>
+    <author>
+      <name>Wenhao Wu</name>
+    </author>
+    <author>
+      <name>Xinyi Xie</name>
+    </author>
+    <author>
+      <name>Rui Wang</name>
+    </author>
+    <author>
+      <name>Pichao Wang</name>
+    </author>
+    <author>
+      <name>Junyan Wang</name>
+    </author>
+    <author>
+      <name>Zhenhong Sun</name>
+    </author>
+    <author>
+      <name>Zhi Wang</name>
+    </author>
+  </entry>
+</feed>

@@ -1,0 +1,338 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/F/eVGZ5m5PhnkW3k2H6Vl0G623E</id>
+  <title>arXiv Query: search_query=all:"test-time adaptation" AND all:policy&amp;id_list=&amp;start=0&amp;max_results=12</title>
+  <updated>2026-12-09T23:31:05Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22test-time+adaptation%22+AND+all:policy&amp;start=0&amp;max_results=12&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>12</opensearch:itemsPerPage>
+  <opensearch:totalResults>74</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2612.08561v1</id>
+    <title>PAGORAG: Provenance-Aware Graph RAG with Test-Time Adaptation for Telecommunications</title>
+    <updated>2026-12-05T04:36:28Z</updated>
+    <link href="https://arxiv.org/abs/2612.08561v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.08561v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Telecommunications applications increasingly rely on question answering (QA) for standards interpretation, troubleshooting, and operational support. In these settings, answers must be correct, attributable, and compliant with disclosure policy. We present Provenance-Aware Graph-Oriented Retrieval-Augmented Generation (PAGORAG), a framework for provenance-grounded QA from telecom corpora. PAGORAG constructs a provenance-rich knowledge graph, retrieves policy-valid query subgraphs with aligned evidence spans, and generates answers traceable to concrete sources. It supports direct answering and dataset construction by packaging questions, answers, citations, graph paths, and difficulty metadata into auditable records. The framework further adopts test-time adaptive reasoning (TTAR), which adjusts reasoning and retrieval depth from uncertainty, predicted evidence coverage, and graph-structure signals without updating model weights. Under a fixed, deterministic, document-disjoint protocol, PAGORAG achieves higher observed answer, attribution, and citation scores than the reported text and graph baselines. Compared with the fixed-budget variant, PAGORAG returns shorter responses with a similar exact-match point estimate.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-05T04:36:28Z</published>
+    <arxiv:comment>Accepted for presentation at the 2026 IEEE Global Communications Conference (GLOBECOM 2026). Copyright 2026 IEEE</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Dun Yuan</name>
+    </author>
+    <author>
+      <name>Di Wu</name>
+    </author>
+    <author>
+      <name>Xue Liu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.06903v1</id>
+    <title>PAIRS: Causal Adaptation of World Model Agents through Test-time Paired Action Attribution</title>
+    <updated>2026-12-04T05:41:43Z</updated>
+    <link href="https://arxiv.org/abs/2612.06903v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.06903v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Reliable action execution is increasingly important for task-oriented agents. Therefore, action-conditioned world models (AWMs) have been proposed to predict action outcomes for planning. Unfortunately, the environment dynamics in practical applications are usually changed, which makes it difficult for the agent to achieve adaptation during the employment time. Existing methods address this issue by continually recalibrating transition predictions from the observation under historical actions. However, indiscriminately applying an executed action would not attribute the accurate effect of environmental dynamics on the current state. To address this problem, we propose \textbf{PAIRS}, a test-time adaptation framework that applies \emph{executed counterfactual supervision} to adapt action selection under changed dynamics. Specifically, we apply the potential outcomes framework to compare alternative action sequences by executing them from the same restored decision context. Subsequently, we convert their measured outcome differences into preferences and then train a lightweight policy adapter while keeping the pretrained world model and base controller fixed. Overall, \textbf{PAIRS} learns reusable action corrections from paired task outcomes, avoiding repeated alternative executions at subsequent decisions. Across eight tasks, \textbf{PAIRS} achieves state-of-the-art average success among the compared AWM adaptation methods under changed dynamics, improving over frozen control by $13.2$ percentage points ($31.0\%$ relative) while largely preserving nominal-task performance. Code is available at \href{https://github.com/Pegasus1012/PAIRS}{\textcolor{blue}{https://github.com/Pegasus1012/PAIRS}}</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-04T05:41:43Z</published>
+    <arxiv:comment>17 pages, 6 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Hanrui Xu</name>
+    </author>
+    <author>
+      <name>Zongji Yu</name>
+    </author>
+    <author>
+      <name>Bo Peng</name>
+    </author>
+    <author>
+      <name>Yingjun Shang</name>
+    </author>
+    <author>
+      <name>Run Liu</name>
+    </author>
+    <author>
+      <name>Chen Gong</name>
+    </author>
+    <author>
+      <name>Chaochao Lu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.06741v1</id>
+    <title>Choosing What to Adapt to: Camera Control for Test-Time Adaptation</title>
+    <updated>2026-12-04T02:46:24Z</updated>
+    <link href="https://arxiv.org/abs/2612.06741v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.06741v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>When a model adapts at test time, the camera setting used to capture each scene affects both its prediction and the data available for subsequent updates. Camera control usually selects captures for a fixed model, but the setting at which the frozen (non-adapted) model is most accurate can be the wrong one to hold during adaptation. On physical recaptures of the same scenes at 27 settings, another setting is at least one percentage point more accurate during adaptation in 18% of 720 combinations of model, corruption, and lighting environment, by 4.0 percentage points (pp) on average. We introduce CAPTA, a label-free policy that takes one capture per scene. CAPTA searches the camera settings using the frozen model's prediction confidence and the pixel entropy of the image, commits to one setting, and then starts adaptation on the resulting stream. Across four models on ImageNet-ES Diverse, CAPTA improves full-stream accuracy by 16.7 pp over auto-exposure and by 6.6 pp over Lens, which selects among 27 captures of every scene, each followed by the same adaptation. We also study a probe that compares the leading settings on further batches before the commit. On BatchNorm models, scoring these settings by the prediction entropy that remains after the normalization statistics are replaced, without updating weights, halves the regret of the committed setting, whereas scores from the frozen model do not. Over a 10,000-prediction stream, committing directly after the search yields higher accuracy on every model, so we report the probe as an option.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-04T02:46:24Z</published>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Hongjun Suh</name>
+    </author>
+    <author>
+      <name>Young D. Kwon</name>
+    </author>
+    <author>
+      <name>Hyung-Sin Kim</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.40336v1</id>
+    <title>A Unified View of Distribution Shift in Machine Learning: From Classical Foundations to Foundation Models</title>
+    <updated>2026-11-30T03:22:14Z</updated>
+    <link href="https://arxiv.org/abs/2611.40336v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.40336v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Distribution shift occurs when the data distribution changes between training and deployment. This survey unifies the terminology used to study distribution shift across classical machine learning, federated learning, foundation models, and world models. We connect a taxonomy of changes in the joint distribution of inputs and labels to causal assumptions that determine which shifts can be identified. We review methods for shift detection, correction, and performance estimation without target labels, and organize adaptation methods by what target information is available and when. We synthesize evidence that changes in the label distribution conditional on inputs dominate on the tabular benchmarks reviewed, and connect the taxonomy to anomaly, open-set, and out-of-distribution detection. For foundation models, we examine effective robustness, robust fine-tuning, and test-time adaptation. For world models, where an agent's actions shape the data it encounters, we bound model-based decision error in terms of a policy-induced density ratio and a horizon-dependent model error, and identify conditions under which interaction reveals dynamics shifts on the visited support. We summarize benchmarks and metrics, compare the scope of 27 existing surveys, and outline open research problems.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-30T03:22:14Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Behraj Khan</name>
+    </author>
+    <author>
+      <name>Tahir Qasim Syed</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.34560v1</id>
+    <title>M$^{2}$AdaptVLA: Multimodal Memory-Augmented Vision-Language-Action Model with Predictive Test-Time Adaptation</title>
+    <updated>2026-11-25T15:32:21Z</updated>
+    <link href="https://arxiv.org/abs/2611.34560v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.34560v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Effective robotic manipulation calls for multimodal memory and rapid adaptation to shifts in contact dynamics. However, many existing policies, which retain either visual or wrench history, may miss key cues from the other modality. Moreover, even with wrench memory, fixed policies can struggle when contact conditions shift at deployment. To this end, we introduce M$^{2}$AdaptVLA, a vision-language-action model that integrates visual and wrench memories with predictive test-time adaptation. For visual memory, the model uses test-time training (TTT) to encode observation history in fast weights. Each entry in the bounded TTT bank combines the corresponding frame's features with a readout from these weights, preserving cues that predate the oldest retained frame. For wrench memory, a context gate controls how much the action expert draws on wrench history as it jointly denoises future actions and wrenches. For predictive test-time adaptation, the auxiliary wrench prediction loss also provides online self-supervision. Using measured wrenches as targets, we update low-rank policy adapters by backpropagating only through the final denoising step. Real-world experiments show that the TTT bank outperforms visual memory baselines on progress tracking, scene recall, and demonstration following. On contact-sensitive tasks, the context gate yields higher success rates than direct injection or gated cross-attention. Predictive test-time adaptation improves robustness to shifts in contact dynamics. On eight tasks requiring visual and wrench memory, M$^{2}$AdaptVLA achieves a mean success rate of 82.71%, a 31.46% absolute gain over the strongest baseline. The project page is available at https://tlf-tlf.github.io/M2AdaptVLAPage/.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-25T15:32:21Z</published>
+    <arxiv:comment>16 pages, 11 figures, 8 tables, including supplementary material</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Liufan Tan</name>
+    </author>
+    <author>
+      <name>Tong Wang</name>
+    </author>
+    <author>
+      <name>Yuehao Yin</name>
+    </author>
+    <author>
+      <name>Jian Chen</name>
+    </author>
+    <author>
+      <name>Yihang Yin</name>
+    </author>
+    <author>
+      <name>Ying Qu</name>
+    </author>
+    <author>
+      <name>Wenyu Li</name>
+    </author>
+    <author>
+      <name>Ruyi Gan</name>
+    </author>
+    <author>
+      <name>Hao Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.30209v2</id>
+    <title>RoboAda: Adapting Frozen Robot Policies at Test Time to Physics They Cannot See</title>
+    <updated>2026-11-24T17:50:36Z</updated>
+    <link href="https://arxiv.org/abs/2611.30209v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.30209v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Pretrained robot policies decide what to do from camera images, yet some of the physics that decides whether their plans succeed is not visible. An object may look light but be 100 times heavier, and a weakened joint or a lagging controller leaves no trace in the image. When the physics at deployment differs from training, the plan is often still right but is executed as if nothing had changed. Training on such variations in advance cannot handle unseen changes, while adapting once deployed either changes the plan, leaving the miscalibrated commands in place, or updates a robot model by gradient steps that do not know how reliable they are and can make the robot worse even when nothing has changed. We propose RoboAda, which keeps the policy and its plan unchanged and corrects the commands that carry it out by inferring at test time how the robot turns commands into motion. The key observation is that the robot's own motion reveals the change: after each action chunk, an inverse-dynamics model of the original robot converts the observed motion into the commands it would have needed, yielding free labels at every step. Competing hypotheses of how the robot responds, including that nothing has changed, are weighted by how well they predict these labels, and the next chunk is sent with the commands that best realize the plan under them. RoboAda needs no reward, no gradient step and no data from the changed robot. We evaluate RoboAda with five frozen policies on LIBERO, two world action models and three vision-language-action models. Under eleven physical shifts, it more than doubles their average success, from 27.8% to 62.9%. It beats the best of seven test-time adaptation methods by 17.3 points on Cosmos Policy, and largely preserves the policies' success when nothing has changed. On bimanual RoboTwin 2.0 in joint space, it raises success under joint-target offsets from 24.9% to 78.8%.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-23T07:47:08Z</published>
+    <arxiv:comment>This version was posted before the coauthors completed their review of the paper</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Yunbei Zhang</name>
+    </author>
+    <author>
+      <name>Zijian Jin</name>
+    </author>
+    <author>
+      <name>Shuaicheng Niu</name>
+    </author>
+    <author>
+      <name>Baian Chen</name>
+    </author>
+    <author>
+      <name>Weirui Ye</name>
+    </author>
+    <author>
+      <name>Jihun Hamm</name>
+    </author>
+    <author>
+      <name>Yilun Du</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.25415v1</id>
+    <title>Stuck in Place: Stall Diagnosis and Remedies for JEPA Planners</title>
+    <updated>2026-11-19T02:57:08Z</updated>
+    <link href="https://arxiv.org/abs/2611.25415v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.25415v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Joint-embedding predictive architecture (JEPA) world models plan from pixels with model predictive control, yet often fail on tasks their model should handle. Test-time adaptation attributes such failures to model error under distribution shift and updates the weights on the current episode, without checking this attribution against the planning loop itself. We follow the executed planning loop on pushing tasks. In most settings, with and without distribution shift, nearly all failures (at least 96%) are stalls, where the object stays in place while the model predicts progress. The warm-started gradient-descent (GD) planner then returns nearly the same plan, a fixed point where the agent mostly idles. We propose Unstick, which pairs on-policy fine-tuning before deployment with a fixed-weight loop breaker: a residual memory of the episode's prediction errors or random re-initialization at every replan. With GD, Unstick recovers most of the adaptation gain on pushing tasks with the memory, and with re-initialization most of it on shape shifts but much less on visual shifts. A large part of what limits these planners under GD is thus a fixed point of the planning loop, present with and without distribution shift, which a planner with fixed weights can break. Code is available at https://github.com/jhlee0619/unstick.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-19T02:57:08Z</published>
+    <arxiv:comment>10 pages, 4 figures, 5 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Junhyeok Lee</name>
+    </author>
+    <author>
+      <name>Dongheon Lee</name>
+    </author>
+    <author>
+      <name>Kyu Sung Choi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.25199v1</id>
+    <title>VG-Steer: Visual-Geometric Policy Steering from In-Context Aligned Abstractions</title>
+    <updated>2026-11-18T21:18:04Z</updated>
+    <link href="https://arxiv.org/abs/2611.25199v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.25199v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Adapting robot policies to out-of-distribution (OOD) settings with limited real-world data remains a key bottleneck to generalist robots. The multimodality and scarcity of robotics data lead end-to-end approaches to overfit and break under small distribution shifts. Test-time adaptation can alleviate this by correcting frozen policies at inference, but most methods ground their correction in a signal learned implicitly from robotic datasets, making it susceptible to the same shifts as the policy it corrects. Recent methods that instead exploit explicit spatial information are typically limited to coarse corrections, missing the nuanced, task-relevant motion most manipulation tasks require. We propose VG-Steer, which corrects existing policies by transferring the nuanced motion of successful in-distribution rollouts, captured along meaningful geometric axes, known here as object-relational distance pairs. VG-Steer leverages the semantic understanding of Large Vision Models (LVMs) and Vision-Language Models (VLMs) reasoning, which combines the task-relevant entity pairs and their object-relational distance projections into a single tailored visual-geometric guidance signal. In a simulation benchmark, it efficiently corrects flow-matching policies under pose and task-goal shifts; on a real robot experiment, it widens the region of the workspace the frozen policy covers, more than doubling its success rate on cable placements one grid step outside the training positions, and steers a single-task policy toward objects it was never trained on while nearly eliminating object confusion. Project website: https://arthurfenderbucker.github.io/VG-Steer/</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-18T21:18:04Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Arthur Bucker</name>
+    </author>
+    <author>
+      <name>Pramod Anantharam</name>
+    </author>
+    <author>
+      <name>Jonathan Francis</name>
+    </author>
+    <author>
+      <name>Jean Oh</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.01747v1</id>
+    <title>Evolving Memory, Learning to Meta-Control: Test-Time Adaptation for Experience-augmented LLM Agents</title>
+    <updated>2026-11-01T09:47:28Z</updated>
+    <link href="https://arxiv.org/abs/2611.01747v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.01747v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Self-evolving agents accumulate experience from task streams, but existing frameworks typically rely on fixed pipelines to retrieve and utilize this experience, neglecting when and how to deploy it. We introduce Online Meta-Control of Experience (OMCE), a framework that updates experience memory and learns a meta-control policy from task feedback during test-time adaptation. OMCE employs a lightweight contextual-bandit meta-controller that uses compact retrieval signals to select among four cognitive actions: DIRECT, EPISODE, GUIDE, and DISTILL. This routing mechanism operationalizes three coupled decisions: whether to invoke experience, which memory format to utilize, and when to consolidate new guidance. OMCE evolves online, leveraging task feedback to update the memory bank and refine the routing policy via contextual bandit updates. Experiments on four online adaptation benchmarks across four backbones show that OMCE improves first-attempt success by up to 20.5 percentage points over the strongest compared baseline, while reducing per-task token use by a factor of 5.7 to 62.5 relative to ACE with GPT-5.2. Controlled ablations further support the benefits of learned routing and continued routing policy adaptation.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-01T09:47:28Z</published>
+    <arxiv:comment>23 pages, 5 figures. Submitted to ACL Rolling Review (October 2026)</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Zeyuan Zhao</name>
+    </author>
+    <author>
+      <name>Yuanyuan Shi</name>
+    </author>
+    <author>
+      <name>Peng Yu</name>
+    </author>
+    <author>
+      <name>Lingyue Fu</name>
+    </author>
+    <author>
+      <name>Shao Zhang</name>
+    </author>
+    <author>
+      <name>Ying Wen</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.42146v1</id>
+    <title>Hierarchical World Models with Implicit Dynamics</title>
+    <updated>2026-10-30T17:59:25Z</updated>
+    <link href="https://arxiv.org/abs/2610.42146v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.42146v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Planning with world models enables test-time adaptation for embodied agents, offering superior generalization over direct policy learning. However, long-horizon tasks remain hindered by cumulative errors and search complexity. Existing hierarchical methods often use rigid macro-actions or latent skills, leading to brittle representations and limited fine-grained control. We introduce ID-WM (Implicit Dynamics World Models), a hierarchical world model that decouples state-space reachability from local control. Our framework utilizes a high-level model to sample feasible transitions across the state manifold and a low-level world model as an inverse dynamics solver to ground these transitions into precise actions. This allows the planner to identify reachable subgoals without being constrained by low-level execution details. By prioritizing local physical feasibility over global behavioral patterns, ID-WM synthesizes novel long-horizon plans from short segments, transcending the specific behavioral modes seen during training. We demonstrate its effectiveness across three navigation and manipulation suites, achieving a 38.5% improvement over state-of-the-art policy and diffusion-based planners. Crucially, by leveraging this hierarchical structure to mitigate compounding errors, our approach yields a 135% performance gain over single-level world model MPC, particularly in complex, unseen configurations for long-horizon tasks. Videos can be viewed at https://id-wm.github.io</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-30T17:59:25Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Gaoyue Zhou</name>
+    </author>
+    <author>
+      <name>Yvonne Wu</name>
+    </author>
+    <author>
+      <name>Zichen Jeff Cui</name>
+    </author>
+    <author>
+      <name>Nicolas Ballas</name>
+    </author>
+    <author>
+      <name>Mido Assran</name>
+    </author>
+    <author>
+      <name>Lerrel Pinto</name>
+    </author>
+    <author>
+      <name>Yann LeCun</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.37985v1</id>
+    <title>Towards Test-Time Adaptation for Emergent Language under Complexity Shifts</title>
+    <updated>2026-10-23T14:48:07Z</updated>
+    <link href="https://arxiv.org/abs/2611.37985v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.37985v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Emergent communication research has achieved high coordination in referential games, inducing discrete protocols that resemble language-like symbol systems. Despite extensive work across diverse emergent-language settings, a key gap remains: what happens when test instances demand finer distinctions or far more confusable distractors than in training? In emergent-language setups, however, the sender policy is fixed after training, leaving it unable to produce a more informative message when test instances become more complex, despite the expectation we place on the flexibility and adaptability of language. To address this deployment-time mismatch, we introduce a sender-side test-time adaptation framework that optimizes message generation using only the sender's internal self-play objective. While this concept represents a general framework, we specifically instantiate and evaluate it using a Vector-Quantized Emergent Language (VQ-EL) architecture, enabling variable-length descriptions using inference-time optimization without extra interaction rounds. Our experiments demonstrate that, across more complex inputs and more challenging candidate sets, our method consistently improves communication accuracy and, when needed, benefits from more descriptive messages. Our findings position test-time adaptation as a practical mechanism for making emergent languages robust to increased deployment-time complexity, offering a novel approach to adapting agents for real-world referential settings where the required message specificity is unpredictable. Code is available at: https://github.com/MehdiJmlkh/Test-Time-Emergent-Language.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-23T14:48:07Z</published>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Mohammad Mahdi Samiei</name>
+    </author>
+    <author>
+      <name>Mehdi Jamalkhah</name>
+    </author>
+    <author>
+      <name>Mahdieh Soleymani Baghshah</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.30643v1</id>
+    <title>Asking Less, Adapting Better: Feedback-Efficient Test-Time Adaptation for Vision-and-Language Navigation</title>
+    <updated>2026-10-22T03:05:25Z</updated>
+    <link href="https://arxiv.org/abs/2610.30643v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.30643v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Vision-and-Language Navigation (VLN) requires agents to follow instructions and navigate to target locations. However, current VLN agents often suffer severe performance degradation in unseen environments due to distribution shifts. Test-Time Adaptation (TTA) offers a promising paradigm to bridge this gap, yet existing methods that rely on unsupervised entropy minimization can propagate errors through the trajectory, causing cascading failures in navigation. Recent methods mitigate this by incorporating human feedback, but they apply trajectory-level supervision uniformly across all steps without localizing the actions is truly informative, leading to inefficient feedback utilization and mismatched optimization granularity. To address these limitations, we propose FETA, a Feedback-Efficient Test-Time Adaptation method that improves both feedback efficiency and optimization reliability. To reduce unnecessary human interventions, we introduce a hierarchical sample selection strategy to localize informative samples. Specifically, we first filter trajectories whose normalized policy entropy exhibits large fluctuations. Within each selected trajectory, we further select the critical action via an entropy-gradient saliency criterion and query a single binary feedback on its correctness. A discrepancy-aware entropy optimization objective then updates the policy only at the queried step, with adaptive scaling that assigns larger relative weights to samples with greater prediction-feedback discrepancy. Extensive experiments across multiple benchmarks demonstrate that FETA achieves state-of-the-art performance with fewer human interventions, while remaining robust under noisy feedback and continual adaptation settings.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-22T03:05:25Z</published>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Zixu Wang</name>
+    </author>
+    <author>
+      <name>Huaquan Zhang</name>
+    </author>
+    <author>
+      <name>Shoukai Xu</name>
+    </author>
+    <author>
+      <name>Jinwu Hu</name>
+    </author>
+    <author>
+      <name>Zhiquan Wen</name>
+    </author>
+    <author>
+      <name>Mingkui Tan</name>
+    </author>
+  </entry>
+</feed>

@@ -1,0 +1,458 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/mCfvgQNgiBQGE6IcIdN+dHB3MMs</id>
+  <title>arXiv Query: search_query=all:equivariant AND all:policy AND all:manipulation&amp;id_list=&amp;start=0&amp;max_results=12</title>
+  <updated>2026-12-09T23:30:41Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:equivariant+AND+(all:policy+AND+all:manipulation)&amp;start=0&amp;max_results=12&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>12</opensearch:itemsPerPage>
+  <opensearch:totalResults>56</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2611.41530v1</id>
+    <title>Morphological Symmetries of Deformable Objects: Theory, Taxonomy, and Applications to Robot Manipulation</title>
+    <updated>2026-11-30T16:17:07Z</updated>
+    <link href="https://arxiv.org/abs/2611.41530v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.41530v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Robotic manipulation of deformable objects increasingly relies on learned dynamics models and policies, whose data efficiency and generalization improve markedly by embedding known physical structure as inductive bias. This paper studies morphological symmetries as one such structure, inherent to many deformable objects yet largely ignored, that arises from dynamically-equivalent body parts such as the two ends of a rope, or the sleeves of a shirt. We formalize them as relabelings of material points combined with rotations and reflections in $\mathrm{O}(3)$, and derive the conditions under which the dynamics of continuous and discretized deformable objects are equivariant. We then establish that the morphological symmetry group exploitable in a manipulation problem is the intersection of the symmetry groups of all its constituents, i.e., shape, mass, material, environment, task, and discretization, and introduce a lattice-based taxonomy to identify it in practice. Our experiments show that simulators and learned dynamics models do not preserve these symmetries by default, and that policies exploiting them generalize to unseen symmetric scenes.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-30T16:17:07Z</published>
+    <arxiv:comment>10 pages, 7 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Riccardo Morandi</name>
+    </author>
+    <author>
+      <name>Katharina Friedl</name>
+    </author>
+    <author>
+      <name>Loizos Hadjiloizou</name>
+    </author>
+    <author>
+      <name>Francesco Buso</name>
+    </author>
+    <author>
+      <name>Seungyeon Kim</name>
+    </author>
+    <author>
+      <name>Ulises Campodónico</name>
+    </author>
+    <author>
+      <name>Danica Kragic</name>
+    </author>
+    <author>
+      <name>Noémie Jaquier</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.40348v2</id>
+    <title>Eq.Bot: Model-Agnostic Canonicalization for Equivariant Robotic Manipulation</title>
+    <updated>2026-12-02T04:25:21Z</updated>
+    <link href="https://arxiv.org/abs/2611.40348v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.40348v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Robotic manipulation is shifting from task-specific learning towards general-purpose vision-language-action (VLA) models. Despite their strong semantic generalization, these models remain sensitive to geometric transformations such as rotations. Existing approaches introduce equivariance through specialized architectures or symmetrization, often requiring network modifications or repeated policy evaluations. Meanwhile, heterogeneous action representations across VLA architectures further complicate maintaining geometric consistency. Inspired by human spatial reasoning, we propose EqBot, a model-agnostic canonicalization framework grounded in group equivariance for geometrically consistent robotic manipulation. EqBot aligns observations to a learned canonical frame, evaluates the base policy once, and recovers actions in the original coordinates through representation-specific mappings, preserving the policy's internal architecture. Experiments across four simulation benchmarks and three real-world tasks demonstrate improved manipulation performance across CNN- and Transformer-based policies of different scales while introducing modest inference overhead. The project website is available at: https://dj9425.github.io/Eq.Bot.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-30T03:36:02Z</published>
+    <arxiv:comment>This submission was intended as a replacement for arXiv:2511.15194 and was submitted as a new article in error. The revised manuscript and any subsequent updates will appear under arXiv:2511.15194</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Jian Deng</name>
+    </author>
+    <author>
+      <name>Yuandong Wang</name>
+    </author>
+    <author>
+      <name>Yangfu Zhu</name>
+    </author>
+    <author>
+      <name>Tao Feng</name>
+    </author>
+    <author>
+      <name>Tianyu Wo</name>
+    </author>
+    <author>
+      <name>Zhenzhou Shao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.17281v1</id>
+    <title>Phase-Conditioned Affordance Fields for SE(3)-Equivariant Visuomotor Policies</title>
+    <updated>2026-10-12T18:35:08Z</updated>
+    <link href="https://arxiv.org/abs/2610.17281v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.17281v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>SE(3)-equivariance provides a useful geometric inductive bias for visuomotor policies, encoding that actions covary with rigid transformations of the observation. However, existing SE(3)-equivariant visuomotor policies build this bias on a global equivariance assumption that treats the entire observation as governed by a single rigid transformation, which breaks down in real-world manipulation tasks where the task-relevant region changes across different objects. We address this by learning a phase-conditioned affordance field (PAF) over the observed point cloud, a per-point score that the SE(3)-equivariant policy uses in two complementary ways. Its score-weighted centroid serves as a learned, phase-conditioned anchor that canonicalizes the observation and the action around the active region, replacing the fixed gripper-frame reference, and the score itself is appended as a per-point feature. This introduces a local geometric inductive bias, while preserving the policy's global SE(3) equivariance. We validate on multiple MimicGen tasks under varying spatial randomization, and PAF consistently improves the success rate of the underlying policy. On multi-object real-robot tasks, PAF outperforms baselines and keeps its lead under lighting variations.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-12T18:35:08Z</published>
+    <arxiv:comment>Accepted to the 10th Conference on Robot Learning (CoRL 2026). Project page: https://paf-policy.github.io/</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Xinzhe Chen</name>
+    </author>
+    <author>
+      <name>Liqi Huang</name>
+    </author>
+    <author>
+      <name>Sihua Ren</name>
+    </author>
+    <author>
+      <name>Haowen Sun</name>
+    </author>
+    <author>
+      <name>Mingyang Li</name>
+    </author>
+    <author>
+      <name>Zeyang Liu</name>
+    </author>
+    <author>
+      <name>Xingyu Chen</name>
+    </author>
+    <author>
+      <name>Xuguang Lan</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.03333v1</id>
+    <title>Equivariant Visual-Tactile Diffusion Policy for Contact-Rich Manipulation</title>
+    <updated>2026-10-02T14:04:41Z</updated>
+    <link href="https://arxiv.org/abs/2610.03333v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.03333v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Imitation learning for contact-rich manipulation requires high-quality expert data that is expensive to obtain. This makes learning a sample-efficient policy a key issue. To address this, we propose VISTA, a workspace-level equivariant visuotactile diffusion policy for data-efficient contact-rich imitation learning. VISTA projects visual and tactile observations into spherical tokens, injects tactile contact cues into visual spherical directions through permutation-equivariant spherical fusion, and rotates the fused harmonic representation using the end-effector orientation. The resulting representation conditions an equivariant diffusion policy to predict spatially consistent actions. Extensive experiments in both simulation and real-world robotic settings show that VISTA substantially improves data efficiency over strong visuotactile imitation learning baselines. Project website: https://vista-paper.github.io/</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-02T14:04:41Z</published>
+    <arxiv:comment>21 pages, 6 figures. Accepted to the 10th Conference on Robot Learning (CoRL 2026)</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Lik Hang Kenny Wong</name>
+    </author>
+    <author>
+      <name>Yiyao Ma</name>
+    </author>
+    <author>
+      <name>Xiu-Shen Wei</name>
+    </author>
+    <author>
+      <name>Zelong Tan</name>
+    </author>
+    <author>
+      <name>Zhuheng Song</name>
+    </author>
+    <author>
+      <name>Dongsheng Xie</name>
+    </author>
+    <author>
+      <name>Kai Chen</name>
+    </author>
+    <author>
+      <name>Qi Dou</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.00904v3</id>
+    <title>Screw Attention: Rigid-Body Algebra Inside a Transformer</title>
+    <updated>2026-10-10T20:48:48Z</updated>
+    <link href="https://arxiv.org/abs/2610.00904v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.00904v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Learned manipulation policies rediscover from data the spatial relations that rigid-body mechanics supplies in closed form, which leaves them fragile to geometric change. We present Screw Attention, a transformer layer in which the relation between two bodies is a spatial transform rather than a graph edge. Each pair of tokens carries the relative pose and, for robot joints, the joint screw. Messages are transported along this relation into the receiver's frame, while the attention scores see only frame-invariant quantities. By construction, the messages are equivariant to an independent change of frame at every token, and a single layer can express the velocity recursion of rigid-body mechanics. On LIBERO-Spatial, a policy of 16k parameters trained from object poses alone reaches 97.3% success, above graph, transformer and flat networks of the same size and a flat network with 27 times more parameters. Ablations show that the gain comes from transporting the correct relations, and that the structure pays most where the task requires relations between frames that nothing else supplies. The equivariance makes the policy robust to how the robot is described, where every other learned network collapses under a change of frame convention. Furthermore, the policy tolerates pose noise and calibration errors at least as well as an analytic controller. Used as a gated residual on an analytic controller, it also improves a contact-rich insertion task. Code and trained policies will be released.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-01T01:33:45Z</published>
+    <arxiv:comment>13 pages, 8 Figures, 2 Tables</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Aly Magassouba</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2609.36575v1</id>
+    <title>EquivDP3: A SIM(3)-Invariant Point-Cloud Encoder for Data-Efficient Humanoid Loco-Manipulation</title>
+    <updated>2026-09-29T02:54:01Z</updated>
+    <link href="https://arxiv.org/abs/2609.36575v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2609.36575v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Visuomotor policies for humanoid loco-manipulation must generalize across object poses and lighting from only a handful of demonstrations. 3D Diffusion Policy (DP3) conditions a diffusion-based action generator on point-cloud features, but its PointNet-style encoder has no built-in equivariance to the rotations, translations, and scalings (SIM(3)) that manipulation tasks respect. EquiBot closed this gap for wheeled manipulators with a SIM(3)-equivariant Vector Neuron Network (VNN) encoder. We extend this to a substantially more complex embodiment, the 43-joint Unitree G1 humanoid, and propose EquivDP3: a two-stage policy where a high-level diffusion planner with a SIM(3)-equivariant VNN encoder emits 6 Hz whole-body command chunks, executed at 50 Hz by a frozen, pre-trained RL locomotion policy and a differential inverse-kinematics module for the arms, trained end-to-end by behavior cloning. Across two simulated IsaacLab benchmarks and four non-equivariant baselines (5-100 demonstrations, in- and out-of-distribution), EquivDP3's advantage concentrates in the low-data regime: at 5-10 demonstrations it reaches 67.1% success versus 38.2-52.4% for the baselines, while by 50-100 all encoders converge (74.3-85.2%) and the ordering is no longer meaningful. A proprioception-only control confirms this gap is genuinely perceptual: with the point cloud removed, success drops to 31% vs. 60% (EquivDP3) at 5 demonstrations and 78% vs. 99% at 10, but vanishes by 50-100, showing the high-data plateau reflects a benchmark ceiling, not five encoders learning the same invariance. The encoder costs only 0.8 ms of extra latency per action chunk over the PointNet encoder it replaces. Baking geometric symmetry into a hierarchical diffusion policy's perception backbone is a practical, nearly free way to improve data efficiency for humanoid loco-manipulation when demonstrations are scarce.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-09-29T02:54:01Z</published>
+    <arxiv:comment>12 pages, 5 figures, 5 tables. A shorter version has been submitted to ICASSP 2027</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Abu Hanif Muhammad Syarubany</name>
+    </author>
+    <author>
+      <name>Chang D. Yoo</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2609.16641v1</id>
+    <title>SAVLA: Symmetry-Aware Vision-Language-Action Models for Robotic Manipulation</title>
+    <updated>2026-09-15T05:02:02Z</updated>
+    <link href="https://arxiv.org/abs/2609.16641v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2609.16641v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Vision-language-action (VLA) models have become the dominant paradigm for language-conditioned robot manipulation. However, although images and language instructions inherently encode geometric information, VLAs acquire their spatial competence purely from demonstrations. As a result, they are reliable only within the range of scene poses that the demonstrations cover. We propose SAVLA, an end-to-end symmetry-aware VLA model for robust and data-efficient policy learning. Our approach keeps the pretrained vision-language backbone entirely frozen while combining it with an equivariant flow-matching action head and a learned canonicalizer. The head decomposes its state, action, and conditioning inputs into invariant and equivariant channels, and preserves this typing throughout all of its layers. The canonicalizer transforms oblique-view images into a canonical frame and rotates the geometric conditions consistently. We evaluate our model on LIBERO. Compared with the GR00T N1.5 baseline, SAVLA improves the success rate averaged over all four LIBERO suites by 5.1 points and increases the mean success rate under rotation on LIBERO-Goal from 41.5% to 90.4%.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-09-15T05:02:02Z</published>
+    <arxiv:comment>8 pages, 4 figures, 6 tables</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Junle Li</name>
+    </author>
+    <author>
+      <name>Weixian Waylon Li</name>
+    </author>
+    <author>
+      <name>Fuxiang Wu</name>
+    </author>
+    <author>
+      <name>Fusheng Hao</name>
+    </author>
+    <author>
+      <name>Fengxiang He</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2609.15726v1</id>
+    <title>Bench2Dex: Benchmarking Visuo-Tactile Bimanual Dexterous Manipulation Across Dexterous Hands</title>
+    <updated>2026-09-14T15:22:59Z</updated>
+    <link href="https://arxiv.org/abs/2609.15726v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2609.15726v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Tactile sensing provides contact information that can be difficult to infer from vision alone, but tactile hardware for dexterous hands has not converged to a common design. Dexterous hands differ in finger structure, contact surfaces, and sensor layouts, while simulated tactile signals still differ from measurements produced by physical sensors. These factors make it difficult to study visuo-tactile manipulation across diverse dexterous hands within a consistent experimental setting. We present Bench2Dex, a simulation benchmark for visuo-tactile bimanual manipulation across 12 dexterous hands. We adapt existing robot models with a shared simulated tactile interface that converts local contact geometry into image-like tactile observations. The interface provides a consistent observation format across different hand morphologies without attempting to reproduce the output of a specific physical tactile sensor. Bench2Dex includes 26 bimanual manipulation tasks that involve tool use, articulated-object interaction, and multi-stage manipulation, together with about 1.3K human-teleoperated demonstrations. The benchmark provides synchronized visual, tactile, proprioceptive, action, and object-state observations, together with executable task metrics. For robustness, we group seven perturbation types into invariance axis, where the correct action does not change, and equivariance axis, where the correct action changes together with the perturbation. We evaluate ACT, Diffusion Policy, pi0.5, and GR00T N1.5 on Bench2Dex and report their performance and failure modes. Bench2Dex is meant as a platform for studying visuo-tactile learning across dexterous hands. It does not assume that simulated tactile observations can replace real tactile sensing; it offers a shared setting for algorithm development while tactile hardware and simulation models are still evolving.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-09-14T15:22:59Z</published>
+    <arxiv:comment>Technical Report. Project Page: https://bench2dex.github.io/</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Zhenjie Yang</name>
+    </author>
+    <author>
+      <name>Yideng Zhang</name>
+    </author>
+    <author>
+      <name>Dongjie Zhang</name>
+    </author>
+    <author>
+      <name>Chenyu Jiang</name>
+    </author>
+    <author>
+      <name>Xianshuai Liu</name>
+    </author>
+    <author>
+      <name>Yufeng Li</name>
+    </author>
+    <author>
+      <name>Zuhao Ge</name>
+    </author>
+    <author>
+      <name>Xingyu Jiao</name>
+    </author>
+    <author>
+      <name>Zheng Zhang</name>
+    </author>
+    <author>
+      <name>Kaiyu He</name>
+    </author>
+    <author>
+      <name>He Wang</name>
+    </author>
+    <author>
+      <name>Yuwen Zhong</name>
+    </author>
+    <author>
+      <name>Yi Deng</name>
+    </author>
+    <author>
+      <name>Muyun Jiang</name>
+    </author>
+    <author>
+      <name>Xianliang Huang</name>
+    </author>
+    <author>
+      <name>Haisheng Su</name>
+    </author>
+    <author>
+      <name>Donghang Zhang</name>
+    </author>
+    <author>
+      <name>Jian Zhang</name>
+    </author>
+    <author>
+      <name>Xue Yang</name>
+    </author>
+    <author>
+      <name>Hongyang Li</name>
+    </author>
+    <author>
+      <name>Zuxuan Wu</name>
+    </author>
+    <author>
+      <name>Yu-Gang Jiang</name>
+    </author>
+    <author>
+      <name>Xiaosong Jia</name>
+    </author>
+    <author>
+      <name>Junchi Yan</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.29828v1</id>
+    <title>SymVD: Symmetric Vision Language Action Distillation for Robot Manipulation</title>
+    <updated>2026-08-30T14:50:35Z</updated>
+    <link href="https://arxiv.org/abs/2608.29828v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.29828v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>While pretrained Vision-Language-Action (VLA) models offer broad generalization capabilities in robotic manipulation tasks, adapting them to real-world environments or handling task shifts often requires substantial additional data and retraining. To address this, we propose Symmetric VLA Distillation (SymVD), a distillation framework that transfers knowledge from a large VLA teacher to a compact student policy by explicitly exploiting geometric symmetries in manipulation tasks, such as rotational and reflectional invariance. SymVD employs an equivariant actor-critic architecture and trains the student using a symmetry-aware objective that aligns with teacher actions under group-invariant properties. We demonstrate that by enforcing the policy to respect equivariance, SymVD reduces redundant exploration across configurations related by group transformations and improves sample efficiency during distillation. To further stabilize and improve distillation, SymVD introduces an adaptive weighting scheme that dynamically balances the distillation objective and reinforcement learning updates based on training progress, enabling robust transfer even when the teacher signal is imperfect or misaligned. Experimental results on robotic manipulation tasks demonstrate that SymVD consistently improves over standard distillation and also outperforms SAC in terms of sample efficiency and generalization to previously unseen symmetric transformations of the environment.</summary>
+    <category term="eess.SY" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-30T14:50:35Z</published>
+    <arxiv:primary_category term="eess.SY"/>
+    <author>
+      <name>Hyewon Choi</name>
+    </author>
+    <author>
+      <name>Donggyu Kim</name>
+    </author>
+    <author>
+      <name>Soojean Han</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.27497v1</id>
+    <title>Beyond Relative Geometry: Metric-Aware Geometry Perception for Robotics</title>
+    <updated>2026-08-27T02:07:22Z</updated>
+    <link href="https://arxiv.org/abs/2608.27497v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.27497v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Recent embodied models increasingly leverage geometric representations to improve spatial reasoning and robotic manipulation. However, existing reconstruction methods only reconstruct relative geometry with arbitrary scales, causing predicted object dimensions and spatial distances to vary across scenes, viewpoints, and input configurations. This inconsistency prevents geometric perception from being directly aligned with robotic actions defined on the real-world scale. To address this limitation, we propose Metric-Aware Geometry Perception (MAGP), an end-to-end, plug-and-play framework for metric geometry reconstruction that can be seamlessly integrated into robotic policies. At its core, Metric Scale Equivariant Augmentation encourages the model to reconstruct metric geometry from camera parameters and depth observations, ensuring that the reconstructed geometry follows the metric scale specified by observations. Flexible Metric Conditioning further enables MAGP to support arbitrary view counts and combinations of camera and depth inputs, improving robustness to heterogeneous robotic sensing configurations. Together, these designs produce geometrically consistent reconstructions with stable object dimensions and spatial distances across scenes and sensing conditions. Experiments on ETH3D, MegaDepth, and ScanNet++ demonstrate that MAGP maintains strong relative geometry accuracy while reducing the absolute error by over an order of magnitude, from 2.01m to 0.07m. When integrated into multiple robotic policies, MAGP consistently improves performance on LIBERO, RoboTwin, and zero-shot LIBERO-Plus, with gains of up to 6.26% on RoboTwin. These results demonstrate the effectiveness and generalizability of metric geometry for robotic manipulation.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-27T02:07:22Z</published>
+    <arxiv:comment>15 pages, 8 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Fengjun Zhong</name>
+    </author>
+    <author>
+      <name>Congjia Chen</name>
+    </author>
+    <author>
+      <name>Zhaoxu Liu</name>
+    </author>
+    <author>
+      <name>Jinyang Du</name>
+    </author>
+    <author>
+      <name>Yuchen Gong</name>
+    </author>
+    <author>
+      <name>Enqi Mao</name>
+    </author>
+    <author>
+      <name>Ruihao Gong</name>
+    </author>
+    <author>
+      <name>ShuJie Wang</name>
+    </author>
+    <author>
+      <name>Xianglong Liu</name>
+    </author>
+    <author>
+      <name>Zhongliang Qiao</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.11167v1</id>
+    <title>Pix2Act: Image-Space Manipulation Policies with Equivariant Augmentation</title>
+    <updated>2026-07-13T07:03:29Z</updated>
+    <link href="https://arxiv.org/abs/2607.11167v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.11167v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Representing manipulation actions as 2D trajectories in the camera plane provides a compact and interpretable basis for learning complex 3D manipulation policies. However, it also creates challenges from out-of-frame trajectories and limited precision. We propose Pix2Act, an imitation learning method that addresses these challenges by generating continuous image-space keypoint trajectories in each camera plane and losslessly recovering end-effector poses via triangulation. This reformulates high-dimensional 3D control as a simpler, more learnable 2D prediction problem. Crucially, it aligns observations and actions in the same coordinate space, enabling equivariant transformations to jointly rotate individual camera images together with their image-space actions. We analyze the symmetry properties of this augmentation and design a network architecture that can fuse multiple camera views while respecting their per-view rotations. As a result, Pix2Act implicitly enlarges the support of the data distribution and learns invariant action structures across transformations, yielding improved generalization and overall performance. Across diverse simulated and real-world manipulation tasks, Pix2Act outperforms state-of-the-art baselines and remains robust under camera perturbations.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-13T07:03:29Z</published>
+    <arxiv:comment>Project Website: https://haojhuang.github.io/pix2act_page/</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Haojie Huang</name>
+    </author>
+    <author>
+      <name>Linfeng Zhao</name>
+    </author>
+    <author>
+      <name>Haotian Liu</name>
+    </author>
+    <author>
+      <name>Zhang Ye</name>
+    </author>
+    <author>
+      <name>Si-Yuan Huang</name>
+    </author>
+    <author>
+      <name>Mingxi Jia</name>
+    </author>
+    <author>
+      <name>Boce Hu</name>
+    </author>
+    <author>
+      <name>Fangzhou Lin</name>
+    </author>
+    <author>
+      <name>Yu Qi</name>
+    </author>
+    <author>
+      <name>Dian Wang</name>
+    </author>
+    <author>
+      <name>Robin Walters</name>
+    </author>
+    <author>
+      <name>Robert Platt</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.25939v2</id>
+    <title>DeformGen: Dynamics-Based Topology Augmentation for Deformable Manipulation Policy Learning</title>
+    <updated>2026-06-26T02:40:52Z</updated>
+    <link href="https://arxiv.org/abs/2606.25939v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.25939v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Demonstration augmentation is proposed for cost-efficient data acquisition, but existing methods are fundamentally limited in deformable manipulation due to two challenges: (1) the state space is high-dimensional with physics-induced constraints, making valid configurations impossible to reach via low-dimensional pose perturbations; and (2) trajectory transfer is non-equivariant, as material points no longer move rigidly together under deformation. We present DeformGen, a dynamics-based augmentation framework that achieves topological diversity for deformable objects. For the state challenge, DeformGen expands the valid state distribution by applying localized physical disturbances and forward-simulating the dynamics to obtain topology-coherent, physically plausible deformable states. For the trajectory challenge, DeformGen transfers source manipulation trajectories via deformation-field warping, which lifts per-particle displacements into a continuous spatial function to adapt the end-effector trajectory consistently with the deformed geometry. In this way, our method jointly augments the state distribution and its associated manipulation behavior. Experiments on high-fidelity deformable manipulation benchmarks show that DeformGen generally improves policy learning compared with training on the original demonstrations alone and with rigid-style augmentation baselines.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-24T15:15:38Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Zili Lin</name>
+    </author>
+    <author>
+      <name>Wenyao Zhang</name>
+    </author>
+    <author>
+      <name>Yuyang Zhang</name>
+    </author>
+    <author>
+      <name>Zekun Qi</name>
+    </author>
+    <author>
+      <name>Junyan Lin</name>
+    </author>
+    <author>
+      <name>Hanxin Zhu</name>
+    </author>
+    <author>
+      <name>Jiaolong Yang</name>
+    </author>
+    <author>
+      <name>Zhibo Chen</name>
+    </author>
+    <author>
+      <name>Yao Mu</name>
+    </author>
+    <author>
+      <name>Xiaokang Yang</name>
+    </author>
+    <author>
+      <name>Xin Jin</name>
+    </author>
+    <author>
+      <name>Wenjun Zeng</name>
+    </author>
+  </entry>
+</feed>

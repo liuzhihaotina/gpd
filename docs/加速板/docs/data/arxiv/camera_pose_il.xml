@@ -1,0 +1,413 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/0bIqwH65gSvU1YhM0b5uFbhJ0sc</id>
+  <title>arXiv Query: search_query=all:"camera pose" AND all:"imitation learning"&amp;id_list=&amp;start=0&amp;max_results=12</title>
+  <updated>2026-12-09T23:30:30Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22camera+pose%22+AND+all:%22imitation+learning%22&amp;start=0&amp;max_results=12&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>12</opensearch:itemsPerPage>
+  <opensearch:totalResults>16</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2612.08282v1</id>
+    <title>Can an Off-the-Shelf Robot Policy Guide Camera Placement?</title>
+    <updated>2026-12-04T20:20:57Z</updated>
+    <link href="https://arxiv.org/abs/2612.08282v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2612.08282v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In conventional imitation learning, cameras are typically placed before collecting local demonstrations, and training on the collected data allows the policy to adapt to the selected views. Deploying an off-the-shelf robot policy reverses this order: the exterior camera must be placed for an already-trained policy. This raises a fundamental question: how can we identify suitable camera poses for a pretrained policy before execution, without costly or unsafe trial rollouts? In the same scene, changing only the checkpoint or task instruction can reverse which unobstructed exterior pose achieves higher success, showing that camera pose selection depends on both the policy and the task. We hypothesize that the deployed policy's own pre-execution response can identify suitable poses without training-side view references, and test this by examining how that response varies across candidate views in both predicted-action consistency and how those actions respond to the task objects across the exterior and wrist views through backpropagation. Across 30 simulated tasks and four checkpoints, selecting poses from this combined response improves mean closed-loop success by 6.3-11.1 percentage points over uniform placement and outperforms baseline choices based on visibility or task attention alone; on five real-world Franka tasks, the resulting placements reach 76% success, compared with 44% expected under uniform placement.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-12-04T20:20:57Z</published>
+    <arxiv:comment>6 pages, 6 figures, 1 table</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Xiangyu Wen</name>
+    </author>
+    <author>
+      <name>Shikai Geng</name>
+    </author>
+    <author>
+      <name>Zhekai Duan</name>
+    </author>
+    <author>
+      <name>Ramana Rao Kompella</name>
+    </author>
+    <author>
+      <name>Gaowen Liu</name>
+    </author>
+    <author>
+      <name>Chris Xiaoxuan Lu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2609.32762v1</id>
+    <title>An Empirical Study on What Matters for Viewpoint-Generalizable Policies in Visual Imitation Learning</title>
+    <updated>2026-09-26T16:29:58Z</updated>
+    <link href="https://arxiv.org/abs/2609.32762v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2609.32762v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Visual imitation learning is a promising approach to training robot manipulation policies capable of completing a wide variety of tasks. However, policies today remain brittle to viewpoint perturbations, making deployment in diverse environments a challenge. We present a controlled empirical study of which design choices allow visuomotor policies to generalize across viewpoints. We find that viewpoint generalization improves when dense visual tokens are retained and the action head participates in geometric reasoning. On a suite of simulated tasks that span a wide range of camera poses, we show that these design choices yield a policy that remains performant across viewpoints. As a practical consequence, a policy trained with these design choices also transfers zero-shot from simulation to the real world under random camera configurations.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-09-26T16:29:58Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Mino Nakura</name>
+    </author>
+    <author>
+      <name>Sriram Krishna</name>
+    </author>
+    <author>
+      <name>Yufei Wang</name>
+    </author>
+    <author>
+      <name>Shubham Tulsiani</name>
+    </author>
+    <author>
+      <name>Zackory Erickson</name>
+    </author>
+    <author>
+      <name>David Held</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.23625v2</id>
+    <title>Learning to See While Learning to Act: Diffusion Models for Active Perception in Robot Imitation</title>
+    <updated>2026-10-11T22:56:27Z</updated>
+    <link href="https://arxiv.org/abs/2606.23625v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.23625v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Most imitation learning methods assume full observability in table-top settings. In practice, objects are often occluded, requiring robots to both search and act, and learning this coupled behavior from limited demonstrations remains challenging. We propose See2Act, an imitation learning approach that conditions action prediction on a sequence of actively inferred viewpoints at test time, by coupling action denoising with viewpoint refinement. The policy is trained using camera poses anchored to keyframe actions from offline demonstrations, enabling implicit learning of where to see, while learning how to act. We empirically demonstrate that in Ravens the policy recovers informative viewpoints under severe occlusions, and on RLBench tasks it improves performance by up to 33% points over prior methods. In the real world, we collect 50 demonstrations in a digital twin and achieve zero-shot sim-to- real transfer on pick-and-place tasks using depth observations. The policy handles significant occlusions, showing that learned viewpoint reasoning enables robust manipulation under partial observability.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-22T17:19:57Z</published>
+    <arxiv:comment>Website: https://see2act.github.io/; Code: https://github.com/KuanchengWang/See2Act</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Kuancheng Wang</name>
+    </author>
+    <author>
+      <name>Vaibhav Saxena</name>
+    </author>
+    <author>
+      <name>Shuo Cheng</name>
+    </author>
+    <author>
+      <name>Yotto Koga</name>
+    </author>
+    <author>
+      <name>Danfei Xu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.11762v1</id>
+    <title>NavOL: Navigation Policy with Online Imitation Learning</title>
+    <updated>2026-05-12T08:33:38Z</updated>
+    <link href="https://arxiv.org/abs/2605.11762v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.11762v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Learning robust navigation policies remains a core challenge in robotics. Offline imitation learning suffers from distribution shift and compounding errors at rollout, while reinforcement learning requires reward engineering and learns inefficiently. In this paper, we propose NavOL, an online imitation learning paradigm that interacts with a simulator and updates itself using expert demonstrations gathered online. Built upon a pretrained navigation diffusion policy that maps local observations to future waypoints, NavOL trains in a rollout update loop: during rollout, the policy acts in the simulator and queries a global planner which has privileged access to the global environment for the optimal path segment as ground truth trajectory labels; during update, the policy is trained on the online collected observation trajectory pairs. This online imitation loop removes the need for reward design, improves learning efficiency, and mitigates distribution shift by training on the policy own explored rollouts. Built on IsaacLab with fast, high-fidelity parallel rendering and domain randomization of camera pose and start-goal pairs, our system scales across 50 scenes on 8 RTX 4090 GPUs, collecting over 2,000 new trajectories per hour, each averaging more than 400 steps. We also introduce an indoor visual navigation benchmark with predefined start and goal positions for zero-shot generalization. Extensive evaluations on simulation benchmarks, including the NavDP benchmark and our proposed benchmark, as well as carefully designed real-world experiments, demonstrate the effectiveness of NavOL, showing consistent performance gains in online imitation learning.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-12T08:33:38Z</published>
+    <arxiv:comment>Project page: https://logosroboticsgroup.github.io/NavOL/</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Xiaofei Wei</name>
+    </author>
+    <author>
+      <name>Chun Gu</name>
+    </author>
+    <author>
+      <name>Li Zhang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2602.10101v2</id>
+    <title>Robo3R: Enhancing Robotic Manipulation with Accurate Feed-Forward 3D Reconstruction</title>
+    <updated>2026-05-02T05:58:09Z</updated>
+    <link href="https://arxiv.org/abs/2602.10101v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2602.10101v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>3D spatial perception is fundamental to generalizable robotic manipulation, yet obtaining reliable, high-quality 3D geometry remains challenging. Depth sensors suffer from noise and material sensitivity, while existing reconstruction models lack the precision and metric consistency required for physical interaction. We introduce Robo3R, a feed-forward, manipulation-ready 3D reconstruction model that predicts accurate, metric-scale scene geometry directly from RGB images and robot states in real time. Robo3R jointly infers scale-invariant local geometry and relative camera poses, which are unified into the scene representation in the canonical robot frame via a learned global similarity transformation. To meet the precision demands of manipulation, Robo3R employs a masked point head for sharp, fine-grained point clouds, and a keypoint-based Perspective-n-Point (PnP) formulation to refine camera extrinsics and global alignment. Trained on Robo3R-4M, a curated large-scale synthetic dataset with four million high-fidelity annotated frames, Robo3R consistently outperforms state-of-the-art reconstruction methods and depth sensors. Across downstream tasks including imitation learning, sim-to-real transfer, grasp synthesis, and collision-free motion planning, we observe consistent gains in performance, suggesting the promise of this alternative 3D sensing module for robotic manipulation.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-02-10T18:58:15Z</published>
+    <arxiv:comment>Published at Robotics: Science and Systems (RSS) 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Sizhe Yang</name>
+    </author>
+    <author>
+      <name>Linning Xu</name>
+    </author>
+    <author>
+      <name>Hao Li</name>
+    </author>
+    <author>
+      <name>Juncheng Mu</name>
+    </author>
+    <author>
+      <name>Jia Zeng</name>
+    </author>
+    <author>
+      <name>Dahua Lin</name>
+    </author>
+    <author>
+      <name>Jiangmiao Pang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2511.18140v2</id>
+    <title>Observer-Actor: Active Vision Imitation Learning with Sparse-View Gaussian Splatting</title>
+    <updated>2026-03-04T22:32:45Z</updated>
+    <link href="https://arxiv.org/abs/2511.18140v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2511.18140v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We propose Observer Actor (ObAct), a novel framework for active vision imitation learning in which the observer moves to optimal visual observations for the actor. We study ObAct on a dual-arm robotic system equipped with wrist-mounted cameras. At test time, ObAct dynamically assigns observer and actor roles: the observer arm constructs a 3D Gaussian Splatting (3DGS) representation from three images, virtually explores this to find an optimal camera pose, then moves to this pose; the actor arm then executes a policy using the observer's observations. This formulation enhances the clarity and visibility of both the object and the gripper in the policy's observations. As a result, we enable the training of ambidextrous policies on observations that remain closer to the occlusion-free training distribution, leading to more robust policies. We study this formulation with two existing imitation learning methods -- trajectory transfer and behavior cloning -- and experiments show that ObAct significantly outperforms static-camera setups: trajectory transfer improves by 145% without occlusion and 233% with occlusion, while behavior cloning improves by 75% and 143%, respectively. Videos are available at https://obact.github.io.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-11-22T17:53:16Z</published>
+    <arxiv:comment>Accepted at ICRA 2026. Project Webpage: https://obact.github.io</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Yilong Wang</name>
+    </author>
+    <author>
+      <name>Cheng Qian</name>
+    </author>
+    <author>
+      <name>Ruomeng Fan</name>
+    </author>
+    <author>
+      <name>Edward Johns</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2511.09932v1</id>
+    <title>A Study on Enhancing the Generalization Ability of Visuomotor Policies via Data Augmentation</title>
+    <updated>2025-11-13T03:51:30Z</updated>
+    <link href="https://arxiv.org/abs/2511.09932v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2511.09932v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The generalization ability of visuomotor policy is crucial, as a good policy should be deployable across diverse scenarios. Some methods can collect large amounts of trajectory augmentation data to train more generalizable imitation learning policies, aimed at handling the random placement of objects on the scene's horizontal plane. However, the data generated by these methods still lack diversity, which limits the generalization ability of the trained policy. To address this, we investigate the performance of policies trained by existing methods across different scene layout factors via automate the data generation for those factors that significantly impact generalization. We have created a more extensively randomized dataset that can be efficiently and automatically generated with only a small amount of human demonstration. The dataset covers five types of manipulators and two types of grippers, incorporating extensive randomization factors such as camera pose, lighting conditions, tabletop texture, and table height across six manipulation tasks. We found that all of these factors influence the generalization ability of the policy. Applying any form of randomization enhances policy generalization, with diverse trajectories particularly effective in bridging visual gap. Notably, we investigated on low-cost manipulator the effect of the scene randomization proposed in this work on enhancing the generalization capability of visuomotor policies for zero-shot sim-to-real transfer.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-11-13T03:51:30Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Hanwen Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2510.02268v1</id>
+    <title>Do You Know Where Your Camera Is? View-Invariant Policy Learning with Camera Conditioning</title>
+    <updated>2025-10-02T17:47:06Z</updated>
+    <link href="https://arxiv.org/abs/2510.02268v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2510.02268v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We study view-invariant imitation learning by explicitly conditioning policies on camera extrinsics. Using Plucker embeddings of per-pixel rays, we show that conditioning on extrinsics significantly improves generalization across viewpoints for standard behavior cloning policies, including ACT, Diffusion Policy, and SmolVLA. To evaluate policy robustness under realistic viewpoint shifts, we introduce six manipulation tasks in RoboSuite and ManiSkill that pair "fixed" and "randomized" scene variants, decoupling background cues from camera pose. Our analysis reveals that policies without extrinsics often infer camera pose using visual cues from static backgrounds in fixed scenes; this shortcut collapses when workspace geometry or camera placement shifts. Conditioning on extrinsics restores performance and yields robust RGB-only control without depth. We release the tasks, demonstrations, and code at https://ripl.github.io/know_your_camera/ .</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-10-02T17:47:06Z</published>
+    <arxiv:comment>Code and project materials are available at ripl.github.io/know_your_camera</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Tianchong Jiang</name>
+    </author>
+    <author>
+      <name>Jingtian Ji</name>
+    </author>
+    <author>
+      <name>Xiangshan Tan</name>
+    </author>
+    <author>
+      <name>Jiading Fang</name>
+    </author>
+    <author>
+      <name>Anand Bhattad</name>
+    </author>
+    <author>
+      <name>Vitor Guizilini</name>
+    </author>
+    <author>
+      <name>Matthew R. Walter</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2509.22578v2</id>
+    <title>EgoDemoGen: Egocentric Demonstration Generation for Viewpoint Generalization in Robotic Manipulation</title>
+    <updated>2026-03-30T17:48:25Z</updated>
+    <link href="https://arxiv.org/abs/2509.22578v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2509.22578v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Imitation learning based visuomotor policies have achieved strong performance in robotic manipulation, yet they often remain sensitive to egocentric viewpoint shifts. Unlike third-person viewpoint changes that only move the camera, egocentric shifts simultaneously alter both the camera pose and the robot action coordinate frame, making it necessary to jointly transfer action trajectories and synthesize corresponding observations under novel egocentric viewpoints. To address this challenge, we present EgoDemoGen, a framework that generates paired observation--action demonstrations under novel egocentric viewpoints through two key components: 1{)} EgoTrajTransfer, which transfers robot trajectories to the novel egocentric coordinate frame through motion-skill segmentation, geometry-aware transformation, and inverse kinematics filtering; and 2{)} EgoViewTransfer, a conditional video generation model that fuses a novel-viewpoint reprojected scene video and a robot motion video rendered from the transferred trajectory to synthesize photorealistic observations, trained with a self-supervised double reprojection strategy without requiring multi-viewpoint data. Experiments in simulation and real-world settings show that EgoDemoGen consistently improves policy success rates under both standard and novel egocentric viewpoints, with absolute gains of +24.6\% and +16.9\% in simulation and +16.0\% and +23.0\% on the real robot. Moreover, EgoViewTransfer achieves superior video generation quality for novel egocentric observations.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-09-26T16:54:25Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Yuan Xu</name>
+    </author>
+    <author>
+      <name>Jiabing Yang</name>
+    </author>
+    <author>
+      <name>Xiaofeng Wang</name>
+    </author>
+    <author>
+      <name>Yixiang Chen</name>
+    </author>
+    <author>
+      <name>Zheng Zhu</name>
+    </author>
+    <author>
+      <name>Bowen Fang</name>
+    </author>
+    <author>
+      <name>Guan Huang</name>
+    </author>
+    <author>
+      <name>Xinze Chen</name>
+    </author>
+    <author>
+      <name>Yun Ye</name>
+    </author>
+    <author>
+      <name>Qiang Zhang</name>
+    </author>
+    <author>
+      <name>Peiyan Li</name>
+    </author>
+    <author>
+      <name>Xiangnan Wu</name>
+    </author>
+    <author>
+      <name>Kai Wang</name>
+    </author>
+    <author>
+      <name>Bing Zhan</name>
+    </author>
+    <author>
+      <name>Shuo Lu</name>
+    </author>
+    <author>
+      <name>Jing Liu</name>
+    </author>
+    <author>
+      <name>Nianfeng Liu</name>
+    </author>
+    <author>
+      <name>Yan Huang</name>
+    </author>
+    <author>
+      <name>Liang Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2509.11364v2</id>
+    <title>ActivePose: Active 6D Object Pose Estimation and Tracking for Robotic Manipulation</title>
+    <updated>2026-03-07T13:25:11Z</updated>
+    <link href="https://arxiv.org/abs/2509.11364v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2509.11364v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Accurate 6-DoF object pose estimation and tracking are critical for reliable robotic manipulation. However, zero-shot methods often fail under viewpoint-induced ambiguities and fixed-camera setups struggle when objects move or become self-occluded. To address these challenges, we propose an active pose estimation pipeline that combines a Vision-Language Model (VLM) with "robotic imagination" to dynamically detect and resolve ambiguities in real time. In an offline stage, we render a dense set of views of the CAD model, compute the FoundationPose entropy for each view, and construct a geometric-aware prompt that includes low-entropy (unambiguous) and high-entropy (ambiguous) examples. At runtime, the system: (1) queries the VLM on the live image for an ambiguity score; (2) if ambiguity is detected, imagines a discrete set of candidate camera poses by rendering virtual views, scores each based on a weighted combination of VLM ambiguity probability and FoundationPose entropy, and then moves the camera to the Next-Best-View (NBV) to obtain a disambiguated pose estimation. Furthermore, since moving objects may leave the camera's field of view, we introduce an active pose tracking module: a diffusion-policy trained via imitation learning, which generates camera trajectories that preserve object visibility and minimize pose ambiguity. Experiments in simulation and real-world show that our approach significantly outperforms classical baselines.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-09-14T17:39:50Z</published>
+    <arxiv:comment>6D Pose, Diffusion Policy, Robot Learning</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Sheng Liu</name>
+    </author>
+    <author>
+      <name>Zhe Li</name>
+    </author>
+    <author>
+      <name>Weiheng Wang</name>
+    </author>
+    <author>
+      <name>Han Sun</name>
+    </author>
+    <author>
+      <name>Heng Zhang</name>
+    </author>
+    <author>
+      <name>Hongpeng Chen</name>
+    </author>
+    <author>
+      <name>Yusen Qin</name>
+    </author>
+    <author>
+      <name>Arash Ajoudani</name>
+    </author>
+    <author>
+      <name>Yizhao Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2506.13536v1</id>
+    <title>What Matters in Learning from Large-Scale Datasets for Robot Manipulation</title>
+    <updated>2025-06-16T14:25:29Z</updated>
+    <link href="https://arxiv.org/abs/2506.13536v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2506.13536v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Imitation learning from large multi-task demonstration datasets has emerged as a promising path for building generally-capable robots. As a result, 1000s of hours have been spent on building such large-scale datasets around the globe. Despite the continuous growth of such efforts, we still lack a systematic understanding of what data should be collected to improve the utility of a robotics dataset and facilitate downstream policy learning. In this work, we conduct a large-scale dataset composition study to answer this question. We develop a data generation framework to procedurally emulate common sources of diversity in existing datasets (such as sensor placements and object types and arrangements), and use it to generate large-scale robot datasets with controlled compositions, enabling a suite of dataset composition studies that would be prohibitively expensive in the real world. We focus on two practical settings: (1) what types of diversity should be emphasized when future researchers collect large-scale datasets for robotics, and (2) how should current practitioners retrieve relevant demonstrations from existing datasets to maximize downstream policy performance on tasks of interest. Our study yields several critical insights -- for example, we find that camera poses and spatial arrangements are crucial dimensions for both diversity in collection and alignment in retrieval. In real-world robot learning settings, we find that not only do our insights from simulation carry over, but our retrieval strategies on existing datasets such as DROID allow us to consistently outperform existing training strategies by up to 70%. More results at https://robo-mimiclabs.github.io/</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-06-16T14:25:29Z</published>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Vaibhav Saxena</name>
+    </author>
+    <author>
+      <name>Matthew Bronars</name>
+    </author>
+    <author>
+      <name>Nadun Ranawaka Arachchige</name>
+    </author>
+    <author>
+      <name>Kuancheng Wang</name>
+    </author>
+    <author>
+      <name>Woo Chul Shin</name>
+    </author>
+    <author>
+      <name>Soroush Nasiriany</name>
+    </author>
+    <author>
+      <name>Ajay Mandlekar</name>
+    </author>
+    <author>
+      <name>Danfei Xu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2505.07728v1</id>
+    <title>Guiding Data Collection via Factored Scaling Curves</title>
+    <updated>2025-05-12T16:36:35Z</updated>
+    <link href="https://arxiv.org/abs/2505.07728v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2505.07728v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Generalist imitation learning policies trained on large datasets show great promise for solving diverse manipulation tasks. However, to ensure generalization to different conditions, policies need to be trained with data collected across a large set of environmental factor variations (e.g., camera pose, table height, distractors) $-$ a prohibitively expensive undertaking, if done exhaustively. We introduce a principled method for deciding what data to collect and how much to collect for each factor by constructing factored scaling curves (FSC), which quantify how policy performance varies as data scales along individual or paired factors. These curves enable targeted data acquisition for the most influential factor combinations within a given budget. We evaluate the proposed method through extensive simulated and real-world experiments, across both training-from-scratch and fine-tuning settings, and show that it boosts success rates in real-world tasks in new environments by up to 26% over existing data-collection strategies. We further demonstrate how factored scaling curves can effectively guide data collection using an offline metric, without requiring real-world evaluation at scale.</summary>
+    <category term="cs.RO" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-05-12T16:36:35Z</published>
+    <arxiv:comment>Project website: https://factored-data-scaling.github.io</arxiv:comment>
+    <arxiv:primary_category term="cs.RO"/>
+    <author>
+      <name>Lihan Zha</name>
+    </author>
+    <author>
+      <name>Apurva Badithela</name>
+    </author>
+    <author>
+      <name>Michael Zhang</name>
+    </author>
+    <author>
+      <name>Justin Lidard</name>
+    </author>
+    <author>
+      <name>Jeremy Bao</name>
+    </author>
+    <author>
+      <name>Emily Zhou</name>
+    </author>
+    <author>
+      <name>David Snyder</name>
+    </author>
+    <author>
+      <name>Allen Z. Ren</name>
+    </author>
+    <author>
+      <name>Dhruv Shah</name>
+    </author>
+    <author>
+      <name>Anirudha Majumdar</name>
+    </author>
+  </entry>
+</feed>

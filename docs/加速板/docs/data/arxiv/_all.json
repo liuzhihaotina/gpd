@@ -1,0 +1,560 @@
+{
+ "viewpoint": {
+  "query": "all:\"viewpoint\" AND all:manipulation AND all:policy",
+  "n": 12,
+  "rows": [
+   [
+    "2026-12-07",
+    "http://arxiv.org/abs/2612.10781v1",
+    "The Illusion of Success: Why Valid Demonstrations Break Visuomotor Policies",
+    "Task success is the standard filter for keeping robot demonstrations. Yet successful demonstrations can still make strong visuomotor policies freeze in place or fail under new camera views. Our key insight is that task s"
+   ],
+   [
+    "2026-12-07",
+    "http://arxiv.org/abs/2612.10381v1",
+    "VM-VLA: Viewpoint-Robust Monocular Vision-Language-Action Model via Multi-View Representation Learning",
+    "Monocular Vision-Language-Action (VLA) policies offer a simple and deployable interface for robot manipulation, requiring only a single RGB image at inference time. However, they remain highly sensitive to camera viewpoi"
+   ],
+   [
+    "2026-12-05",
+    "http://arxiv.org/abs/2612.08887v1",
+    "DemoShift-Bench: Are In-Context Learning Robot Policies Ready Beyond Curated Demonstrations?",
+    "In-context learning (ICL) enables robot policies to perform unseen tasks from a human demonstration video without task-specific training. Existing evaluations rely on curated videos closely matched to the robot's workspa"
+   ],
+   [
+    "2026-12-03",
+    "http://arxiv.org/abs/2612.05268v1",
+    "CrossWAM: Imagine, Execute, Refine for Zero-Shot Cross-Embodiment Manipulation",
+    "Generalist robot policies, including vision-language-action (VLA) models and world-action models (WAMs), are typically pre-trained on data from many embodiments and then fine-tuned for one fixed robot, camera, and contro"
+   ],
+   [
+    "2026-12-01",
+    "http://arxiv.org/abs/2612.01427v1",
+    "DQ-Flow: Depth-Supervised Query Flow Matching for Humanoid Whole-Body Loco-Manipulation",
+    "Humanoid loco-manipulation requires a robot to coordinate object manipulation with whole-body motions, which continuously change the viewpoint and body configuration, making it challenging for visuomotor policies to main"
+   ],
+   [
+    "2026-11-30",
+    "http://arxiv.org/abs/2611.41337v1",
+    "HUMANO: A Large-Scale Benchmark for Generalist Humanoid Loco-Manipulation",
+    "Recent advances in vision-language-action models and whole-body control have rapidly expanded the capabilities of humanoid loco-manipulation, enabling generalist policies to perform increasingly diverse tasks with a sing"
+   ],
+   [
+    "2026-11-28",
+    "http://arxiv.org/abs/2611.38930v1",
+    "BioAgent-World: Interactive Digital Twins for Scalable Robot Skill Learning",
+    "Collecting high-quality demonstrations on real robots is costly, motivating the use of simulation to scale up robot skill learning. However, visually accurate reconstructions can still misrepresent the physical interacti"
+   ],
+   [
+    "2026-11-24",
+    "http://arxiv.org/abs/2611.32162v1",
+    "Reading Geometric Anchors: Viewpoint Generalization in Imitation Learning for Robotic Manipulation with RGB-Only Deployment",
+    "Moving the camera changes where objects appear in an image, challenging RGB-based imitation learning. A common strategy pairs synthesized views with the same demonstrated action, but ignores supporting physical correspon"
+   ],
+   [
+    "2026-11-21",
+    "http://arxiv.org/abs/2611.29068v1",
+    "ViewPACT: Multi-View Geometric Augmentation and Pose-Action Co-Training for Viewpoint-Robust Manipulation",
+    "Image policies are scalable but remain brittle to camera viewpoint changes. On LIBERO, we identify proprioception as an input shortcut: masking robot states sharply degrades several policies, while retraining from images"
+   ],
+   [
+    "2026-11-21",
+    "http://arxiv.org/abs/2611.28707v1",
+    "IRIS: Inverse Dynamics from Random Exploration with Eye-in-hand Sensing",
+    "Imagine-then-execute methods offer a promising paradigm for video-based manipulation, where a video planner predicts future visual subgoals and an inverse dynamics model (IDM) grounds them into robot actions. Despite the"
+   ],
+   [
+    "2026-11-18",
+    "http://arxiv.org/abs/2611.25251v1",
+    "WEVO: World Model-Enabled VLA Optimization for Whole-Body Loco-Manipulation",
+    "Reinforcement learning (RL) can improve vision-language-action (VLA) policies beyond imitation, but humanoid exploration is unsafe and simulator RL can exploit residual sim-to-real gaps. We present WEVO, a teleoperation-"
+   ],
+   [
+    "2026-11-18",
+    "http://arxiv.org/abs/2611.24360v1",
+    "Towards Pose-Robust Few-Shot Vision-Language-Action Models",
+    "Fine-tuning a vision-language-action (VLA) model on a few dozen demonstrations is the standard way to put a manipulation policy on a robot, yet the resulting policy silently assumes that the camera and the robot base sta"
+   ]
+  ]
+ },
+ "camera_pose_il": {
+  "query": "all:\"camera pose\" AND all:\"imitation learning\"",
+  "n": 12,
+  "rows": [
+   [
+    "2026-12-04",
+    "http://arxiv.org/abs/2612.08282v1",
+    "Can an Off-the-Shelf Robot Policy Guide Camera Placement?",
+    "In conventional imitation learning, cameras are typically placed before collecting local demonstrations, and training on the collected data allows the policy to adapt to the selected views. Deploying an off-the-shelf rob"
+   ],
+   [
+    "2026-09-26",
+    "http://arxiv.org/abs/2609.32762v1",
+    "An Empirical Study on What Matters for Viewpoint-Generalizable Policies in Visual Imitation Learning",
+    "Visual imitation learning is a promising approach to training robot manipulation policies capable of completing a wide variety of tasks. However, policies today remain brittle to viewpoint perturbations, making deploymen"
+   ],
+   [
+    "2026-06-22",
+    "http://arxiv.org/abs/2606.23625v2",
+    "Learning to See While Learning to Act: Diffusion Models for Active Perception in Robot Imitation",
+    "Most imitation learning methods assume full observability in table-top settings. In practice, objects are often occluded, requiring robots to both search and act, and learning this coupled behavior from limited demonstra"
+   ],
+   [
+    "2026-05-12",
+    "http://arxiv.org/abs/2605.11762v1",
+    "NavOL: Navigation Policy with Online Imitation Learning",
+    "Learning robust navigation policies remains a core challenge in robotics. Offline imitation learning suffers from distribution shift and compounding errors at rollout, while reinforcement learning requires reward enginee"
+   ],
+   [
+    "2026-02-10",
+    "http://arxiv.org/abs/2602.10101v2",
+    "Robo3R: Enhancing Robotic Manipulation with Accurate Feed-Forward 3D Reconstruction",
+    "3D spatial perception is fundamental to generalizable robotic manipulation, yet obtaining reliable, high-quality 3D geometry remains challenging. Depth sensors suffer from noise and material sensitivity, while existing r"
+   ],
+   [
+    "2025-11-22",
+    "http://arxiv.org/abs/2511.18140v2",
+    "Observer-Actor: Active Vision Imitation Learning with Sparse-View Gaussian Splatting",
+    "We propose Observer Actor (ObAct), a novel framework for active vision imitation learning in which the observer moves to optimal visual observations for the actor. We study ObAct on a dual-arm robotic system equipped wit"
+   ],
+   [
+    "2025-11-13",
+    "http://arxiv.org/abs/2511.09932v1",
+    "A Study on Enhancing the Generalization Ability of Visuomotor Policies via Data Augmentation",
+    "The generalization ability of visuomotor policy is crucial, as a good policy should be deployable across diverse scenarios. Some methods can collect large amounts of trajectory augmentation data to train more generalizab"
+   ],
+   [
+    "2025-10-02",
+    "http://arxiv.org/abs/2510.02268v1",
+    "Do You Know Where Your Camera Is? View-Invariant Policy Learning with Camera Conditioning",
+    "We study view-invariant imitation learning by explicitly conditioning policies on camera extrinsics. Using Plucker embeddings of per-pixel rays, we show that conditioning on extrinsics significantly improves generalizati"
+   ],
+   [
+    "2025-09-26",
+    "http://arxiv.org/abs/2509.22578v2",
+    "EgoDemoGen: Egocentric Demonstration Generation for Viewpoint Generalization in Robotic Manipulation",
+    "Imitation learning based visuomotor policies have achieved strong performance in robotic manipulation, yet they often remain sensitive to egocentric viewpoint shifts. Unlike third-person viewpoint changes that only move "
+   ],
+   [
+    "2025-09-14",
+    "http://arxiv.org/abs/2509.11364v2",
+    "ActivePose: Active 6D Object Pose Estimation and Tracking for Robotic Manipulation",
+    "Accurate 6-DoF object pose estimation and tracking are critical for reliable robotic manipulation. However, zero-shot methods often fail under viewpoint-induced ambiguities and fixed-camera setups struggle when objects m"
+   ],
+   [
+    "2025-06-16",
+    "http://arxiv.org/abs/2506.13536v1",
+    "What Matters in Learning from Large-Scale Datasets for Robot Manipulation",
+    "Imitation learning from large multi-task demonstration datasets has emerged as a promising path for building generally-capable robots. As a result, 1000s of hours have been spent on building such large-scale datasets aro"
+   ],
+   [
+    "2025-05-12",
+    "http://arxiv.org/abs/2505.07728v1",
+    "Guiding Data Collection via Factored Scaling Curves",
+    "Generalist imitation learning policies trained on large datasets show great promise for solving diverse manipulation tasks. However, to ensure generalization to different conditions, policies need to be trained with data"
+   ]
+  ]
+ },
+ "heightmap_grasp": {
+  "query": "all:heightmap AND all:grasping",
+  "n": 1,
+  "rows": [
+   [
+    "2026-11-24",
+    "http://arxiv.org/abs/2611.31826v1",
+    "VG-GP: Uncertainty-Gated Visuo-Geometric Memory for Negative-Transfer-Resistant Grasp Adaptation",
+    "Pretrained antipodal grasping networks generalize well to canonical shapes but frequently fail zero-shot on novel objects with irregular mass distributions, thin rims, or unfamiliar handles. While episodic experience mem"
+   ]
+  ]
+ },
+ "equivariant_policy": {
+  "query": "all:equivariant AND all:policy AND all:manipulation",
+  "n": 12,
+  "rows": [
+   [
+    "2026-11-30",
+    "http://arxiv.org/abs/2611.41530v1",
+    "Morphological Symmetries of Deformable Objects: Theory, Taxonomy, and Applications to Robot Manipulation",
+    "Robotic manipulation of deformable objects increasingly relies on learned dynamics models and policies, whose data efficiency and generalization improve markedly by embedding known physical structure as inductive bias. T"
+   ],
+   [
+    "2026-11-30",
+    "http://arxiv.org/abs/2611.40348v2",
+    "Eq.Bot: Model-Agnostic Canonicalization for Equivariant Robotic Manipulation",
+    "Robotic manipulation is shifting from task-specific learning towards general-purpose vision-language-action (VLA) models. Despite their strong semantic generalization, these models remain sensitive to geometric transform"
+   ],
+   [
+    "2026-10-12",
+    "http://arxiv.org/abs/2610.17281v1",
+    "Phase-Conditioned Affordance Fields for SE(3)-Equivariant Visuomotor Policies",
+    "SE(3)-equivariance provides a useful geometric inductive bias for visuomotor policies, encoding that actions covary with rigid transformations of the observation. However, existing SE(3)-equivariant visuomotor policies b"
+   ],
+   [
+    "2026-10-02",
+    "http://arxiv.org/abs/2610.03333v1",
+    "Equivariant Visual-Tactile Diffusion Policy for Contact-Rich Manipulation",
+    "Imitation learning for contact-rich manipulation requires high-quality expert data that is expensive to obtain. This makes learning a sample-efficient policy a key issue. To address this, we propose VISTA, a workspace-le"
+   ],
+   [
+    "2026-10-01",
+    "http://arxiv.org/abs/2610.00904v3",
+    "Screw Attention: Rigid-Body Algebra Inside a Transformer",
+    "Learned manipulation policies rediscover from data the spatial relations that rigid-body mechanics supplies in closed form, which leaves them fragile to geometric change. We present Screw Attention, a transformer layer i"
+   ],
+   [
+    "2026-09-29",
+    "http://arxiv.org/abs/2609.36575v1",
+    "EquivDP3: A SIM(3)-Invariant Point-Cloud Encoder for Data-Efficient Humanoid Loco-Manipulation",
+    "Visuomotor policies for humanoid loco-manipulation must generalize across object poses and lighting from only a handful of demonstrations. 3D Diffusion Policy (DP3) conditions a diffusion-based action generator on point-"
+   ],
+   [
+    "2026-09-15",
+    "http://arxiv.org/abs/2609.16641v1",
+    "SAVLA: Symmetry-Aware Vision-Language-Action Models for Robotic Manipulation",
+    "Vision-language-action (VLA) models have become the dominant paradigm for language-conditioned robot manipulation. However, although images and language instructions inherently encode geometric information, VLAs acquire "
+   ],
+   [
+    "2026-09-14",
+    "http://arxiv.org/abs/2609.15726v1",
+    "Bench2Dex: Benchmarking Visuo-Tactile Bimanual Dexterous Manipulation Across Dexterous Hands",
+    "Tactile sensing provides contact information that can be difficult to infer from vision alone, but tactile hardware for dexterous hands has not converged to a common design. Dexterous hands differ in finger structure, co"
+   ],
+   [
+    "2026-08-30",
+    "http://arxiv.org/abs/2608.29828v1",
+    "SymVD: Symmetric Vision Language Action Distillation for Robot Manipulation",
+    "While pretrained Vision-Language-Action (VLA) models offer broad generalization capabilities in robotic manipulation tasks, adapting them to real-world environments or handling task shifts often requires substantial addi"
+   ],
+   [
+    "2026-08-27",
+    "http://arxiv.org/abs/2608.27497v1",
+    "Beyond Relative Geometry: Metric-Aware Geometry Perception for Robotics",
+    "Recent embodied models increasingly leverage geometric representations to improve spatial reasoning and robotic manipulation. However, existing reconstruction methods only reconstruct relative geometry with arbitrary sca"
+   ],
+   [
+    "2026-07-13",
+    "http://arxiv.org/abs/2607.11167v1",
+    "Pix2Act: Image-Space Manipulation Policies with Equivariant Augmentation",
+    "Representing manipulation actions as 2D trajectories in the camera plane provides a compact and interpretable basis for learning complex 3D manipulation policies. However, it also creates challenges from out-of-frame tra"
+   ],
+   [
+    "2026-06-24",
+    "http://arxiv.org/abs/2606.25939v2",
+    "DeformGen: Dynamics-Based Topology Augmentation for Deformable Manipulation Policy Learning",
+    "Demonstration augmentation is proposed for cost-efficient data acquisition, but existing methods are fundamentally limited in deformable manipulation due to two challenges: (1) the state space is high-dimensional with ph"
+   ]
+  ]
+ },
+ "domain_rand": {
+  "query": "all:\"domain randomization\" AND all:\"sim-to-real\"",
+  "n": 12,
+  "rows": [
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.12589v1",
+    "RoboRAS: A Unified Calibration and Domain Randomization System for Zero-Shot Sim-to-Real",
+    "Collecting real-world interaction data is expensive, limiting the scalability of robotic manipulation policies; synthesizing data at scale in simulation for zero-shot real-world transfer is a key path to overcoming this "
+   ],
+   [
+    "2026-12-02",
+    "http://arxiv.org/abs/2612.03747v1",
+    "What Matters for Sim-to-Real Locomotion on Your Newly Built Humanoid",
+    "Humanoid locomotion policies trained with reinforcement learning in simulation are increasingly deployed on real robots, supported by sim-to-real techniques such as domain randomization and actuator modeling. Most such d"
+   ],
+   [
+    "2026-12-02",
+    "http://arxiv.org/abs/2612.03552v1",
+    "Real-to-Sim-to-Real Apple Picking: Targeted Domain Randomization via System Identification",
+    "Automated apple harvesting remains a challenging domain for robotics due to large variation in tree structures and deformable branches and stems. While data-driven manipulation strategies offer a promising solution, trai"
+   ],
+   [
+    "2026-12-01",
+    "http://arxiv.org/abs/2612.01678v2",
+    "LocoMan: A Large-Scale Dataset and Benchmark for Whole-Body Humanoid Loco-Manipulation",
+    "Whole-body humanoid loco-manipulation is crucial and challenging for general-purpose embodied intelligence, requiring the integration of locomotion, dexterous manipulation, and adaptive posture control. However, existing"
+   ],
+   [
+    "2026-11-20",
+    "http://arxiv.org/abs/2611.28274v1",
+    "Neural Fidelity Calibration for Informative Sim-to-Real Adaptation",
+    "Deep reinforcement learning (RL) can transfer agile robot skills from simulation to the real world, but closing the sim-to-real gap by domain randomization requires expert physics knowledge, and simulator calibration fro"
+   ],
+   [
+    "2026-11-19",
+    "http://arxiv.org/abs/2611.26293v2",
+    "LocoMuJoCo: A Comprehensive Imitation Learning Benchmark for Whole-Body Control",
+    "LocoMuJoCo is an open-source benchmark for imitation learning (IL) and reinforcement learning (RL) on whole-body control. The library couples MuJoCo (CPU) with MJX and the MjWarp backend (GPU) under a single API, exposes"
+   ],
+   [
+    "2026-11-11",
+    "http://arxiv.org/abs/2611.15524v1",
+    "Reading the Table: Sim-to-Real Game State Detection for the Chef's Hat Card Game",
+    "Tabletop games offer a compelling scenario to study the interaction between artificial and human agents, combining social interaction with game state tracking and physical manipulation. To assess the game state, a robot "
+   ],
+   [
+    "2026-11-11",
+    "http://arxiv.org/abs/2611.15133v1",
+    "Sim-to-Real Powertrain Vibration Control via Model-Based Assisted Domain-Randomized Reinforcement Learning",
+    "Controllers designed from nominal models often degrade on mechanical systems with nonlinearities and parametric variations, such as automotive powertrains with backlash. Deep reinforcement learning (DRL) with domain rand"
+   ],
+   [
+    "2026-11-06",
+    "http://arxiv.org/abs/2611.09266v1",
+    "SUGARv2: Learning Diverse Visual Humanoid Loco-Manipulation Skills from Synthesized Interaction References",
+    "Scaling up visual humanoid loco-manipulation skill acquisition requires reducing the human effort needed as tasks and spatial configurations expand, particularly in demonstration collection and task-specific training des"
+   ],
+   [
+    "2026-11-05",
+    "http://arxiv.org/abs/2611.07261v1",
+    "An Empirical Study of Reinforcement Learning for Keypoint Positioning of Deformable Linear Objects",
+    "Deformable linear object (DLO) manipulation is challenging because high-dimensional configurations, nonlinear contact dynamics, and diverse material and geometric properties produce a broad range of object responses that"
+   ],
+   [
+    "2026-10-14",
+    "http://arxiv.org/abs/2610.20336v1",
+    "AutoRSR: Automated Real-to-Sim-to-Real Data Generation for Scalable Robot Learning",
+    "Scaling embodied robot learning requires large and diverse manipulation datasets, but collecting real-world demonstrations remains expensive in human effort and robot time. Simulation provides a scalable alternative, yet"
+   ],
+   [
+    "2026-10-09",
+    "http://arxiv.org/abs/2610.12877v1",
+    "TAME-Nav: Temporal Asymmetric Mixture-of-Experts Distillation for Agile and Versatile Robot Navigation",
+    "Agile and reliable navigation is a core capability for embodied robots navigating complex spatial constraints and dynamic interactions. However, a single policy often struggles to accommodate the distinct decision-making"
+   ]
+  ]
+ },
+ "vla": {
+  "query": "all:\"vision-language-action\"",
+  "n": 12,
+  "rows": [
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13645v1",
+    "Controlling Robot Behavior at Inference Time: Weights-based SAE Steering in Vision Language Action Models",
+    "Vision Language Action (VLA) models map multimodal inputs to robot actions, yet their interpretability remains critically underexplored (unlike in LLMs and VLMs) despite the direct physical consequences of failures. Furt"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13613v1",
+    "VLA-HIL: Hardware-Aware Closed-Loop Evaluation of VLA Policies on Embedded Platforms",
+    "Vision-Language-Action (VLA) models provide a unified interface for translating visual observations and natural-language instructions into robot manipulation. However, deploying VLA models on resource-constrained embedde"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13611v1",
+    "VAGA: Towards Scalable Subtask Supervision for Robot Foundation Models",
+    "Recent robot foundation models use high-level policies to decompose complex tasks into executable subtasks, reducing the reasoning burden on low-level vision-language-action (VLA) policies. However, most existing robot d"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13580v1",
+    "FlashRUA: Fast and Safe Robot-Use Agents via Action--Stop Decoupling",
+    "Robot-Use Agents (RUAs) enable coding Large Language Models (LLMs) to control robots without end-to-end Vision-Language-Action (VLA) or World-Action Model (WAM) training, yet face a horizon-latency dilemma: generating fr"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13474v1",
+    "CoEvoDAgger: A Self-Improving Agentic DAgger Framework for Robot Manipulation",
+    "Pretrained vision-language-action (VLA) policies often fail to recover once compounding errors push them into out-of-distribution states. DAgger addresses this distribution shift through expert interventions, but online "
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13404v1",
+    "PrototypeBench: Real-World Robot Evaluation with Reproducible Scenes, Automated Scene Switching, and Process Understanding",
+    "Reliable real-world benchmarking of vision-language-action (VLA) policies requires not only standardized task scenes, but also reproducible physical transitions and validated process assessment. We present PrototypeBench"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13296v1",
+    "Knowing Where It Matters: Branching Off Demonstrations for On-Policy and Corrective Preferences in VLA Post-Training",
+    "Vision-Language-Action (VLA) policies trained by imitation learning often exhibit brittle behavior at deployment. Failures during task execution can originate from subtle deviations in seemingly reasonable earlier action"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13258v1",
+    "WorldAA: A Unified Framework for World Model Evaluation and Capability Analysis",
+    "World modeling is increasingly pursued across diverse model paradigms, including general world models, world action models, vision-language-action policies, video generation models, and foundation models. However, hetero"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13239v1",
+    "PhysGuide: Steering Robotic Actions through Active Physical Perception",
+    "Vision-language-action (VLA) models and world-action models (WAMs) enable versatile manipulation, yet tasks sensitive to physical properties require quantitative information that visual and tactile observations do not di"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13192v1",
+    "GraphGit: A Robotic Manipulation System with Scene-Graph Memory and Checkable World Modeling",
+    "Many manipulation tasks depend on things the robot can no longer see, such as how many blocks are already inside an opaque bin, which cube was highlighted a moment ago, or whether an object was moved by the robot or by a"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.13120v1",
+    "vla-hip: Real-Time Vision-Language-Action Inference on an AMD APU with HIP Kernels and Reference-Gated Numerics",
+    "Vision-language-action (VLA) policies are deployed on small computers next to the robot, where their inference latency sets the control rate. Optimized VLA inference exists for NVIDIA GPUs and for CPUs, but on AMD hardwa"
+   ],
+   [
+    "2026-12-08",
+    "http://arxiv.org/abs/2612.12927v1",
+    "Structured Experience Distillation for VLA Self-Improvement",
+    "Recursive self-improvement (RSI) of vision-language-action (VLA) models requires turning limited interactions into effective supervision. Homogeneous collection and uniform imitation underuse the structure of successful "
+   ]
+  ]
+ },
+ "visual_servo": {
+  "query": "ti:\"visual servoing\" AND all:grasp",
+  "n": 12,
+  "rows": [
+   [
+    "2026-11-23",
+    "http://arxiv.org/abs/2611.30658v1",
+    "Active Observation for Robust Visual Servoing in Robotic Manipulation",
+    "Robust visual servoing during robotic grasping remains challenging, as approach-phase occlusion frequently disrupts closed-loop control. To address this, we present an active observation framework in which one arm of an "
+   ],
+   [
+    "2026-06-17",
+    "http://arxiv.org/abs/2606.19089v1",
+    "ART-VS: Adaptive Resolution Tiling for Vision Transformer Visual Servoing",
+    "Visual servoing with self-supervised Vision Transformer (ViT) features enables training-free robotic positioning with strong generalization, but faces a fundamental trade-off between robustness and precision. Coarse patc"
+   ],
+   [
+    "2026-02-06",
+    "http://arxiv.org/abs/2602.06834v2",
+    "Perception-Control Coupled Visual Servoing for Textureless Objects Using Keypoint-Based EKF",
+    "Visual servoing is fundamental to robotic applications, enabling precise positioning and control. However, applying it to textureless objects remains a challenge due to the absence of reliable visual features. Moreover, "
+   ],
+   [
+    "2025-08-25",
+    "http://arxiv.org/abs/2508.17643v1",
+    "SEBVS: Synthetic Event-based Visual Servoing for Robot Navigation and Manipulation",
+    "Event cameras offer microsecond latency, high dynamic range, and low power consumption, making them ideal for real-time robotic perception under challenging conditions such as motion blur, occlusion, and illumination cha"
+   ],
+   [
+    "2025-03-06",
+    "http://arxiv.org/abs/2503.04545v1",
+    "ViT-VS: On the Applicability of Pretrained Vision Transformer Features for Generalizable Visual Servoing",
+    "Visual servoing enables robots to precisely position their end-effector relative to a target object. While classical methods rely on hand-crafted features and thus are universally applicable without task-specific trainin"
+   ],
+   [
+    "2025-01-24",
+    "http://arxiv.org/abs/2501.14557v1",
+    "Optimizing Grasping Precision for Industrial Pick-and-Place Tasks Through a Novel Visual Servoing Approach",
+    "The integration of robotic arm manipulators into industrial manufacturing lines has become common, thanks to their efficiency and effectiveness in executing specific tasks. With advancements in camera technology, visual "
+   ],
+   [
+    "2024-09-09",
+    "http://arxiv.org/abs/2409.05295v1",
+    "Adaptive Visual Servoing for On-Orbit Servicing",
+    "This paper presents an adaptive visual servoing framework for robotic on-orbit servicing (OOS), specifically designed for capturing tumbling satellites. The vision-guided robotic system is capable of selecting optimal co"
+   ],
+   [
+    "2024-05-20",
+    "http://arxiv.org/abs/2405.11798v1",
+    "Self-Supervised Learning of Visual Servoing for Low-Rigidity Robots Considering Temporal Body Changes",
+    "In this study, we investigate object grasping by visual servoing in a low-rigidity robot. It is difficult for a low-rigidity robot to handle its own body as intended compared to a rigid robot, and calibration between vis"
+   ],
+   [
+    "2023-09-06",
+    "http://arxiv.org/abs/2309.02997v2",
+    "Multi-log grasping using reinforcement learning and virtual visual servoing",
+    "We explore multi-log grasping using reinforcement learning and virtual visual servoing for automated forwarding in a simulated environment. Automation of forest processes is a major challenge, and many techniques regardi"
+   ],
+   [
+    "2023-07-10",
+    "http://arxiv.org/abs/2307.04918v1",
+    "Kinematically-Decoupled Impedance Control for Fast Object Visual Servoing and Grasping on Quadruped Manipulators",
+    "We propose a control pipeline for SAG (Searching, Approaching, and Grasping) of objects, based on a decoupled arm kinematic chain and impedance control, which integrates image-based visual servoing (IBVS). The kinematic "
+   ],
+   [
+    "2022-09-05",
+    "http://arxiv.org/abs/2209.02156v1",
+    "Adaptive Visual Servo Control for Autonomous Robots",
+    "This paper focuses on an adaptive and fault-tolerant vision-guided robotic system that enables to choose the most appropriate control action if partial or complete failure of the vision system in the short term occurs. M"
+   ],
+   [
+    "2022-01-20",
+    "http://arxiv.org/abs/2201.08046v1",
+    "DFBVS: Deep Feature-Based Visual Servo",
+    "Classical Visual Servoing (VS) rely on handcrafted visual features, which limit their generalizability. Recently, a number of approaches, some based on Deep Neural Networks, have been proposed to overcome this limitation"
+   ]
+  ]
+ },
+ "tta_policy": {
+  "query": "all:\"test-time adaptation\" AND all:policy",
+  "n": 12,
+  "rows": [
+   [
+    "2026-12-05",
+    "http://arxiv.org/abs/2612.08561v1",
+    "PAGORAG: Provenance-Aware Graph RAG with Test-Time Adaptation for Telecommunications",
+    "Telecommunications applications increasingly rely on question answering (QA) for standards interpretation, troubleshooting, and operational support. In these settings, answers must be correct, attributable, and compliant"
+   ],
+   [
+    "2026-12-04",
+    "http://arxiv.org/abs/2612.06903v1",
+    "PAIRS: Causal Adaptation of World Model Agents through Test-time Paired Action Attribution",
+    "Reliable action execution is increasingly important for task-oriented agents. Therefore, action-conditioned world models (AWMs) have been proposed to predict action outcomes for planning. Unfortunately, the environment d"
+   ],
+   [
+    "2026-12-04",
+    "http://arxiv.org/abs/2612.06741v1",
+    "Choosing What to Adapt to: Camera Control for Test-Time Adaptation",
+    "When a model adapts at test time, the camera setting used to capture each scene affects both its prediction and the data available for subsequent updates. Camera control usually selects captures for a fixed model, but th"
+   ],
+   [
+    "2026-11-30",
+    "http://arxiv.org/abs/2611.40336v1",
+    "A Unified View of Distribution Shift in Machine Learning: From Classical Foundations to Foundation Models",
+    "Distribution shift occurs when the data distribution changes between training and deployment. This survey unifies the terminology used to study distribution shift across classical machine learning, federated learning, fo"
+   ],
+   [
+    "2026-11-25",
+    "http://arxiv.org/abs/2611.34560v1",
+    "M$^{2}$AdaptVLA: Multimodal Memory-Augmented Vision-Language-Action Model with Predictive Test-Time Adaptation",
+    "Effective robotic manipulation calls for multimodal memory and rapid adaptation to shifts in contact dynamics. However, many existing policies, which retain either visual or wrench history, may miss key cues from the oth"
+   ],
+   [
+    "2026-11-23",
+    "http://arxiv.org/abs/2611.30209v2",
+    "RoboAda: Adapting Frozen Robot Policies at Test Time to Physics They Cannot See",
+    "Pretrained robot policies decide what to do from camera images, yet some of the physics that decides whether their plans succeed is not visible. An object may look light but be 100 times heavier, and a weakened joint or "
+   ],
+   [
+    "2026-11-19",
+    "http://arxiv.org/abs/2611.25415v1",
+    "Stuck in Place: Stall Diagnosis and Remedies for JEPA Planners",
+    "Joint-embedding predictive architecture (JEPA) world models plan from pixels with model predictive control, yet often fail on tasks their model should handle. Test-time adaptation attributes such failures to model error "
+   ],
+   [
+    "2026-11-18",
+    "http://arxiv.org/abs/2611.25199v1",
+    "VG-Steer: Visual-Geometric Policy Steering from In-Context Aligned Abstractions",
+    "Adapting robot policies to out-of-distribution (OOD) settings with limited real-world data remains a key bottleneck to generalist robots. The multimodality and scarcity of robotics data lead end-to-end approaches to over"
+   ],
+   [
+    "2026-11-01",
+    "http://arxiv.org/abs/2611.01747v1",
+    "Evolving Memory, Learning to Meta-Control: Test-Time Adaptation for Experience-augmented LLM Agents",
+    "Self-evolving agents accumulate experience from task streams, but existing frameworks typically rely on fixed pipelines to retrieve and utilize this experience, neglecting when and how to deploy it. We introduce Online M"
+   ],
+   [
+    "2026-10-30",
+    "http://arxiv.org/abs/2610.42146v1",
+    "Hierarchical World Models with Implicit Dynamics",
+    "Planning with world models enables test-time adaptation for embodied agents, offering superior generalization over direct policy learning. However, long-horizon tasks remain hindered by cumulative errors and search compl"
+   ],
+   [
+    "2026-10-23",
+    "http://arxiv.org/abs/2611.37985v1",
+    "Towards Test-Time Adaptation for Emergent Language under Complexity Shifts",
+    "Emergent communication research has achieved high coordination in referential games, inducing discrete protocols that resemble language-like symbol systems. Despite extensive work across diverse emergent-language setting"
+   ],
+   [
+    "2026-10-22",
+    "http://arxiv.org/abs/2610.30643v1",
+    "Asking Less, Adapting Better: Feedback-Efficient Test-Time Adaptation for Vision-and-Language Navigation",
+    "Vision-and-Language Navigation (VLN) requires agents to follow instructions and navigate to target locations. However, current VLN agents often suffer severe performance degradation in unseen environments due to distribu"
+   ]
+  ]
+ }
+}

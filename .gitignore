@@ -86,3 +86,8 @@ models/lenet/3channels/
 
 # Hailo DFC 工具链（venv + 512MB 安装包，不进版本库）
 tools/hailo_dfc/
+
+# 虚拟环境、模型分片、第三方运行日志
+/tools/pyenv_cv2/
+/tools/diffusion_grasp/models/parts/
+/tools/diffusion_grasp/third_party/SLA/wandb/
