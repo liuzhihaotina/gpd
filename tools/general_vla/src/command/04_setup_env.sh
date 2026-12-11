@@ -28,6 +28,8 @@ uvx_install \
   "sentencepiece>=0.2.0" "tqdm-loggable>=0.2" "typing-extensions>=4.12.2" \
   "tyro>=0.9.5" "filelock>=3.16.1" "beartype==0.19.0" "chex==0.1.90" \
   "treescope>=0.1.7" "transformers==4.53.2" "rich>=14.0.0" "polars>=1.30.0"
+# lerobot 钉 openpi uv.lock 的 git rev（0.4.x 结构变了，lerobot.common 不存在）
+https_proxy=http://127.0.0.1:7890 uv pip install "lerobot @ git+https://github.com/huggingface/lerobot@0cf864870cf29f4738d3ade893e6fd13fbd7cdb5"
 
 echo "== torch cu128 (sm_120) =="
 install_torch() { uv cache clean torch nvidia-cudnn-cu12 nvidia-cusolver-cu12 nvidia-curand-cu12 nvidia-cublas-cu12 nvidia-nccl-cu12 nvidia-cusparselt-cu12 nvidia-cufft-cu12 nvidia-cusparse-cu12 nvidia-nvshmem-cu12 triton 2>/dev/null || true; uv pip install "torch==$1" --index-url https://download.pytorch.org/whl/cu128; }

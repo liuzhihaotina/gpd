@@ -20,16 +20,17 @@ ckpt = sys.argv[1]
 cfg = _config.get_config("pi05_droid")
 obs = make_droid_example()
 
-# cuda-event timers on submodules
+# cuda-event timers: hook wrapper forward; prefix call has past_key_values=None, denoise calls pass cache
 timings = {"prefix": [], "denoise": []}
 hooks = []
-def add_hook(mod, key):
+def add_hook(mod):
     st = {}
-    def pre(m, a):
+    def pre(m, a, kw):
         torch.cuda.synchronize(); st["t"] = time.perf_counter()
+        st["key"] = "prefix" if kw.get("past_key_values") is None else "denoise"
     def post(m, a, o):
-        torch.cuda.synchronize(); timings[key].append(time.perf_counter() - st["t"])
-    hooks.append(mod.register_forward_pre_hook(pre))
+        torch.cuda.synchronize(); timings[st["key"]].append(time.perf_counter() - st["t"])
+    hooks.append(mod.register_forward_pre_hook(pre, with_kwargs=True))
     hooks.append(mod.register_forward_hook(post))
 
 results = {}
@@ -38,8 +39,7 @@ for steps in (10, 3):
     model = policy._model
     for h in hooks: h.remove()
     hooks.clear(); timings["prefix"].clear(); timings["denoise"].clear()
-    add_hook(model.paligemma_with_expert.paligemma, "prefix")
-    add_hook(model.paligemma_with_expert.gemma_expert, "denoise")
+    add_hook(model.paligemma_with_expert)
     for _ in range(3): policy.infer(obs)          # warm-up
     torch.cuda.reset_peak_memory_stats(); torch.cuda.synchronize()
     lat = []
@@ -63,6 +63,35 @@ for steps in (10, 3):
 import subprocess
 smi = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader"], capture_output=True, text=True).stdout.strip()
 results["nvidia_smi_used_after"] = smi
+
+# eager pass for prefix/denoise split (sample_actions calls .forward directly, bypassing hooks; monkeypatch instead)
+object.__setattr__(cfg.model, "pytorch_compile_mode", None)  # frozen dataclass
+policy = policy_config.create_trained_policy(cfg, ckpt, sample_kwargs={"num_steps": 10})
+model = policy._model
+wrapper = model.paligemma_with_expert
+orig_forward = wrapper.forward
+def timed_forward(*a, **kw):
+    torch.cuda.synchronize(); t0 = time.perf_counter()
+    key = "prefix" if kw.get("past_key_values") is None else "denoise"
+    r = orig_forward(*a, **kw)
+    torch.cuda.synchronize(); timings[key].append(time.perf_counter() - t0)
+    return r
+wrapper.forward = timed_forward
+for _ in range(3): policy.infer(obs)
+timings["prefix"].clear(); timings["denoise"].clear()
+lat = []
+for _ in range(10):
+    t0 = time.perf_counter(); policy.infer(obs); torch.cuda.synchronize()
+    lat.append((time.perf_counter() - t0) * 1000)
+results["eager_steps10_split"] = {
+    "latency_ms_mean": round(statistics.mean(lat), 1),
+    "prefix_ms_mean": round(statistics.mean(timings["prefix"]) * 1000, 1) if timings["prefix"] else None,
+    "denoise_ms_mean": round(statistics.mean(timings["denoise"]) * 1000, 1) if timings["denoise"] else None,
+    "denoise_calls_per_infer": round(len(timings["denoise"]) / 10, 1),
+    "note": "eager (no compile), hooks fire; compiled production latency above",
+}
+print("eager_split:", json.dumps(results["eager_steps10_split"]))
+
 results["ckpt"] = ckpt
 results["口径"] = "batch1, warmup3, n20, cuda-event submodule split"
 print("RESULT_JSON:", json.dumps(results, ensure_ascii=False))

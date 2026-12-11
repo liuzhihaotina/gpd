@@ -56,13 +56,14 @@ paths = []
 for name, ver in PKGS.items():
     d = get_json(f"https://pypi.org/pypi/{name}/{ver}/json")
     u = pick_wheel(d["urls"], name)
+    u["url"] = u["url"].replace("https://files.pythonhosted.org", "https://pypi.tuna.tsinghua.edu.cn")  # tuna 直连 1.5MB/s，pythonhosted 直连仅 9KB/s
     path = os.path.join(wdir, u["filename"])
     print(f"== {name} {ver} {u['size']/2**20:.0f}MiB", flush=True)
     download(u["url"], path, u["size"])
     paths.append(path)
 # torch 本体走 pytorch.org
 tname = "torch-2.10.0+cu128-cp311-cp311-manylinux_2_28_x86_64.whl"
-turl = "https://download.pytorch.org/whl/cu128/" + tname.replace("+","%2B")
+turl = "https://mirrors.aliyun.com/pytorch-wheels/cu128/" + tname.replace("+","%2B")  # aliyun 镜像有 cu128 本地版
 tpath = os.path.join(wdir, tname)
 # 尺寸：HEAD 取 content-length
 sz = None

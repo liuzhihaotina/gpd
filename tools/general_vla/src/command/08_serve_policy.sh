@@ -12,7 +12,6 @@ unset https_proxy http_proxy   # 本地服务不走代理
 CKPT=${CKPT:-/home/dir/models/pi05_droid_pytorch}
 PORT=${1:-8000}
 echo "served_model: $CKPT (pi05_droid PyTorch bf16, openpi@215abfb)"
-exec python third_party/openpi/scripts/serve_policy.py policy:checkpoint \
+exec python third_party/openpi/scripts/serve_policy.py --port="$PORT" policy:checkpoint \
   --policy.config=pi05_droid \
-  --policy.dir="$CKPT" \
-  --port="$PORT"
+  --policy.dir="$CKPT"

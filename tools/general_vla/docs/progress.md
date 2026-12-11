@@ -8,7 +8,18 @@
 - 21:5x 事故2：curl `-a` append + `-r` range + CDN 重定向组合下 part1/2 被截断/错位（根因未完全定位）。改**整段重下（-o 截断式）+ 尺寸校验**，保留已完成 6 段。
 - 22:27 **05 完成**：model.safetensors 16573760032B，sha256 684c8b20… 校验过。norm_stats 取 GCS 官方原件（4460B）。
 - 20:3x–22:2x 环境：torch 2.7.1+cu128 两次败于 cusolver 下载损坏（12-09 教训重演）→ 回退 2.10.0+cu128；uv 直下大 wheel 直连/代理均频繁 TLS unexpected-eof → **04b 逐 wheel curl 断点续传+尺寸校验+本地安装**（进行中）。venv py3.11 + openpi 依赖 100 包已装（漏 augmax 已补）；transformers 4.53.2 补丁已打（--remove-destination 防 uv 缓存污染）。
-- 待办：04b 完成 → 06 键集校验+bf16 转换 → 07 Q3 基准 → P3 动作对齐文档。
+- 待办：P3 自定义 transforms + 离线对照 → P4 断网停臂演练 → P5 真机小样本。
+
+## 2026-12-11 晚 P2/P4 本地完成
+- 04b 全套 wheel 经 **tuna（nvidia 依赖，1.5MB/s）+ aliyun（torch cu128 本体）** 落地，venv py3.11 torch 2.10.0+cu128 sm_120 冒烟过。lerobot 钉 git rev 0cf8648（0.4.x 结构变了）。
+- **06 转换：813/813 键全匹配，0 缺失 0 形状差**，lerobot fp32 → openpi bf16 7.0G（/home/dir/models/pi05_droid_pytorch）。lerobot 移植确为忠实转换。
+- **07 Q3 基准（batch1, warmup3, n20, torch.compile max-autotune）**：
+  - 峰值显存 **6.97 GiB**（smi 含 ctx ~9.4GB）——gate <14GB 过，余量充足。
+  - 单帧延迟：**10 步 83–89ms，3 步 69–74ms**——gate <500ms 大幅过，~12Hz 重规划可行（留言板估 200–300ms，实测快 3 倍+）。
+  - 拆分（eager 192ms 口径）：**前缀 62.5ms 主导，去噪 10.4ms/步**；compiled 去噪 ~2.1ms/步（10vs3 差值推导）。
+  - **修正留言板假设：10→3 步仅省 ~17%（前缀是瓶颈），不是 3 倍**。默认保持 10 步，除非质量对照证明 3 步够用。
+- **08+09 websocket 全链路冒烟过**：serve_policy :8000（norm_stats 从 checkpoint assets 加载），openpi-client 往返首帧 13.6s（compile 预热）→ 稳态 91ms，actions (15,8) 绝对关节弧度。
+- P3 映射文档已写（docs/plan/P3_动作接入对齐.md）：DROID 绝对关节语义/单腕相机 mask 改 False/脉冲映射/夹爪两点标定。
 
 ## 通道速度备忘（本机实测）
 | 通道 | 速度 |
@@ -18,3 +29,6 @@
 | 代理 7890 → HF CDN | ~725KB/s 单连接 |
 | 代理 7890 → PyPI/pytorch | ~200KB/s 单连接，uv 多连接可用但大 wheel 易断流 |
 | pytorch.org 直连 | ~1.2MB/s 但大文件频繁 TLS 断流 |
+| **tuna PyPI 镜像直连** | **~1.5MB/s 单连接，nvidia wheel 全套首选** |
+| **aliyun pytorch-wheels 镜像** | **有 cu128 本地版 torch wheel，直连快** |
+| pythonhosted 直连 | ~9KB/s（限速，弃） |
