@@ -1,0 +1,9 @@
+log/
+third_party/
+.venv/
+__pycache__/
+*.pyc
+models/
+*.safetensors
+*.msgpack
+wandb/
