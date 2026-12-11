@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import dataclasses
 import functools
 import math
@@ -6,7 +8,10 @@ from typing import ClassVar
 
 import einops
 import numpy as np
-import pinocchio as pin
+try:
+    import pinocchio as pin
+except ImportError:
+    pin = None
 from scipy.spatial.transform import Rotation as R
 
 from openpi import transforms

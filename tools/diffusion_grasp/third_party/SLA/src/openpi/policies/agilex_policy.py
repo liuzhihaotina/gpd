@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import dataclasses
 import functools
 import math
@@ -6,7 +8,10 @@ from typing import ClassVar
 
 import einops
 import numpy as np
-import pinocchio as pin
+try:
+    import pinocchio as pin
+except ImportError:      # not needed for the pi0 policy; PyPI wheel is large
+    pin = None
 
 from openpi import transforms
 

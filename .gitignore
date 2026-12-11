@@ -91,3 +91,6 @@ tools/hailo_dfc/
 /tools/pyenv_cv2/
 /tools/diffusion_grasp/models/parts/
 /tools/diffusion_grasp/third_party/SLA/wandb/
+
+# 本地 3B 教师权重（6GB，不入库）
+/tools/diffusion_grasp/models/ours20a_29999/
