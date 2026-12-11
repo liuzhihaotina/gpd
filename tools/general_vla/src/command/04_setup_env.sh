@@ -10,13 +10,15 @@ exec > >(tee "$LOG") 2>&1
 export https_proxy=http://127.0.0.1:7890 http_proxy=http://127.0.0.1:7890
 export UV_HTTP_TIMEOUT=120
 OPENPI=third_party/openpi
+# 直连优先（实测更快），代理兜底
+uvx_install() { env -u https_proxy -u http_proxy uv pip install "$@" || uv pip install "$@"; }
 
 [ -d .venv ] || uv venv --python 3.11 .venv
 source .venv/bin/activate
 
 echo "== install openpi (no deps) + explicit deps =="
-uv pip install -e "$OPENPI" --no-deps
-uv pip install \
+uvx_install -e "$OPENPI" --no-deps
+uvx_install \
   "dm-tree>=0.1.8" "einops>=0.8.0" "equinox>=0.11.8" "flatbuffers>=24.3.25" \
   "flax==0.10.2" "fsspec[gcs]>=2024.6.0" "imageio>=2.36.1" \
   "jax==0.5.3" "jaxtyping==0.2.36" "ml_collections==1.0.0" \
@@ -27,7 +29,7 @@ uv pip install \
   "treescope>=0.1.7" "transformers==4.53.2" "rich>=14.0.0" "polars>=1.30.0"
 
 echo "== torch cu128 (sm_120) =="
-install_torch() { uv pip install "torch==$1" --index-url https://download.pytorch.org/whl/cu128; }
+install_torch() { uvx_install "torch==$1" --index-url https://download.pytorch.org/whl/cu128; }
 smoke() {
   python - <<'PY'
 import torch
