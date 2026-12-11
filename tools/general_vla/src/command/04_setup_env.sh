@@ -8,7 +8,7 @@ LOG="log/04_setup_env_$(date +%Y%m%d_%H%M%S).log"
 exec > >(tee "$LOG") 2>&1
 
 export https_proxy=http://127.0.0.1:7890 http_proxy=http://127.0.0.1:7890
-export UV_HTTP_TIMEOUT=120
+export UV_HTTP_TIMEOUT=600
 OPENPI=third_party/openpi
 # 直连优先（实测更快），代理兜底
 uvx_install() { env -u https_proxy -u http_proxy uv pip install "$@" || uv pip install "$@"; }
@@ -19,6 +19,7 @@ source .venv/bin/activate
 echo "== install openpi (no deps) + explicit deps =="
 uvx_install -e "$OPENPI" --no-deps
 uvx_install \
+  "augmax>=0.3.4" \
   "dm-tree>=0.1.8" "einops>=0.8.0" "equinox>=0.11.8" "flatbuffers>=24.3.25" \
   "flax==0.10.2" "fsspec[gcs]>=2024.6.0" "imageio>=2.36.1" \
   "jax==0.5.3" "jaxtyping==0.2.36" "ml_collections==1.0.0" \
@@ -29,7 +30,7 @@ uvx_install \
   "treescope>=0.1.7" "transformers==4.53.2" "rich>=14.0.0" "polars>=1.30.0"
 
 echo "== torch cu128 (sm_120) =="
-install_torch() { uvx_install "torch==$1" --index-url https://download.pytorch.org/whl/cu128; }
+install_torch() { uv cache clean torch nvidia-cudnn-cu12 nvidia-cusolver-cu12 nvidia-curand-cu12 nvidia-cublas-cu12 nvidia-nccl-cu12 nvidia-cusparselt-cu12 nvidia-cufft-cu12 nvidia-cusparse-cu12 nvidia-nvshmem-cu12 triton 2>/dev/null || true; uv pip install "torch==$1" --index-url https://download.pytorch.org/whl/cu128; }
 smoke() {
   python - <<'PY'
 import torch
@@ -39,11 +40,12 @@ x = torch.randn(256, 256, device="cuda"); (x @ x).sum().item(); torch.cuda.synch
 print("torch", torch.__version__, "cap", cap, "smoke OK")
 PY
 }
-if install_torch 2.7.1+cu128 && smoke; then
-  echo "torch 2.7.1+cu128 OK"
+if smoke; then
+  echo "existing torch OK, skip install"
 else
-  echo "fallback torch 2.10.0+cu128 (system-verified version)"
-  install_torch 2.10.0+cu128 && smoke
+  echo "install torch 2.10.0+cu128 via proxy (direct pytorch.org 大文件频繁 TLS 断流)"
+  install_torch 2.10.0+cu128 || { echo "FATAL: torch install failed"; exit 1; }
+  smoke || { echo "FATAL: torch smoke failed"; exit 1; }
 fi
 
 echo "== transformers patches (break hardlinks) =="

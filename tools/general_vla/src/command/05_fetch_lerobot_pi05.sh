@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p log
+exec 9>log/.05_fetch.lock
+flock -n 9 || { echo "another 05 instance running, exit"; exit 1; }
 LOG="log/05_fetch_lerobot_pi05_$(date +%Y%m%d_%H%M%S).log"
 exec > >(tee "$LOG") 2>&1
 
@@ -41,19 +43,21 @@ else:
         start, end = ranges[i]
         part = f"{out}.part{i}"
         want = end - start + 1
+        if os.path.exists(part) and os.path.getsize(part) == want:
+            return i, want
         for attempt in range(30):
-            have = os.path.getsize(part) if os.path.exists(part) else 0
-            if have >= want: return i, want
-            r = subprocess.run(["curl", "-sfL", "--noproxy", "*",
-                                "-m", "3600", "--speed-limit", "10240", "--speed-time", "60",
-                                "-r", f"{start+have}-{end}", "-a", "-o", part, URL])
-            if r.returncode != 0:
-                r = subprocess.run(["curl", "-sfL", "-x", "http://127.0.0.1:7890",
-                                    "-m", "3600", "--speed-limit", "10240", "--speed-time", "60",
-                                    "-r", f"{start+have}-{end}", "-a", "-o", part, URL_PROXY])
-            if r.returncode != 0:
-                print(f"part{i} attempt{attempt} rc={r.returncode} have={have}/{want}, retry 10s", flush=True)
-                time.sleep(10)
+            # 整段重下（-o 截断式），不用 -a append：append+range+CDN 重定向组合曾致文件截断/错位
+            for cmd in (["curl", "-sfL", "--noproxy", "*", "-m", "3600",
+                         "--speed-limit", "10240", "--speed-time", "60",
+                         "-r", f"{start}-{end}", "-o", part, URL],
+                        ["curl", "-sfL", "-x", "http://127.0.0.1:7890", "-m", "3600",
+                         "--speed-limit", "10240", "--speed-time", "60",
+                         "-r", f"{start}-{end}", "-o", part, URL_PROXY]):
+                r = subprocess.run(cmd)
+                if r.returncode == 0 and os.path.exists(part) and os.path.getsize(part) == want:
+                    return i, want
+            print(f"part{i} attempt{attempt} failed (size={os.path.getsize(part) if os.path.exists(part) else 0}/{want}), retry 10s", flush=True)
+            time.sleep(10)
         raise RuntimeError(f"part{i} failed after 30 attempts")
     t0 = time.time()
     with cf.ThreadPoolExecutor(N) as ex:

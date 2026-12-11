@@ -5,6 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p log
+exec 9>log/.03_fetch.lock
+flock -n 9 || { echo "another 03 instance running, exit"; exit 1; }
 LOG="log/03_fetch_pi05_$(date +%Y%m%d_%H%M%S).log"
 exec > >(tee "$LOG") 2>&1
 

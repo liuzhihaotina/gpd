@@ -20,5 +20,11 @@
 ```bash
 bash src/command/01_env_check.sh      # 环境审计
 bash src/command/02_fetch_openpi.sh   # 拉官方 openpi 源码（pin commit + sha256）
-bash src/command/03_fetch_pi05.sh     # 下 pi05_droid / pi05_base 权重（断点续传+校验）
+bash src/command/04_setup_env.sh      # venv：torch cu128(sm_120) + jax CPU + transformers 补丁
+bash src/command/05_fetch_lerobot_pi05.sh   # 下 lerobot/pi05_droid fp32（8线程直连+sha256）
+bash src/command/06_convert_lerobot_to_openpi.sh  # 键集校验 → openpi bf16 格式
+bash src/command/07_bench_infer.sh    # Q3 基准：显存/延迟/10vs3步
+bash src/command/08_serve_policy.sh   # websocket 服务 :8000
 ```
+
+备用：`03_fetch_pi05.sh` 走 GCS 官方 JAX 参数（lerobot 键集不兼容时的退回路线，配官方 convert 脚本）。

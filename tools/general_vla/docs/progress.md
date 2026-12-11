@@ -1,0 +1,20 @@
+# 进展跟踪（general_vla）
+
+## 2026-12-11 立项日
+- 20:08 P0 环境审计过：5070 Ti 16.6GB / 驱动 595.112 / torch 2.10.0+cu128（系统 py3.10）sm_120 算子 OK / 磁盘 805G。
+- 20:10 P1 代码：官方 openpi vendored @215abfb（tarball sha256 20fc3775…）。发现 org 名是 Physical-Intelligence（带连字符），SLA fork serve_policy 旧版无 PyTorch 识别。
+- 20:12–20:51 权重通道探索：GCS 直连 26KB/s（弃）；代理 HF CDN 725KB/s 单连接；**hf-mirror 直连 ~2MB/s 单连接、8 线程聚合 ~8MB/s（选定）**。发现 lerobot/pi05_droid（HF 官方移植，fp32 15.4GiB，配置与 openpi pi05_droid 一致：chunk15/gemma2b+300m/10步/quantile）。
+- 21:0x 事故：pkill 只杀 bash 脚本名，python worker 孤儿继续写 → 新旧两组 worker 同写 part 文件致损坏（8GB→1.2GB）。教训：**杀后台脚本要按进程组/PID 全清（bash+python+curl），脚本加 flock 防重入**。
+- 21:5x 事故2：curl `-a` append + `-r` range + CDN 重定向组合下 part1/2 被截断/错位（根因未完全定位）。改**整段重下（-o 截断式）+ 尺寸校验**，保留已完成 6 段。
+- 22:27 **05 完成**：model.safetensors 16573760032B，sha256 684c8b20… 校验过。norm_stats 取 GCS 官方原件（4460B）。
+- 20:3x–22:2x 环境：torch 2.7.1+cu128 两次败于 cusolver 下载损坏（12-09 教训重演）→ 回退 2.10.0+cu128；uv 直下大 wheel 直连/代理均频繁 TLS unexpected-eof → **04b 逐 wheel curl 断点续传+尺寸校验+本地安装**（进行中）。venv py3.11 + openpi 依赖 100 包已装（漏 augmax 已补）；transformers 4.53.2 补丁已打（--remove-destination 防 uv 缓存污染）。
+- 待办：04b 完成 → 06 键集校验+bf16 转换 → 07 Q3 基准 → P3 动作对齐文档。
+
+## 通道速度备忘（本机实测）
+| 通道 | 速度 |
+|------|------|
+| hf-mirror 直连（CDN xet） | ~2MB/s 单连接，8 线程 ~8MB/s |
+| GCS 直连 | ~26KB/s（弃） |
+| 代理 7890 → HF CDN | ~725KB/s 单连接 |
+| 代理 7890 → PyPI/pytorch | ~200KB/s 单连接，uv 多连接可用但大 wheel 易断流 |
+| pytorch.org 直连 | ~1.2MB/s 但大文件频繁 TLS 断流 |
