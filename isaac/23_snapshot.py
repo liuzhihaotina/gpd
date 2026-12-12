@@ -42,6 +42,40 @@ from isaaclab_rl.rsl_rl.utils import (
 )
 
 
+def _lookat_quat(pos, target, up=(0.0, 0.0, 1.0)):
+    """经验标定：identity rot = 水平朝 +X、up +Z；构造 X=forward, Z=up 的旋转四元数。"""
+    import numpy as np
+    f = np.array(target, float) - np.array(pos, float)
+    f /= np.linalg.norm(f)
+    u = np.array(up, float)
+    y = np.cross(u, f)
+    y /= np.linalg.norm(y)
+    z = np.cross(f, y)
+    R = np.stack([f, y, z], axis=1)
+    tr = R[0, 0] + R[1, 1] + R[2, 2]
+    if tr > 0:
+        s = math.sqrt(tr + 1.0) * 2
+        w = 0.25 * s
+        x = (R[2, 1] - R[1, 2]) / s
+        yq = (R[0, 2] - R[2, 0]) / s
+        zq = (R[1, 0] - R[0, 1]) / s
+    else:
+        i = int(np.argmax([R[0, 0], R[1, 1], R[2, 2]]))
+        if i == 0:
+            s = math.sqrt(1.0 + R[0, 0] - R[1, 1] - R[2, 2]) * 2
+            w = (R[2, 1] - R[1, 2]) / s; x = 0.25 * s
+            yq = (R[0, 1] + R[1, 0]) / s; zq = (R[0, 2] + R[2, 0]) / s
+        elif i == 1:
+            s = math.sqrt(1.0 + R[1, 1] - R[0, 0] - R[2, 2]) * 2
+            w = (R[0, 2] - R[2, 0]) / s; x = (R[0, 1] + R[1, 0]) / s
+            yq = 0.25 * s; zq = (R[1, 2] + R[2, 1]) / s
+        else:
+            s = math.sqrt(1.0 + R[2, 2] - R[0, 0] - R[1, 1]) * 2
+            w = (R[1, 0] - R[0, 1]) / s; x = (R[0, 2] + R[2, 0]) / s
+            yq = (R[1, 2] + R[2, 1]) / s; zq = 0.25 * s
+    return (x, yq, zq, w)
+
+
 @configclass
 class SnapshotSceneCfg(ReachSceneCfg):
     cube: AssetBaseCfg = AssetBaseCfg(
@@ -55,8 +89,8 @@ class SnapshotSceneCfg(ReachSceneCfg):
     camera: CameraCfg = CameraCfg(
         prim_path="{ENV_REGEX_NS}/Camera",
         offset=CameraCfg.OffsetCfg(
-            pos=(0.45, 0.0, 1.6),
-            rot=(0.0, 0.0, 0.0, 1.0),
+            pos=(0.9, -0.9, 0.6),
+            rot=_lookat_quat((0.9, -0.9, 0.6), (0.25, 0.0, 0.25)),
             convention="world",
         ),
         spawn=sim_utils.PinholeCameraCfg(
