@@ -3,6 +3,7 @@
 本仓库是 **ArmPi Ultra 机械臂的 ROS 2 仿真专题工作区**，整理自幻尔（Hiwonder）官方教程资料《9. URDF 建模及仿真》，用于在本地做 URDF 建模、MoveIt2 运动规划、Ignition Gazebo 物理仿真。
 
 - 分支：`sim`（独立历史，与远程仓库 `main` 不共享提交，仅存放仿真资料）
+  - 注意：这是 orphan 分支，**不要**直接 merge 进 `main`（会把 main 的文件视为删除）；如需并入主仓，按目录拷贝或用 subtree。
 - 远程：`git@github.com:liuzhihaotina/gpd.git`
 - 运行环境：Ubuntu 22.04 + ROS 2 Humble + Ignition Gazebo 6（Fortress）
 
