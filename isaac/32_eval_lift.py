@@ -38,7 +38,8 @@ with launch_simulation(ReachEnvCfg().sim, args_cli):
     cfg.seed = 123
     env = ManagerBasedRLEnv(cfg)
     robot = env.scene["robot"]
-    ee_idx = robot.find_bodies("gripper_link")[0][0]
+    lo_idx = robot.find_bodies("l_out_link")[0][0]
+    ro_idx = robot.find_bodies("r_out_link")[0][0]
     rj_idx = robot.joint_names.index("r_joint")
 
     @configclass
@@ -79,8 +80,9 @@ with launch_simulation(ReachEnvCfg().sim, args_cli):
         for t in range(steps_per_ep):
             cz = cube_pos(env)[:, 2]
             rj = robot.data.joint_pos.torch[:, rj_idx]
-            d_ee = (cube_pos(env) - robot.data.body_pos_w.torch[:, ee_idx]).norm(dim=-1)
-            held = (cz > LIFT_GOAL) & (rj < -0.3) & (d_ee < 0.06)
+            tip = (robot.data.body_pos_w.torch[:, lo_idx] + robot.data.body_pos_w.torch[:, ro_idx]) * 0.5
+            d_ee = (cube_pos(env) - tip).norm(dim=-1)
+            held = (cz > LIFT_GOAL) & (rj < -0.3) & (d_ee < 0.04)
             err = (~held).float()  # 尾段非持握步比例；0=全程持握抬升
             err_buf.append(err)
             if t in (0, 30, 60, 120, 180, 239):

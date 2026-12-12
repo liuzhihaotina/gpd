@@ -64,19 +64,25 @@ def cube_pos(env):
     return env.scene["cube"].data.root_pos_w.torch
 
 
+def grasp_pos(env):
+    """抓取坐标系 = 两指尖中点（掌部 gripper_link 在其后 ~6-9cm，不能用作 EE）。"""
+    robot = env.scene["robot"]
+    lo = robot.find_bodies("l_out_link")[0][0]
+    ro = robot.find_bodies("r_out_link")[0][0]
+    return (robot.data.body_pos_w.torch[:, lo] + robot.data.body_pos_w.torch[:, ro]) * 0.5
+
+
 def ee_cube_dist_tanh(env, std: float):
     robot = env.scene["robot"]
-    ee = robot.find_bodies(EE_BODY)[0][0]
-    d = (robot.data.body_pos_w.torch[:, ee] - cube_pos(env)).norm(dim=-1)
+    d = (grasp_pos(env) - cube_pos(env)).norm(dim=-1)
     return 1.0 - torch.tanh(d / std)  # 近=1 远=0（曾误写 tanh(d/std) 导致反向 shaping）
 
 
 def _held_mask(env):
     robot = env.scene["robot"]
-    ee = robot.find_bodies(EE_BODY)[0][0]
     rj = robot.data.joint_pos.torch[:, robot.joint_names.index("r_joint")]
-    d = (cube_pos(env) - robot.data.body_pos_w.torch[:, ee]).norm(dim=-1)
-    return (rj < -0.3) & (d < 0.06)
+    d = (cube_pos(env) - grasp_pos(env)).norm(dim=-1)
+    return (rj < -0.3) & (d < 0.035)
 
 
 def cube_height_tanh(env, std: float):
@@ -96,8 +102,7 @@ def lift_success(env):
 
 def cube_rel_ee_obs(env):
     robot = env.scene["robot"]
-    ee = robot.find_bodies(EE_BODY)[0][0]
-    return cube_pos(env) - robot.data.body_pos_w.torch[:, ee]
+    return cube_pos(env) - grasp_pos(env)
 
 
 def cube_height_obs(env):
