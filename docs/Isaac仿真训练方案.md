@@ -462,7 +462,7 @@ Docker 解决依赖可复现，**不解决老驱动、无 RT 核心、ARM 差异
 | 11 | DDS 串域 | Isaac 用 domain 42 + relay |
 | 12 | host network 无隔离 | 自管端口/域，不改 bridge |
 | 13 | 镜像 15GB+ 拉取慢 | 配 docker daemon 代理 / 离线 save |
-| 14 | GUI 容器官方不推荐 | 用 livestream / viser |
+| 14 | GUI 容器官方不推荐（显示器已接 NVIDIA DP，硬件障碍已除） | 训练 headless + viser；GUI 按需起，先宿主验证 glxinfo renderer=NVIDIA |
 | 15 | 并发写同一文件 | 按目录分区写入 |
 
 ---
@@ -472,7 +472,12 @@ Docker 解决依赖可复现，**不解决老驱动、无 RT 核心、ARM 差异
 1. ~~pi05_droid 是否可停~~ → **已停**，显存空闲 15.1GB，4096 环境无障碍。
 2. ~~humble_gpd 启动参数~~ → 已拿到 `docs/assets/humble-gpd.sh`（host network + ipc host + privileged + /dev 挂载 + 代理 + SOFTGL=1）。
 3. ~~真机 ROS_DOMAIN_ID~~ → **100**（`ws/scripts/real_grasp.zsh:158`、`docs/真机/实际步骤.md`）。Isaac 用 **42**，不冲突。旧 `start_d435i.sh` 里的 0 是历史遗留。
-4. ~~是否需要 GUI~~ → **不装 GUI 容器**。宿主 X 跑在 Intel iGPU（容器 llvmpipe 软渲染），Isaac Sim GUI 需 NVIDIA Vulkan 真实渲染，官方也不推荐容器 GUI。全程 headless + `--viz viser`（浏览器）；真需 GUI 时宿主机 Workstation 安装 + ToDesk。**只拉 `isaac-lab:3.0.0-kitless` 一个镜像即可**，compose 中 `sim`(gui) service 可删。
+4. ~~是否需要 GUI~~ → **可选，障碍已消除**（2026-12-12 二次修正：显示器已改接 NVIDIA GPU 的 DP 口）。实测 DRM：`card2`（RTX 5070 Ti，0x10de:2c05）`DP-4 connected`，Intel iGPU（card1）所有输出 disconnected。`humble-gpd.sh` 里“X 跑在 Intel iGPU / llvmpipe”注释是换线前的旧信息，`SOFTGL=1` 可关。容器 GUI（X11 + NVIDIA Vulkan）现在可行，但官方仍不推荐容器 GUI；**训练仍全程 headless + `--viz viser`**，GUI 只在阶段 0 调资产/增益时按需起。默认只拉 `isaac-lab:3.0.0-kitless`；需要 GUI 时再加 `isaac-sim:6.2.0`（UID 1234 + ACL）。
+   宿主机验证 X 确实跑在 NVIDIA 上（容器内因 X cookie 查不了，需在宿主执行）：
+   ```bash
+   glxinfo -B | grep -E "OpenGL renderer|OpenGL vendor"   # 应显示 NVIDIA，而非 llvmpipe
+   xrandr --listproviders                                  # 应有 NVIDIA provider
+   ```
 
 查 DDS 域的方法（备忘）：
 
