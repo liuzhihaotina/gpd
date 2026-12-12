@@ -158,6 +158,17 @@ A 不是阶段先后，是并行的两类活；依赖只有数据流。B 成立�
 
 云卡约束（实测）：seetacloud 5090 32GB 驱动 580.105 → ✅ kitless Newton 状态 RL（≥580.65）；⚠️ 渲染：5090 有 RT 核心硬件够，卡在驱动（Isaac Sim 6.2 需≥595.58；OVRTX@580 未验证，**先冒烟测相机任务出图**）；A100/A800 无 RT 核心 → 只状态 RL。AutoDL 驱动是宿主机的，容器内改不了，不行换实例。多卡只在同一多卡实例内用 train_multigpu。
 
+### 7.4 云冒烟实测结果（2026-12-12，已完成）
+
+**结论：B 架构成立——仿真可全上云。** 5090 + 驱动 580.105 上 kitless Newton + Newton Warp 渲染器（相机任务）headless 跑通，EXIT=0。
+
+- 环境：AutoDL 实例无 docker → uv 直装（Python 3.12）；IsaacLab release/3.0.0 shallow clone + `uv sync --frozen`，全部在 `/root/autodl-tmp/isaac_smoke/`（venv 8.1G，磁盘余 11G）。
+- 网络坑：AutoDL 直连 GitHub 超时、学术加速已停用、download.pytorch.org 仅 800KB/s → **SSH 反向隧道借本机 mihomo 代理**（`ssh -R 17890:127.0.0.1:7890`），实测 ~10MB/s。
+- 状态冒烟：`isaaclab zero_agent --task Isaac-Cartpole --num_envs 16 --max_steps 50 --viz none presets=newton_mjwarp` ✅
+- 相机冒烟：`--task Isaac-Cartpole-Camera --num_envs 4 --max_steps 30 --viz none presets=newton_mjwarp,newton_renderer` ✅ EXIT=0，观测 (4,6,96,96) 相机张量正常步进。
+- 注意：`--headless` 不是 zero_agent 参数，用 `--viz none`；默认 viz 会拉 OpenGL 查看器在无头环境报 pyglet 错。
+- 含义：渲染不依赖 Isaac Sim GUI/595 驱动（Newton Warp 渲染器走 CUDA）；**数据工厂/视觉蒸馏/评估都可上云**，本机只剩真机接口+编排。Isaac Sim GUI 仍不建议在云上跑。
+
 ### 7.3 与 general_vla 的闭环
 
 ```
