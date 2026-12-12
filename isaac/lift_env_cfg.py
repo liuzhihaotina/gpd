@@ -68,16 +68,30 @@ def ee_cube_dist_tanh(env, std: float):
     robot = env.scene["robot"]
     ee = robot.find_bodies(EE_BODY)[0][0]
     d = (robot.data.body_pos_w.torch[:, ee] - cube_pos(env)).norm(dim=-1)
-    return torch.tanh(d / std)
+    return 1.0 - torch.tanh(d / std)  # 近=1 远=0（曾误写 tanh(d/std) 导致反向 shaping）
+
+
+def _held_mask(env):
+    robot = env.scene["robot"]
+    ee = robot.find_bodies(EE_BODY)[0][0]
+    rj = robot.data.joint_pos.torch[:, robot.joint_names.index("r_joint")]
+    d = (cube_pos(env) - robot.data.body_pos_w.torch[:, ee]).norm(dim=-1)
+    return (rj < -0.3) & (d < 0.06)
 
 
 def cube_height_tanh(env, std: float):
     h = cube_pos(env)[:, 2] - CUBE_HALF
-    return torch.tanh(h.clamp(min=0.0) / std)
+    closed = _held_mask(env)
+    return torch.tanh(h.clamp(min=0.0) / std) * closed  # 只有夹持时才给抬升分，防拍飞
+
+
+def grasp_milestone(env):
+    h = cube_pos(env)[:, 2] - CUBE_HALF
+    return ((h > 0.02) & _held_mask(env)).float()
 
 
 def lift_success(env):
-    return (cube_pos(env)[:, 2] > LIFT_GOAL).float()
+    return ((cube_pos(env)[:, 2] > LIFT_GOAL) & _held_mask(env)).float()
 
 
 def cube_rel_ee_obs(env):
@@ -136,6 +150,7 @@ class LiftObservationsCfg:
 @configclass
 class LiftRewardsCfg:
     approach = RewardTermCfg(func=ee_cube_dist_tanh, weight=1.0, params={"std": 0.05})
+    grasp = RewardTermCfg(func=grasp_milestone, weight=2.0)
     lift = RewardTermCfg(func=cube_height_tanh, weight=2.0, params={"std": 0.05})
     success = RewardTermCfg(func=lift_success, weight=5.0)
     action_rate = RewardTermCfg(func=mdp.action_rate_l2, weight=-0.005)
