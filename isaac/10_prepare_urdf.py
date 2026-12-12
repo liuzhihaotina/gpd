@@ -19,6 +19,7 @@ import json
 import struct
 import subprocess
 import sys
+import argparse
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -33,6 +34,8 @@ HEAVY_TRI_LIMIT = 5000          # 碰撞网格三角面阈值
 JOINT_DEFAULTS = {
     "joint1": (3.0, 4.0), "joint2": (3.0, 4.0), "joint3": (2.0, 4.0),
     "joint4": (1.5, 4.0), "joint5": (1.0, 4.0), "r_joint": (1.0, 4.0),
+    "l_joint": (1.0, 4.0), "l_in_joint": (1.0, 4.0), "l_out_joint": (1.0, 4.0),
+    "r_in_joint": (1.0, 4.0), "r_out_joint": (1.0, 4.0),
 }
 DYNAMICS = {"damping": "0.05", "friction": "0.02"}
 
@@ -78,6 +81,10 @@ def package_to_local(url: str) -> Path:
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--strip-mimic", action="store_true",
+                    help="训练版简化：去掉 mimic 改独立驱动（默认保留 mimic）")
+    args = ap.parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     raw = subprocess.run(["xacro", str(XACRO)], capture_output=True, text=True, check=True).stdout
     root = ET.fromstring(raw)
@@ -86,6 +93,14 @@ def main():
 
     for link in root.findall("link"):
         name = link.get("name")
+        # 零质量 body 会让 Newton/MJWarp 除零爆炸（2026-12-12 实测）：补小惯量
+        if link.find("inertial") is None:
+            inert = ET.SubElement(link, "inertial")
+            ET.SubElement(inert, "origin", xyz="0 0 0", rpy="0 0 0")
+            ET.SubElement(inert, "mass", value="0.001")
+            ET.SubElement(inert, "inertia", ixx="1e-6", ixy="0", ixz="0",
+                          iyy="1e-6", iyz="0", izz="1e-6")
+            report.setdefault("inertial_added", []).append(name)
         for tag in ("visual", "collision"):
             for elem in link.findall(tag):
                 geom = elem.find("geometry")
@@ -117,6 +132,11 @@ def main():
 
     for joint in root.findall("joint"):
         jname = joint.get("name")
+        # 训练版可选：去掉 mimic（部署时用软件耦合映射回真机）
+        if args.strip_mimic:
+            for mim in joint.findall("mimic"):
+                joint.remove(mim)
+                report.setdefault("mimic_removed", []).append(jname)
         if jname in JOINT_DEFAULTS:
             effort, vel = JOINT_DEFAULTS[jname]
             lim = joint.find("limit")

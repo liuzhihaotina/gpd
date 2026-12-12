@@ -13,7 +13,7 @@
 4. 本机 Docker 容器方案（§4）**降级为可选Fallback**（云实例停机时的本地备份/HIL 场景），非主路径。
 5. **分四阶段推进**：资产转换 → Reach → Lift → Place/视觉蒸馏。不要一上来做视觉抓取。
 6. 迁移单元 = **git 仓库 + 云上环境路径/重建脚本 + runs/数据**；云环境在数据盘停实例不丢。
-7. 云存储是多会话共享：动云磁盘前必读 `/home/dir/log/cloud-10423-cleanup-20261212.md`（sim 会话登记见其 §九）。
+7. 云存储是多会话共享：动云磁盘前必读 `/home/dir/log/cloud-registry.md`（sim 资产见其 §3.3）。
 
 ---
 
@@ -523,7 +523,7 @@ ROS_DOMAIN_ID=100 ros2 topic list                              # ③ 实测对�
 
 ### 15.1 实例与环境
 
-- 实例：`ssh -p 10423 root@connect.bjb2.seetacloud.com`（5090 32GB，驱动 580.105.08）；与 general_vla/SLA 会话**共享**，动磁盘前读 `/home/dir/log/cloud-10423-cleanup-20261212.md`（sim 登记在 §九）。
+- 实例：`ssh -p 10423 root@connect.bjb2.seetacloud.com`（5090 32GB，驱动 580.105.08）；与 general_vla/SLA 会话**共享**，动磁盘前读 `/home/dir/log/cloud-registry.md`（sim 资产见其 §3.3）。
 - 环境：`/root/autodl-tmp/isaac_smoke/IsaacLab`（release/3.0.0 shallow + `uv sync --frozen`，venv 8.1G，Python 3.12）。**已装好保留，勿重复下载**；停实例不丢（数据盘）。
 - 复用：`export PATH=/root/autodl-tmp/bin:$PATH; cd /root/autodl-tmp/isaac_smoke/IsaacLab; uv run --frozen isaaclab ...`
 - AutoDL 无 docker；无头用 `--viz none`（无 --headless 参数）。
@@ -557,3 +557,27 @@ export https_proxy=http://127.0.0.1:17890 http_proxy=http://127.0.0.1:17890
 | | 代理中继（mihomo 隧道） |
 
 本机**不装 Isaac Lab**；现有容器不动。唯一本机装 Lab 的理由：HIL 实时对照（后期可选）。
+
+---
+
+## 16. 阶段 0 实测记录（2026-12-12，已通过）
+
+**结果：VERIFY_PASS**（200 步零动作，关节漂移 2e-5 rad，底座漂移 0，无 NaN）。证据：云 `isaac_smoke/verify_final.log`。
+
+链路：本机 `10_prepare_urdf.py` → clean URDF → 云 `11b_convert_flat.py`（平铺 USD）→ 云 `12_verify_asset.py`（manager-based 最小环境）。
+
+### 踩坑与定论（重要，后续任务配置必须遵守）
+
+1. **零质量 body 爆炸**：`end_effector_link` 无 inertial → 补小惯量（1e-3 kg / 1e-6）。清洗脚本已自动补。
+2. **显式 PD 稳定性（真正主因）**：指节惯量 ~1e-9 kg·m²，k=100 时稳定步长需微秒级；**必须给 actuator 加 armature=0.05**（舵机转子惯量，URDF 未写）。不加则任何增益都爆炸/NaN。此前误归因于 mimic，实为 armature。
+3. **驱动类型匹配**：转换用 `target_type=position` + 增益，环境用 `ImplicitActuatorCfg`；`none`（力控）配位置驱动环境会失控。
+4. **分层 USD（interface+payloads+variants）在 Isaac Lab 3.0 Newton ArticulationView 下报 no articulations**；用 `run_asset_transformer=False` 平铺输出（`usd_flat/`）。分层版保留作 GUI 编辑。
+5. **mimic**：训练版默认 `--strip-mimic` 去掉（独立驱动+同目标软件耦合）；爆炸主因是 armature 而非 mimic，mimic 保留版待后续复测。
+6. **无头参数**：`--viz none` / `--visualizer none`（无 --headless）；3.0 启动用 `add_launcher_args + launch_simulation` 上下文（AppLauncher 已废弃）。
+7. **观测容器**：observations 必须是“组的容器类”（ObservationsCfg.policy=ObsCfg），不能直接把 group 当 observations；`concatenate_terms` 放 `__post_init__`。
+8. 站立验证初始 z=0.05（base 碰撞盒半高 0.04，避免埋地）。
+
+### 产物位置
+
+- 本机：`sim/isaac/assets/urdf/armpi_ultra_clean.urdf`（+report.json）、`isaac/10/11/11b/12` 脚本
+- 云：`/root/autodl-tmp/isaac_smoke/assets/usd_flat/armpi_ultra_clean/armpi_ultra_clean.usda`（训练用资产）

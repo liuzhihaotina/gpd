@@ -129,9 +129,74 @@
         1.0,
         4.0
       ]
+    },
+    {
+      "joint": "l_joint",
+      "old": [
+        "1000",
+        "10"
+      ],
+      "new": [
+        1.0,
+        4.0
+      ]
+    },
+    {
+      "joint": "l_in_joint",
+      "old": [
+        "1000",
+        "10"
+      ],
+      "new": [
+        1.0,
+        4.0
+      ]
+    },
+    {
+      "joint": "l_out_joint",
+      "old": [
+        "1000",
+        "10"
+      ],
+      "new": [
+        1.0,
+        4.0
+      ]
+    },
+    {
+      "joint": "r_in_joint",
+      "old": [
+        "1000",
+        "10"
+      ],
+      "new": [
+        1.0,
+        4.0
+      ]
+    },
+    {
+      "joint": "r_out_joint",
+      "old": [
+        "1000",
+        "10"
+      ],
+      "new": [
+        1.0,
+        4.0
+      ]
     }
   ],
   "links": 15,
   "joints": 14,
+  "inertial_added": [
+    "end_effector_link"
+  ],
+  "mimic_removed": [
+    "l_joint",
+    "l_in_joint",
+    "l_out_joint",
+    "r_in_joint",
+    "r_out_joint"
+  ],
   "out": "/home/dir/sim/isaac/assets/urdf/armpi_ultra_clean.urdf"
 }

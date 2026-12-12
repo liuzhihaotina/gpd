@@ -200,7 +200,13 @@
     <child link="gripper_link" />
     <axis xyz="0 0 0" />
   </joint>
-  <link name="end_effector_link" />
+  <link name="end_effector_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <mass value="0.001" />
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6" />
+    </inertial>
+  </link>
   <joint name="end_effector_joint" type="fixed">
     <origin rpy="0 0 0" xyz="0 0 0.08" />
     <parent link="link5" />
@@ -291,8 +297,8 @@
     <parent link="gripper_link" />
     <child link="l_link" />
     <axis xyz="0.99997 0.0055811 -0.0058397" />
-    <limit effort="1000" lower="-1.57" upper="1.57" velocity="10" />
-    <mimic joint="r_joint" multiplier="-1" offset="0" />
+    <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <dynamics damping="0.05" friction="0.02" />
   </joint>
   <link name="l_in_link">
     <inertial>
@@ -321,8 +327,8 @@
     <parent link="gripper_link" />
     <child link="l_in_link" />
     <axis xyz="0.99996 0.0046983 -0.0070439" />
-    <limit effort="1000" lower="-1.57" upper="1.57" velocity="10" />
-    <mimic joint="r_joint" multiplier="-1" offset="0" />
+    <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <dynamics damping="0.05" friction="0.02" />
   </joint>
   <link name="l_out_link">
     <inertial>
@@ -351,8 +357,8 @@
     <parent link="l_in_link" />
     <child link="l_out_link" />
     <axis xyz="0.99996 0.0046983 -0.0070439" />
-    <limit effort="1000" lower="-1.57" upper="1.57" velocity="10" />
-    <mimic joint="r_joint" multiplier="1" offset="0" />
+    <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <dynamics damping="0.05" friction="0.02" />
   </joint>
   <link name="r_in_link">
     <inertial>
@@ -381,8 +387,8 @@
     <parent link="gripper_link" />
     <child link="r_in_link" />
     <axis xyz="-0.99996 0.0046987 0.0070436" />
-    <limit effort="1000" lower="-1.57" upper="1.57" velocity="10" />
-    <mimic joint="r_joint" multiplier="-1" offset="0" />
+    <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <dynamics damping="0.05" friction="0.02" />
   </joint>
   <link name="r_out_link">
     <inertial>
@@ -411,7 +417,7 @@
     <parent link="r_in_link" />
     <child link="r_out_link" />
     <axis xyz="-0.99996 0.0046987 0.0070436" />
-    <limit effort="1000" lower="-1.57" upper="1.57" velocity="10" />
-    <mimic joint="r_joint" multiplier="1" offset="0" />
+    <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <dynamics damping="0.05" friction="0.02" />
   </joint>
 </robot>
