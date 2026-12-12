@@ -21,7 +21,7 @@ from isaaclab.utils import configclass
 import isaaclab.envs.mdp as mdp
 from isaaclab.envs.mdp.actions.joint_actions import JointPositionAction
 from isaaclab.envs.mdp.actions.actions_cfg import JointPositionActionCfg
-from isaaclab_newton.physics import NewtonCfg
+from isaaclab_newton.physics import NewtonCfg, MJWarpSolverCfg
 
 from reach_env_cfg import ReachSceneCfg, EE_BODY, ARM_JOINTS
 
@@ -69,7 +69,9 @@ def grasp_pos(env):
     robot = env.scene["robot"]
     lo = robot.find_bodies("l_out_link")[0][0]
     ro = robot.find_bodies("r_out_link")[0][0]
-    return (robot.data.body_pos_w.torch[:, lo] + robot.data.body_pos_w.torch[:, ro]) * 0.5
+    mid = (robot.data.body_pos_w.torch[:, lo] + robot.data.body_pos_w.torch[:, ro]) * 0.5
+    # l_out/r_out 原点非指尖：接触点沿指向前伸 ~2.5cm（抓取时腕朝下≈世界-z）
+    return mid - torch.tensor([0.0, 0.0, 0.025], device=mid.device)
 
 
 def ee_cube_dist_tanh(env, std: float):
@@ -144,6 +146,7 @@ class LiftSceneCfg(ReachSceneCfg):
 
     def __post_init__(self):
         self.robot.init_state.pos = (0.0, 0.0, 0.04)
+        self.robot.init_state.joint_pos = dict(zip(ARM_JOINTS, [0.0, -0.3938, 1.3826, 1.6382, 0.0]))
 
 
 @configclass
@@ -196,7 +199,7 @@ class LiftEventsCfg:
     reset_cube = EventTermCfg(
         func=mdp.reset_root_state_uniform, mode="reset",
         params={"asset_cfg": SceneEntityCfg("cube"),
-                "pose_range": {"x": (0.10, 0.20), "y": (-0.06, 0.06), "z": (CUBE_HALF, CUBE_HALF)},
+                "pose_range": {"x": (-0.05, 0.05), "y": (-0.06, 0.06), "z": (0.0, 0.0)},  # 相对初始位的偏移！
                 "velocity_range": {}})
 
 
@@ -213,4 +216,4 @@ class LiftEnvCfg(ManagerBasedRLEnvCfg):
         self.decimation = 4
         self.episode_length_s = 10.0
         self.sim.dt = 1.0 / 120.0
-        self.sim.physics = NewtonCfg()
+        self.sim.physics = NewtonCfg(solver_cfg=MJWarpSolverCfg(nconmax=64, njmax=600))
