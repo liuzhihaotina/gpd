@@ -467,12 +467,20 @@ Docker 解决依赖可复现，**不解决老驱动、无 RT 核心、ARM 差异
 
 ---
 
-## 13. 待确认事项
+## 13. 待确认事项（2026-12-12 更新：已全部确认）
 
-1. `pi05_droid` 推理服务（占 7.4GB 显存）**是否可以停掉**？
-2. 现有 `humble_gpd` 的 `docker run` 完整参数（`/home/lenovo/bin/humble-gpd.sh`），便于后续纳入 compose。
-3. 真机 `ROS_DOMAIN_ID` 是否为 0？
-4. 是否需要 GUI（决定要不要拉 Isaac Sim 镜像 + 配显示器/livestream）。
+1. ~~pi05_droid 是否可停~~ → **已停**，显存空闲 15.1GB，4096 环境无障碍。
+2. ~~humble_gpd 启动参数~~ → 已拿到 `docs/assets/humble-gpd.sh`（host network + ipc host + privileged + /dev 挂载 + 代理 + SOFTGL=1）。
+3. ~~真机 ROS_DOMAIN_ID~~ → **100**（`ws/scripts/real_grasp.zsh:158`、`docs/真机/实际步骤.md`）。Isaac 用 **42**，不冲突。旧 `start_d435i.sh` 里的 0 是历史遗留。
+4. ~~是否需要 GUI~~ → **不装 GUI 容器**。宿主 X 跑在 Intel iGPU（容器 llvmpipe 软渲染），Isaac Sim GUI 需 NVIDIA Vulkan 真实渲染，官方也不推荐容器 GUI。全程 headless + `--viz viser`（浏览器）；真需 GUI 时宿主机 Workstation 安装 + ToDesk。**只拉 `isaac-lab:3.0.0-kitless` 一个镜像即可**，compose 中 `sim`(gui) service 可删。
+
+查 DDS 域的方法（备忘）：
+
+```bash
+grep -rn "ROS_DOMAIN_ID" ~/ws/scripts ~/ws/docs/真机/          # ① 查脚本
+tr '\0' '\n' < /proc/<节点pid>/environ | grep ROS_DOMAIN_ID    # ② 查进程实际环境（最准）
+ROS_DOMAIN_ID=100 ros2 topic list                              # ③ 实测对比
+```
 
 ---
 
