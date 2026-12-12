@@ -64,14 +64,15 @@ def lookat_quat(pos, target, up=(0.0, 0.0, 1.0)):
 
 
 # D435i RGB 848x480, hFOV≈69.4° -> focal≈15.1mm (aperture 20.955)
-EXT_POS = (0.28, -0.34, 0.13)
-EXT_TGT = (0.06, -0.02, 0.10)
+EXT_POS = (0.55, -0.15, 0.16)
+EXT_TGT = (0.05, 0.0, 0.12)
 # 真机 HOME（舵机值变化参考 + armpi_droid_mapping）：ID2 500 ID3 109 ID4 830 ID5 594 ID6 500
 D = 0.24 * 3.141592653589793 / 180.0
 HOME_JOINTS = {"joint1": 0.0, "joint2": -(500 - 594) * D, "joint3": -(830 - 500) * D,
                "joint4": -(500 - 109) * D, "joint5": 0.0,
-               "r_joint": 0.5, "l_joint": -0.5, "l_in_joint": -0.5,
-               "l_out_joint": 0.5, "r_in_joint": -0.5, "r_out_joint": 0.5}
+               # 开爪 HOME（ID1≈300）：FK 指距扫描定标符号，r=+0.2 → 指距≈60mm
+               "r_joint": 0.2, "l_joint": -0.2, "l_in_joint": 0.2,
+               "l_out_joint": -0.2, "r_in_joint": -0.2, "r_out_joint": 0.2}
 
 
 @configclass
@@ -123,6 +124,26 @@ class ReplicaSceneCfg(ReachSceneCfg):
         width=848, height=480, data_types=["rgb"],
         renderer_cfg=NewtonWarpRendererCfg(), update_period=0.0,
     )
+    third_cam: CameraCfg = CameraCfg(
+        prim_path="/World/ThirdCam",
+        offset=CameraCfg.OffsetCfg(pos=(0.6, -0.6, 0.5),
+                                   rot=lookat_quat((0.6, -0.6, 0.5), (0.1, 0.0, 0.15)),
+                                   convention="world"),
+        spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, focus_distance=400.0,
+                                        horizontal_aperture=20.955, clipping_range=(0.05, 20.0)),
+        width=640, height=480, data_types=["rgb"],
+        renderer_cfg=NewtonWarpRendererCfg(), update_period=0.0,
+    )
+    wrist_cam: CameraCfg = CameraCfg(
+        prim_path="{ENV_REGEX_NS}/Robot/Geometry/base_link/link1/link2/link3/link4/camera_connet_link/WristCam",
+        offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 0.04),
+                                   rot=lookat_quat((0.0, 0.0, 0.04), (0.12, 0.0, -0.10)),
+                                   convention="world"),
+        spawn=sim_utils.PinholeCameraCfg(focal_length=15.1, focus_distance=400.0,
+                                        horizontal_aperture=20.955, clipping_range=(0.02, 10.0)),
+        width=640, height=400, data_types=["rgb"],
+        renderer_cfg=NewtonWarpRendererCfg(), update_period=0.0,
+    )
 
 
 @configclass
@@ -136,7 +157,19 @@ with launch_simulation(ReplicaEnvCfg().sim, args_cli):
     cfg.scene.robot.spawn.usd_path = args_cli.usd
     env = ManagerBasedRLEnv(cfg)
     cam = env.scene["ext_cam"]
+    cam3 = env.scene["third_cam"]
+    camw = env.scene["wrist_cam"]
     from PIL import Image
+
+    def save_all(i):
+        if not args_cli.frames_dir:
+            return
+        for name, c in (("ext", cam), ("third", cam3), ("wrist", camw)):
+            d = os.path.join(args_cli.frames_dir, name)
+            os.makedirs(d, exist_ok=True)
+            fr = c.data.output["rgb"][0, ..., :3].cpu().numpy().astype("uint8")
+            Image.fromarray(fr).save(os.path.join(d, f"f{i:03d}.png"))
+
     env.reset()
     if args_cli.checkpoint:
         from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg, RslRlMLPModelCfg, RslRlVecEnvWrapper
@@ -162,18 +195,16 @@ with launch_simulation(ReplicaEnvCfg().sim, args_cli):
         for i in range(args_cli.steps):
             obs, _, _, _ = wrapped.step(policy(obs).detach())
             cam.update(env.sim.cfg.dt)
-            if args_cli.frames_dir:
-                os.makedirs(args_cli.frames_dir, exist_ok=True)
-                fr = cam.data.output["rgb"][0, ..., :3].cpu().numpy().astype("uint8")
-                Image.fromarray(fr).save(os.path.join(args_cli.frames_dir, f"f{i:03d}.png"))
+            cam3.update(env.sim.cfg.dt)
+            camw.update(env.sim.cfg.dt)
+            save_all(i)
     else:
         for i in range(args_cli.steps):
             env.step(torch.zeros(1, env.action_manager.total_action_dim, device=env.device))
             cam.update(env.sim.cfg.dt)
-            if args_cli.frames_dir:
-                os.makedirs(args_cli.frames_dir, exist_ok=True)
-                fr = cam.data.output["rgb"][0, ..., :3].cpu().numpy().astype("uint8")
-                Image.fromarray(fr).save(os.path.join(args_cli.frames_dir, f"f{i:03d}.png"))
+            cam3.update(env.sim.cfg.dt)
+            camw.update(env.sim.cfg.dt)
+            save_all(i)
     rgb = cam.data.output["rgb"][0, ..., :3].cpu().numpy().astype("uint8")
     from PIL import Image
     Image.fromarray(rgb).save(args_cli.out)
