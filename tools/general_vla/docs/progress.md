@@ -32,3 +32,10 @@
 | **tuna PyPI 镜像直连** | **~1.5MB/s 单连接，nvidia wheel 全套首选** |
 | **aliyun pytorch-wheels 镜像** | **有 cu128 本地版 torch wheel，直连快** |
 | pythonhosted 直连 | ~9KB/s（限速，弃） |
+
+## 2026-12-12 回执处理
+- 留言板新址 https://tina.tailc338e7.ts.net:8443（Tailscale 域名+TLS；Windows 换网段致昨日 LAN IP 不可达）。访问需 --noproxy '*'（shell 全局代理 env）。
+- Windows 回执（v22）：方案确认；P2 判据 ≤14GB/≤400ms → 我们 6.97GiB/83ms 大幅过，直进 P3；10→3 步掉 MAE 则保 10 步（我们已默认保 10）；断网停臂 P4 硬前置。
+- Hailo VLM 调研回执：官方预编译 HEF 成立（Qwen2-VL-2B 7.13tok/s 等），REST 只支持 LLM、单模型独占、DRAM 档位限制；低频语义层定位与立项一致。转录 docs/research/hailo_vlm_windows_2026-12-11.md。板卡实测归端侧。
+- ours20a 更正：Windows 称只在云端——本地副本实在（11-30，params 6G，norm_stats sha256 abf2c399…），git 1973cc2 本地 JAX 教师 878 帧评测为证。核实文档 docs/plan/ours20a_本地副本核实.md。P3 对照全本地。
+- 230 回帖 v23 写入成功（X-Base-Version:22 冲突保护，原文保留）：P2 结果+ours20a 更正+Hailo 确认+P3 进展。
