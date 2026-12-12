@@ -72,12 +72,16 @@ def main():
             rec = {"eid": eid, "obj": obj, "mae_gen": float(np.abs(a_gen - demo).mean())}
             if not args.generic_only and name:
                 a_cor = infer(f"grasp the {name}")
-                a_par = infer(f"pick up the {name} from the table")
+                paras = [infer(t.format(o=name)) for t in (
+                    "grasp the {o}", "pick up the {o}", "grab the {o}", "take the {o}",
+                    "lift the {o}", "grasp the {o} on the table", "pick up the {o} from the table")]
                 rec["mae_cor"] = float(np.abs(a_cor - demo).mean())
-                rec["para_stab"] = float(np.abs(a_par - a_gen).mean())
+                rec["para_stab"] = float(np.abs(paras[1] - a_gen).mean())
+                rec["para7_std"] = float(np.mean(np.std(np.stack(paras), axis=0)))
                 if wrong:
                     a_wr = infer(f"grasp the {wrong}")
                     rec["ground"] = float(np.abs(a_cor - a_wr).mean())
+                    rec["mae_wrong"] = float(np.abs(a_wr - demo).mean())
             rows.append(rec)
         print(f"{eid} done ({len(rows)} frames)", flush=True)
 
@@ -88,9 +92,11 @@ def main():
         cor = [r for r in rows if "mae_cor" in r]
         print(f"correct-object MAE: {np.mean([r['mae_cor'] for r in cor]):.1f} pulse (n={len(cor)})")
         print(f"paraphrase stability |a_para-a_gen|: {np.mean([r['para_stab'] for r in cor]):.1f} pulse")
+        print(f"7-phrasing action std: {np.mean([r['para7_std'] for r in cor]):.1f} pulse")
         gr = [r["ground"] for r in rows if "ground" in r]
         if gr:
             print(f"object grounding |a_correct-a_wrong|: {np.mean(gr):.1f} pulse (≈0=语言被忽略)")
+            print(f"wrong-object MAE: {np.mean([r['mae_wrong'] for r in rows if 'mae_wrong' in r]):.1f} pulse（判据：错误≈退化）")
     out = Path(args.ckpt) / "eval_lang.json"
     json.dump({"ckpt": args.ckpt, "frames": n, "rows": rows}, open(out, "w"), indent=1)
     print("saved:", out)
