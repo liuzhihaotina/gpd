@@ -91,6 +91,13 @@ def cube_height_tanh(env, std: float):
     return torch.tanh(h.clamp(min=0.0) / std) * closed  # 只有夹持时才给抬升分，防拍飞
 
 
+def grasp_close(env):
+    """在方块处闭爪即给分（桥接 approach→close→lift 的长链探索）。"""
+    rj = env.scene["robot"].data.joint_pos.torch[:, env.scene["robot"].joint_names.index("r_joint")]
+    d = (cube_pos(env) - grasp_pos(env)).norm(dim=-1)
+    return ((rj < -0.3) & (d < 0.035)).float()
+
+
 def grasp_milestone(env):
     h = cube_pos(env)[:, 2] - CUBE_HALF
     return ((h > 0.02) & _held_mask(env)).float()
@@ -155,6 +162,7 @@ class LiftObservationsCfg:
 @configclass
 class LiftRewardsCfg:
     approach = RewardTermCfg(func=ee_cube_dist_tanh, weight=1.0, params={"std": 0.05})
+    close_at_cube = RewardTermCfg(func=grasp_close, weight=1.5)
     grasp = RewardTermCfg(func=grasp_milestone, weight=2.0)
     lift = RewardTermCfg(func=cube_height_tanh, weight=2.0, params={"std": 0.05})
     success = RewardTermCfg(func=lift_success, weight=5.0)
