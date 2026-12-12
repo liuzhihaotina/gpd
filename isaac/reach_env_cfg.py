@@ -21,6 +21,7 @@ from isaaclab.managers import (
 )
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.utils import configclass
+from isaaclab.utils.math import combine_frame_transforms
 import isaaclab.envs.mdp as mdp
 from isaaclab_newton.physics import NewtonCfg
 
@@ -31,11 +32,12 @@ GRIP_JOINTS = ["l_joint", "l_in_joint", "l_out_joint", "r_joint", "r_in_joint", 
 
 
 def ee_pos_command_error_obs(env, command_name: str = "ee_pose"):
-    """EE 位置减目标位置（env 局部系：body_pos_w 需减 env_origins）。"""
+    """EE-目标误差：命令在 root 系，需经 root 位姿转世界系（与奖励函数同口径）。"""
     robot = env.scene["robot"]
     ee_idx = robot.find_bodies(EE_BODY)[0][0]
     cmd = env.command_manager.get_command(command_name)[:, :3]
-    return robot.data.body_pos_w.torch[:, ee_idx] - env.scene.env_origins - cmd
+    des_w, _ = combine_frame_transforms(robot.data.root_pos_w.torch, robot.data.root_quat_w.torch, cmd)
+    return robot.data.body_pos_w.torch[:, ee_idx] - des_w
 
 
 def command_pos_obs(env, command_name: str = "ee_pose"):

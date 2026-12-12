@@ -31,11 +31,14 @@ from isaaclab.envs import ManagerBasedRLEnv
 from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg, RslRlMLPModelCfg, RslRlVecEnvWrapper
 from isaaclab_rl.rsl_rl.utils import check_rsl_rl_version, create_rsl_rl_runner, handle_deprecated_rsl_rl_cfg
 from isaaclab.utils import configclass
+from isaaclab.utils.math import combine_frame_transforms
 
 with launch_simulation(ReachEnvCfg().sim, args_cli):
     cfg = ReachEnvCfg()
     cfg.scene.num_envs = args_cli.num_envs
     cfg.seed = 123
+    # 评估：每集单一目标（不重采样），避免尾段撞上跳变瞬态
+    cfg.commands.ee_pose.resampling_time_range = (1000.0, 1000.0)
     env = ManagerBasedRLEnv(cfg)
     robot = env.scene["robot"]
     ee_idx = robot.find_bodies(EE_BODY)[0][0]
@@ -72,22 +75,26 @@ with launch_simulation(ReachEnvCfg().sim, args_cli):
     tail = 30
     succ, errs = [], []
     obs, _ = venv.reset()
+    act = torch.zeros(env.num_envs, env.action_manager.total_action_dim, device=env.device)
     for ep in range(args_cli.episodes):
         err_buf = []
         for t in range(steps_per_ep):
+            cmd = env.command_manager.get_command("ee_pose")[:, :3]
+            des_w, _ = combine_frame_transforms(robot.data.root_pos_w.torch, robot.data.root_quat_w.torch, cmd)
+            err = (robot.data.body_pos_w.torch[:, ee_idx] - des_w).norm(dim=-1)
+            err_buf.append(err)
+            if t in (0, 30, 60, 120, 180, 239):
+                jp = robot.data.joint_pos.torch
+                print(f"t={t} err_mean={err.mean().item():.4f} act_absmean={act.abs().mean().item():.4f} "
+                      f"joint_absmean={jp.abs().mean().item():.4f}")
             with torch.no_grad():
                 act = policy(obs)
             obs, rew, done, info = venv.step(act)
-            cmd = env.command_manager.get_command("ee_pose")[:, :3]
-            err = (robot.data.body_pos_w.torch[:, ee_idx] - env.scene.env_origins - cmd).norm(dim=-1)
-            err_buf.append(err)
             if done.any():
-                # 记录终止集的成功（用缓冲尾段）
                 d = done.bool()
-                if len(err_buf) >= tail:
-                    m = torch.stack(err_buf[-tail:]).mean(0)
-                    succ.append((m[d] < args_cli.success_thresh).float().mean().item() if d.any() else None)
-                errs.append(err[d].mean().item() if d.any() else None)
+                m = torch.stack(err_buf[-tail:]).mean(0)
+                succ.append((m[d] < args_cli.success_thresh).float().mean().item())
+                errs.append(m[d].mean().item())
                 err_buf = []
         if err_buf:
             m = torch.stack(err_buf[-tail:]).mean(0)
