@@ -28,8 +28,16 @@ def main():
                  duration=int(1000 / args.fps), loop=0)
     print("GIF:", out, len(imgs), "frames")
     if shutil.which("ffmpeg"):
+        ff = "ffmpeg"
+    else:
+        try:
+            import imageio_ffmpeg
+            ff = imageio_ffmpeg.get_ffmpeg_exe()
+        except ImportError:
+            ff = None
+    if ff:
         mp4 = out.with_suffix(".mp4")
-        subprocess.run(["ffmpeg", "-y", "-framerate", str(args.fps),
+        subprocess.run([ff, "-y", "-framerate", str(args.fps),
                         "-pattern_type", "glob", "-i", str(Path(args.frames) / "f*.png"),
                         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(mp4)],
                        capture_output=True)
