@@ -581,3 +581,27 @@ export https_proxy=http://127.0.0.1:17890 http_proxy=http://127.0.0.1:17890
 
 - 本机：`sim/isaac/assets/urdf/armpi_ultra_clean.urdf`（+report.json）、`isaac/10/11/11b/12` 脚本
 - 云：`/root/autodl-tmp/isaac_smoke/assets/usd_flat/armpi_ultra_clean/armpi_ultra_clean.usda`（训练用资产）
+
+---
+
+## 17. 阶段 1 Reach 结果（2026-12-12，已通过）
+
+**评估：success_rate=99.64%（1024 env × 3 集，判据尾段 30 步平均误差 < 2cm），mean_tail_err=0.8mm。**
+
+- 训练：4096 env × 1500 iter，**502s（8.4 分钟）**，显存 1.4GB；最终训练 position_error ~0.005–0.009 m。
+- 定版 checkpoint：云 `runs/reach/20261212_182800_n4096_seed42/model_1499.pt`（第三轮，修正观测后）。
+- 评估脚本：`isaac/22_eval_reach.py`（单目标/step 前测误差/尾段判据）。
+
+### 本轮修掉的三个测量/坐标坑（重要）
+
+1. **env_origins**：多 env 下 body_pos_w 是世界系，须减 env_origins 才到 env 局部系。
+2. **命令在 root 系**：UniformPoseCommand 的位置相对资产 root（base z=0.05），须 `combine_frame_transforms(root_pos_w, root_quat_w, cmd)` 转世界系（与奖励函数同口径）；漏掉则恒偏 5cm。
+3. **auto-reset 污染**：终止步 env 自动重置，step 后测到的是重置态；评估须 step 前测误差、尾段缓冲不含重置步。
+
+前两轮 checkpoint 因观测带坐标偏差被弃用（保留在 runs/ 作对照）；第三轮为定版。
+
+### 下一步候选
+
+- 阶段 2 Lift（加物体/接触/夹爪动作）；
+- C 评估场扩展：把真机训的 v2/SLA checkpoint 包进同一 eval  harness 做回归；
+- 导出 ONNX（runner.export_policy_to_onnx）供部署链路预演。
