@@ -92,10 +92,22 @@ def cube_height_tanh(env, std: float):
 
 
 def grasp_close(env):
-    """在方块处闭爪即给分（桥接 approach→close→lift 的长链探索）。"""
-    rj = env.scene["robot"].data.joint_pos.torch[:, env.scene["robot"].joint_names.index("r_joint")]
-    d = (cube_pos(env) - grasp_pos(env)).norm(dim=-1)
-    return ((rj < -0.3) & (d < 0.035)).float()
+    """在方块处闭爪即给分；指尖必须低于方块顶（防"闭爪压顶"局部最优）。"""
+    robot = env.scene["robot"]
+    rj = robot.data.joint_pos.torch[:, robot.joint_names.index("r_joint")]
+    gp = grasp_pos(env)
+    d = (cube_pos(env) - gp).norm(dim=-1)
+    return ((rj < -0.3) & (d < 0.035) & (gp[:, 2] < 2 * CUBE_HALF - 0.002)).float()
+
+
+def straddle(env):
+    """开爪下降到跨住方块（指尖低于方块顶、水平对准）——桥接 approach→close。"""
+    robot = env.scene["robot"]
+    rj = robot.data.joint_pos.torch[:, robot.joint_names.index("r_joint")]
+    gp = grasp_pos(env)
+    cp = cube_pos(env)
+    dh = (cp[:, :2] - gp[:, :2]).norm(dim=-1)
+    return ((rj > 0.2) & (gp[:, 2] < 2 * CUBE_HALF - 0.005) & (dh < 0.03)).float()
 
 
 def grasp_milestone(env):
@@ -162,6 +174,7 @@ class LiftObservationsCfg:
 @configclass
 class LiftRewardsCfg:
     approach = RewardTermCfg(func=ee_cube_dist_tanh, weight=1.0, params={"std": 0.05})
+    straddle = RewardTermCfg(func=straddle, weight=1.5)
     close_at_cube = RewardTermCfg(func=grasp_close, weight=1.5)
     grasp = RewardTermCfg(func=grasp_milestone, weight=2.0)
     lift = RewardTermCfg(func=cube_height_tanh, weight=2.0, params={"std": 0.05})
