@@ -19,6 +19,7 @@ parser.add_argument("--frames", type=int, default=90)
 parser.add_argument("--outdir", default="/root/autodl-tmp/isaac/frames_reach")
 parser.add_argument("--num_envs", type=int, default=4)
 parser.add_argument("--no-textures", action="store_true")
+parser.add_argument("--std-type", default="scalar", choices=["scalar", "log"])
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 
@@ -102,7 +103,7 @@ with launch_simulation(VideoEnvCfg().sim, args_cli):
         num_steps_per_env = 24
         experiment_name = "armpi_video"
         actor = RslRlMLPModelCfg(hidden_dims=[256, 128, 64], activation="elu",
-                                 distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=0.5))
+                                 distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=0.5, std_type=args_cli.std_type))
         critic = RslRlMLPModelCfg(hidden_dims=[256, 128, 64], activation="elu")
         algorithm = RslRlPpoAlgorithmCfg(num_learning_epochs=5, num_mini_batches=4,
                                          learning_rate=1e-3, schedule="adaptive", gamma=0.99,
