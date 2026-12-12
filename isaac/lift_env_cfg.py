@@ -1,0 +1,175 @@
+"""ArmPi Ultra Lift 任务配置（阶段 2）：抓 30mm 方块并抬到 >10cm。
+
+夹爪：耦合动作项（1 维 → 6 关节按 mimic 符号同步），open=+0.8 / close=-0.8
+（2026-12-12 探针实测：+0.8 指尖距 5.15cm，-0.8 3.17cm，0 位 1cm）。
+桌面 = z0 地面；机器人 base init z=0.04；方块 30mm/30g，摩擦 0.9。
+"""
+import torch
+
+import isaaclab.sim as sim_utils
+from isaaclab.assets import RigidObjectCfg
+from isaaclab.envs import ManagerBasedRLEnvCfg
+from isaaclab.managers import (
+    EventTermCfg,
+    ObservationGroupCfg,
+    ObservationTermCfg,
+    RewardTermCfg,
+    SceneEntityCfg,
+    TerminationTermCfg,
+)
+from isaaclab.utils import configclass
+import isaaclab.envs.mdp as mdp
+from isaaclab.envs.mdp.actions.joint_actions import JointPositionAction
+from isaaclab.envs.mdp.actions.actions_cfg import JointPositionActionCfg
+from isaaclab_newton.physics import NewtonCfg
+
+from reach_env_cfg import ReachSceneCfg, EE_BODY, ARM_JOINTS
+
+GRIP_SIGNS = {"r_joint": 1.0, "l_joint": -1.0, "l_in_joint": -1.0,
+              "l_out_joint": 1.0, "r_in_joint": -1.0, "r_out_joint": 1.0}
+CUBE_HALF = 0.015
+LIFT_GOAL = 0.10
+
+
+class CoupledGripperAction(JointPositionAction):
+    """1 维开合命令 → 6 个夹爪关节按符号同步的位置目标。"""
+
+    cfg: "CoupledGripperActionCfg"
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        names = [self._asset.joint_names[i] for i in self._joint_ids]
+        self._signs = torch.tensor([cfg.signs[n] for n in names], device=self.device)
+
+    @property
+    def action_dim(self) -> int:
+        return 1
+
+    def process_actions(self, actions: torch.Tensor):
+        self._raw_actions = actions
+        a = actions[:, :1].clamp(-1.0, 1.0)
+        r = self.cfg.open_pos + (self.cfg.close_pos - self.cfg.open_pos) * (a + 1.0) * 0.5
+        self._processed_actions = r * self._signs
+
+
+@configclass
+class CoupledGripperActionCfg(JointPositionActionCfg):
+    class_type: type = CoupledGripperAction
+    open_pos: float = 0.8
+    close_pos: float = -0.8
+    signs: dict = GRIP_SIGNS
+
+
+def cube_pos(env):
+    return env.scene["cube"].data.root_pos_w.torch
+
+
+def ee_cube_dist_tanh(env, std: float):
+    robot = env.scene["robot"]
+    ee = robot.find_bodies(EE_BODY)[0][0]
+    d = (robot.data.body_pos_w.torch[:, ee] - cube_pos(env)).norm(dim=-1)
+    return torch.tanh(d / std)
+
+
+def cube_height_tanh(env, std: float):
+    h = cube_pos(env)[:, 2] - CUBE_HALF
+    return torch.tanh(h.clamp(min=0.0) / std)
+
+
+def lift_success(env):
+    return (cube_pos(env)[:, 2] > LIFT_GOAL).float()
+
+
+def cube_rel_ee_obs(env):
+    robot = env.scene["robot"]
+    ee = robot.find_bodies(EE_BODY)[0][0]
+    return cube_pos(env) - robot.data.body_pos_w.torch[:, ee]
+
+
+def cube_height_obs(env):
+    return (cube_pos(env)[:, 2] - CUBE_HALF).unsqueeze(-1)
+
+
+@configclass
+class LiftSceneCfg(ReachSceneCfg):
+    cube: RigidObjectCfg = RigidObjectCfg(
+        prim_path="{ENV_REGEX_NS}/Cube",
+        spawn=sim_utils.CuboidCfg(
+            size=(0.03, 0.03, 0.03),
+            rigid_props=sim_utils.RigidBodyPropertiesCfg(),
+            mass_props=sim_utils.MassPropertiesCfg(mass=0.03),
+            collision_props=sim_utils.CollisionPropertiesCfg(),
+            physics_material=sim_utils.RigidBodyMaterialCfg(static_friction=0.9, dynamic_friction=0.9),
+        ),
+        init_state=RigidObjectCfg.InitialStateCfg(pos=(0.15, 0.0, CUBE_HALF)),
+    )
+
+    def __post_init__(self):
+        self.robot.init_state.pos = (0.0, 0.0, 0.04)
+
+
+@configclass
+class LiftActionsCfg:
+    arm = mdp.RelativeJointPositionActionCfg(
+        asset_name="robot", joint_names=ARM_JOINTS, scale=0.05, use_zero_offset=True)
+    gripper = CoupledGripperActionCfg(
+        asset_name="robot", joint_names=list(GRIP_SIGNS.keys()), scale=1.0, use_default_offset=False)
+
+
+@configclass
+class LiftObsPolicyCfg(ObservationGroupCfg):
+    joint_pos = ObservationTermCfg(func=mdp.joint_pos_rel)
+    joint_vel = ObservationTermCfg(func=mdp.joint_vel_rel)
+    actions = ObservationTermCfg(func=mdp.last_action)
+    cube_rel_ee = ObservationTermCfg(func=cube_rel_ee_obs)
+    cube_height = ObservationTermCfg(func=cube_height_obs)
+
+    def __post_init__(self):
+        self.concatenate_terms = True
+
+
+@configclass
+class LiftObservationsCfg:
+    policy: LiftObsPolicyCfg = LiftObsPolicyCfg()
+
+
+@configclass
+class LiftRewardsCfg:
+    approach = RewardTermCfg(func=ee_cube_dist_tanh, weight=1.0, params={"std": 0.05})
+    lift = RewardTermCfg(func=cube_height_tanh, weight=2.0, params={"std": 0.05})
+    success = RewardTermCfg(func=lift_success, weight=5.0)
+    action_rate = RewardTermCfg(func=mdp.action_rate_l2, weight=-0.005)
+
+
+@configclass
+class LiftTerminationsCfg:
+    time_out = TerminationTermCfg(func=mdp.time_out, time_out=True)
+
+
+@configclass
+class LiftEventsCfg:
+    reset_joints = EventTermCfg(
+        func=mdp.reset_joints_by_offset, mode="reset",
+        params={"asset_cfg": SceneEntityCfg("robot"),
+                "position_range": (-0.05, 0.05), "velocity_range": (0.0, 0.0)})
+    reset_cube = EventTermCfg(
+        func=mdp.reset_root_state_uniform, mode="reset",
+        params={"asset_cfg": SceneEntityCfg("cube"),
+                "pose_range": {"x": (0.10, 0.20), "y": (-0.06, 0.06), "z": (CUBE_HALF, CUBE_HALF)},
+                "velocity_range": {}})
+
+
+@configclass
+class LiftEnvCfg(ManagerBasedRLEnvCfg):
+    scene: LiftSceneCfg = LiftSceneCfg(num_envs=4096, env_spacing=0.6, replicate_physics=True)
+    actions: LiftActionsCfg = LiftActionsCfg()
+    observations: LiftObservationsCfg = LiftObservationsCfg()
+    rewards: LiftRewardsCfg = LiftRewardsCfg()
+    terminations: LiftTerminationsCfg = LiftTerminationsCfg()
+    events: LiftEventsCfg = LiftEventsCfg()
+
+    def __post_init__(self):
+        self.decimation = 4
+        self.episode_length_s = 10.0
+        self.sim.dt = 1.0 / 120.0
+        self.sim.physics = NewtonCfg()
