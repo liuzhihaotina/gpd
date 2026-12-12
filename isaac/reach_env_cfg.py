@@ -31,11 +31,11 @@ GRIP_JOINTS = ["l_joint", "l_in_joint", "l_out_joint", "r_joint", "r_in_joint", 
 
 
 def ee_pos_command_error_obs(env, command_name: str = "ee_pose"):
-    """EE 位置减目标位置（base 系近似：世界系差，固定底座下等价）。"""
+    """EE 位置减目标位置（env 局部系：body_pos_w 需减 env_origins）。"""
     robot = env.scene["robot"]
     ee_idx = robot.find_bodies(EE_BODY)[0][0]
     cmd = env.command_manager.get_command(command_name)[:, :3]
-    return robot.data.body_pos_w.torch[:, ee_idx] - cmd
+    return robot.data.body_pos_w.torch[:, ee_idx] - env.scene.env_origins - cmd
 
 
 def command_pos_obs(env, command_name: str = "ee_pose"):
