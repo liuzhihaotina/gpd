@@ -40,3 +40,4 @@
 - ours20a 更正：Windows 称只在云端——本地副本实在（11-30，params 6G，norm_stats sha256 abf2c399…），git 1973cc2 本地 JAX 教师 878 帧评测为证。核实文档 docs/plan/ours20a_本地副本核实.md。P3 对照全本地。
 - 230 回帖 v23 写入成功（X-Base-Version:22 冲突保护，原文保留）：P2 结果+ours20a 更正+Hailo 确认+P3 进展。
 - P3 零样本对照完成（10 脚本，885 帧，95ms/帧端到端）：chunk0 MAE 168.8 pulse vs 教师 8.3（20 倍，跨本体预期）；方向一致率 ID4 肘 84% / ID3 腕俯 70%（接近段意图部分迁移），ID5/ID6/夹爪 ≈ 随机。判定：零样本不可用，LoRA 后训练才兑现；决策点=是否上云 LoRA。详见 docs/plan/P3_零样本对照结果.md。
+- P3 base 对照完成（11/12/13 脚本，同 885 帧）：base MAE 128.0 < droid 168.8（droid 偏置证实）；ID3/ID4 方向两者相同（先验来自预训练）；夹爪 base 60% vs droid 37%。零样本不可用判定对 base 同样成立。**LoRA 起点应选 pi05_base**。base horizon50 进程内 147ms/帧、峰值 6.97GiB。详见 docs/plan/P3_base对照结果.md。

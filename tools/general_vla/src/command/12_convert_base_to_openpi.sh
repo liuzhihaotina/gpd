@@ -28,8 +28,7 @@ del meta_model
 
 with safetensors.safe_open(os.path.join(src, "model.safetensors"), framework="pt") as f:
     lerobot = {k: tuple(f.get_slice(k).get_shape()) for k in f.keys()}
-stripped = {k[len("model."):]: v for k, v in lerobot.items() if k.startswith("model.")}
-assert len(stripped) == len(lerobot), "key without model. prefix"
+stripped = {(k[len("model."):] if k.startswith("model.") else k): v for k, v in lerobot.items()}  # base 镜像无前缀，droid 镜像有
 missing = sorted(set(expected) - set(stripped))
 extra = sorted(set(stripped) - set(expected))
 mismatch = {k: (expected[k], stripped[k]) for k in set(expected) & set(stripped) if expected[k] != stripped[k]}
@@ -42,15 +41,21 @@ if mismatch or extra: sys.exit("FATAL: incompatible")
 sd = {}
 with safetensors.safe_open(os.path.join(src, "model.safetensors"), framework="pt") as f:
     for k in f.keys():
-        sd[k[len("model."):]] = f.get_tensor(k).to(torch.bfloat16)
+        sd[(k[len("model."):] if k.startswith("model.") else k)] = f.get_tensor(k).to(torch.bfloat16)
 model = PI0Pytorch(config=mcfg)
 ma, ua = model.load_state_dict(sd, strict=False)
 print("missing_after:", list(ma), "unexpected_after:", list(ua))
 if ua: sys.exit("FATAL: unexpected keys")
 params = dict(model.named_parameters())
 for k in ma:
+    if k.endswith("embed_tokens.weight") and any(p.endswith("lm_head.weight") for p in params):
+        continue  # tied pair, restore below
     if not (k.endswith("lm_head.weight") and any(p.endswith("embed_tokens.weight") for p in params)):
         sys.exit(f"FATAL: non-tied missing {k}")
+# restore tied embeddings (base mirror saved via save_model, dropped the tied duplicate)
+model.paligemma_with_expert.paligemma.tie_weights()
+missing2 = [k for k in expected if k not in model.state_dict()]
+if missing2: sys.exit(f"FATAL: still missing after tie_weights: {missing2}")
 del sd
 os.makedirs(dst, exist_ok=True)
 safetensors.torch.save_model(model, os.path.join(dst, "model.safetensors"))
