@@ -8,12 +8,12 @@
 ## 0. 结论（先看这段）
 
 1. **主力用 Isaac Lab 3.0，不是 Isaac Sim GUI。** Isaac Sim 只做 USD 资产编辑和相机渲染。
-2. **物理后端默认 Newton（MJWarp）**，不需要安装 Isaac Sim 就能训练，最适合 16GB 显卡。
-3. **新建独立 Docker 容器跑训练**，与现有 `humble_gpd` 容器**共用同一条挂载**：
-   宿主 `/home/lenovo/work` → 容器 `/home/dir`。
-4. **训练阶段不做容器间通信**，只共享挂载卷；在线联调才用 host network + ROS 2 DDS，且必须独立 `ROS_DOMAIN_ID`。
+2. **物理后端默认 Newton（MJWarp）**，不需要安装 Isaac Sim 就能训练。
+3. **架构终版（2026-12-12 晚冒烟实测后）：仿真全上云**（seetacloud 5090 32GB，kitless Newton + Warp 相机渲染 headless 已验证 EXIT=0）。**本机不装 Isaac Lab**，只留：真机接口、URDF 预处理（ROS xacro）、编排/数据枢纽、代理中继。详见 §15。
+4. 本机 Docker 容器方案（§4）**降级为可选Fallback**（云实例停机时的本地备份/HIL 场景），非主路径。
 5. **分四阶段推进**：资产转换 → Reach → Lift → Place/视觉蒸馏。不要一上来做视觉抓取。
-6. 迁移单元 = **compose/启动脚本 + 镜像 tag + git 仓库 + runs/cache 数据**，不是“容器”本身。
+6. 迁移单元 = **git 仓库 + 云上环境路径/重建脚本 + runs/数据**；云环境在数据盘停实例不丢。
+7. 云存储是多会话共享：动云磁盘前必读 `/home/dir/log/cloud-10423-cleanup-20261212.md`（sim 会话登记见其 §九）。
 
 ---
 
@@ -94,7 +94,9 @@
 
 ---
 
-## 4. 容器与挂载方案
+## 4. 容器与挂载方案（可选 Fallback，主路径见 §15 云）
+
+> 2026-12-12 晚更新：冒烟实测证明仿真可全上云，本节本地容器方案不再是主路径，仅云实例停机/硬件在环时启用。挂载规则（宿主 `/home/lenovo/work` → 容器 `/home/dir`）对任何新容器仍适用。
 
 ### 4.1 挂载规则（硬边界）
 
@@ -504,14 +506,54 @@ ROS_DOMAIN_ID=100 ros2 topic list                              # ③ 实测对�
 
 ---
 
-## 14. 下一步
+## 14. 下一步（2026-12-12 晚更新）
 
-确认后在 `/home/dir/sim/` 下生成：
+主路径已切云（§15）。阶段 0 顺序：
 
-- `docker/compose.yaml` + `20_isaac_train.sh` + `21_isaac_gui.sh`
-- `isaac/10_prepare_urdf.py`（xacro 展开、路径改写、碰撞简化、参数修正）
-- `isaac/11_convert_usd.sh`
-- `isaac/12_train_reach.sh` / `13_play.sh`
-- Reach 任务 manager-based 配置骨架（5 关节 + 简化夹爪）
+1. **本机**（ROS 容器）：`isaac/10_prepare_urdf.py` —— xacro 展开、路径改写、碰撞简化、参数修正 → `isaac/assets/urdf/armpi_ultra_clean.urdf`
+2. 传云（scp/rsync，小文件）→ **云**：`isaac/11_convert_usd.sh`（convert_urdf.py，kitless importers）
+3. 云上空场景站立验证 + 夹爪 pulse↔开口标定（真机测点在本机）
+4. Reach 任务骨架 → 云上训练/评估
 
-**建议从 URDF 清洗脚本（阶段 0）开始。**
+本地 docker/compose（§4）暂缓，除非云停机或 HIL 需求。
+
+---
+
+## 15. 云仿真主机（2026-12-12 实测，主路径）
+
+### 15.1 实例与环境
+
+- 实例：`ssh -p 10423 root@connect.bjb2.seetacloud.com`（5090 32GB，驱动 580.105.08）；与 general_vla/SLA 会话**共享**，动磁盘前读 `/home/dir/log/cloud-10423-cleanup-20261212.md`（sim 登记在 §九）。
+- 环境：`/root/autodl-tmp/isaac_smoke/IsaacLab`（release/3.0.0 shallow + `uv sync --frozen`，venv 8.1G，Python 3.12）。**已装好保留，勿重复下载**；停实例不丢（数据盘）。
+- 复用：`export PATH=/root/autodl-tmp/bin:$PATH; cd /root/autodl-tmp/isaac_smoke/IsaacLab; uv run --frozen isaaclab ...`
+- AutoDL 无 docker；无头用 `--viz none`（无 --headless 参数）。
+
+### 15.2 网络（下载必走隧道）
+
+云直连 GitHub 超时、学术加速已停用、pytorch.org 仅 800KB/s。方法：
+
+```bash
+# 230 上开隧道（借本机 mihomo）
+ssh -p 10423 -R 17890:127.0.0.1:7890 -N root@connect.bjb2.seetacloud.com &
+# 云上
+export https_proxy=http://127.0.0.1:17890 http_proxy=http://127.0.0.1:17890
+```
+
+实测 ~10MB/s。磁盘约定：一切临时/产物在数据盘，系统盘余 ~5G 勿写。
+
+### 15.3 冒烟结论（证据：云上 smoke_state4.log / smoke_camera3.log）
+
+- 状态：`zero_agent --task Isaac-Cartpole --num_envs 16 --max_steps 50 --viz none presets=newton_mjwarp` ✅
+- 相机：`zero_agent --task Isaac-Cartpole-Camera --num_envs 4 --max_steps 30 --viz none presets=newton_mjwarp,newton_renderer` ✅ EXIT=0，观测 (4,6,96,96)。
+- **驱动 580 不阻碍 Newton Warp 渲染**（走 CUDA，不依赖 Isaac Sim GUI/595）→ 数据工厂/视觉蒸馏/评估均可上云。
+
+### 15.4 分工终版
+
+| 云 5090 | 本机 230 |
+|---|---|
+| 仿真+训练+渲染的一切（RL/数据工厂/蒸馏/评估场） | 真机接口（USB 设备，不可替代） |
+| 环境在数据盘，按需开机（计时成本） | URDF 预处理（xacro 需 ROS，现有容器） |
+| | 编排/数据枢纽（git/脚本/to_lerobot/传输） |
+| | 代理中继（mihomo 隧道） |
+
+本机**不装 Isaac Lab**；现有容器不动。唯一本机装 Lab 的理由：HIL 实时对照（后期可选）。
