@@ -251,7 +251,7 @@ def reset_grasp_start(env, env_ids, asset_cfg: SceneEntityCfg, cube_cfg: SceneEn
     robot.write_joint_state_to_sim_index(position=q, velocity=torch.zeros_like(q), joint_ids=list(range(robot.num_joints)), env_ids=ids)
     gp = grasp_pos(env)[ids]
     cube = env.scene[cube_cfg.name]
-    cp = gp + torch.tensor([0.0, 0.0, 0.03], device=env.device)
+    cp = gp + torch.tensor([0.0, 0.0, 0.005], device=env.device)  # 块心对准垫中心，+3cm 会落在爪外
     cube.write_root_state_to_sim(torch.cat([cp,
                                             torch.tensor([1.0, 0, 0, 0], device=env.device).expand(len(ids), 4),
                                             torch.zeros(len(ids), 6, device=env.device)], 1), env_ids=ids)
