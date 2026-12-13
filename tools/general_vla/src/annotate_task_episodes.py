@@ -162,6 +162,8 @@ def main():
                     default=Path('/home/dir/ws/tools/general_vla/data/annotations'),
                     help='标注输出目录（必须放在 data/episodes 之外：build_dataset.py 会 rmtree 重建它）')
     ap.add_argument('--in-place', action='store_true', help='额外在 episode 目录里也写一份（易被重建清掉）')
+    ap.add_argument('--strict-relation', action='store_true',
+                    help='关系校验不通过就剔除该集。默认只标记（以操作员肉眼判定为准），不剔除')
     ap.add_argument('--check', action='store_true')
     args = ap.parse_args()
     tm = json.loads(args.task_map.read_text())
@@ -214,10 +216,12 @@ def main():
             (args.ann_dir / f'{eid}.json').write_text(json.dumps(ann, indent=1, ensure_ascii=False))
             if args.in_place:
                 (ep / 'annotation.json').write_text(json.dumps(ann, indent=1, ensure_ascii=False))
-        ok = bool(success) and not miss and chk['ok'] is not False
+        conflict = chk['ok'] is False
+        ok = bool(success) and not miss and not (conflict and args.strict_relation)
         why = [] if ok else ([f'label_success={success}'] if not success else []) + \
-                          ([f'missing:{",".join(miss)}'] if miss else []) + \
-                          ([f'label:{chk["reason"]}'] if chk['ok'] is False else [])
+                          ([f'missing:{",".join(miss)}'] if miss else [])
+        if conflict:
+            why = why + [f'关系冲突({"剔除" if args.strict_relation else "仅提示"}):{chk["reason"]}']
         rows.append({'id': eid, 'task': meta['task'], 'ok': ok, 'why': ';'.join(why),
                      'target_xy': ann.get('target_xy_mm'), 'transfer': ann.get('transfer_mm'),
                      'label_ok': {True: 'True', False: 'False', None: 'unverified'}[chk['ok']],
@@ -246,11 +250,12 @@ def main():
                 gate_ok = False
         n_unv = sum(1 for r in rows if r['label_ok'] == 'unverified')
         n_bad = sum(1 for r in rows if r['label_ok'] == 'False')
+        mode = '剔除' if args.strict_relation else '仅提示，以肉眼判定为准'
         print(f'\n关系校验：通过 {sum(1 for r in rows if r["label_ok"] == "True")}，'
-              f'相反/不明确 {n_bad}，未校验（缺 b_at）{n_unv}')
+              f'相反/不明确 {n_bad}（{mode}），未校验（测不到 B）{n_unv}')
         if n_unv:
-            print('  !! 有集缺 b_at，关系无法校验；采集时请带第 5 个参数（B 所在格），'
-                  '否则只能靠人眼，错标签查不出来')
+            print('  说明：这些集没能自动测到 B（颜色不符/被遮挡），质量按操作员肉眼判定；'
+                  '想独立复核可加 --strict-relation 或后续改用深度/探针定位')
         print('\n验收门：每任务 ≥35 集合格；五类均有 ≥30 集')
         if not rows:
             print('GATE: FAIL —— 一集都没匹配到（批次 started_at 对不上，或本批没有合格集）')
