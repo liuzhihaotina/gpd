@@ -53,9 +53,7 @@ print('batch meta:', mapf)
 PY
 
 echo "== 任务 $TASK：A=$A B=$B 目标 $N 集"
-echo "   提示：T1/T2/T4 每集要把 A 放到 B 附近/容器/顶面；T3 不闭爪直接推；T5 由人手静止持物"
-echo "   HOME 后按回车采集；单集内用 z/x 微调、c 闭爪、o 张爪、l 抬起、y/n 判定"
-echo "   本任务动作要点：$HINT"
+echo "   提示：单集内 z/x/y 是毫米微调，3=/4= 是舵机绝对值，c 闭爪 l 抬起 o 张爪 y/n 判定"
 python3 "$GV/src/print_task_card.py" "$TASK" "$A" "$B"
 read -r -p "准备好按回车开始（q 退出）> " go
 [ "${go:-}" = "q" ] && exit 0

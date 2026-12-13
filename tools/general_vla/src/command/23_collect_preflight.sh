@@ -41,13 +41,13 @@ fi
 
 ctr() {  # ctr '<shell command>'  —— 在容器里跑，带 ROS 环境
   timeout 60 sshpass -e ssh -o BatchMode=yes "$PI_USER@$PI_HOST" \
-    "docker exec -u ubuntu -w /home/ubuntu $CONTAINER /bin/zsh -lc 'export ROS_DOMAIN_ID=100; \
-     source /opt/ros/humble/setup.zsh >/dev/null 2>&1; source /home/ubuntu/ros2_ws/install/setup.zsh >/dev/null 2>&1; $1'"
+    "docker exec -u ubuntu -w /home/ubuntu $CONTAINER /bin/zsh -lc 'export ROS_DOMAIN_ID=100 need_compile=False CAMERA_TYPE=aurora CHASSIS_TYPE=None; \
+     source /opt/ros/humble/setup.zsh >/dev/null 2>&1; source /home/ubuntu/ros2_ws/install/setup.zsh >/dev/null 2>&1; for _ws in /home/ubuntu/third_party_ros2/third_party_ws/install/local_setup.zsh /home/ubuntu/gpd/deptrum_ws/install/local_setup.zsh; do [ -f \"\$_ws\" ] && source \"\$_ws\" >/dev/null 2>&1; done; $1'"
 }
 ctr_detach() {  # ctr_detach '<shell command>' —— 后台脱离
   timeout 30 sshpass -e ssh -o BatchMode=yes "$PI_USER@$PI_HOST" \
-    "docker exec -d -u ubuntu -w /home/ubuntu $CONTAINER /bin/zsh -lc 'export ROS_DOMAIN_ID=100; \
-     source /opt/ros/humble/setup.zsh >/dev/null 2>&1; source /home/ubuntu/ros2_ws/install/setup.zsh >/dev/null 2>&1; $1'"
+    "docker exec -d -u ubuntu -w /home/ubuntu $CONTAINER /bin/zsh -lc 'export ROS_DOMAIN_ID=100 need_compile=False CAMERA_TYPE=aurora CHASSIS_TYPE=None; \
+     source /opt/ros/humble/setup.zsh >/dev/null 2>&1; source /home/ubuntu/ros2_ws/install/setup.zsh >/dev/null 2>&1; for _ws in /home/ubuntu/third_party_ros2/third_party_ws/install/local_setup.zsh /home/ubuntu/gpd/deptrum_ws/install/local_setup.zsh; do [ -f \"\$_ws\" ] && source \"\$_ws\" >/dev/null 2>&1; done; $1'"
 }
 
 topics() { ctr 'timeout 8 ros2 topic list 2>/dev/null'; }
