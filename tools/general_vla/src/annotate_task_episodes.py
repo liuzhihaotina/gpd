@@ -31,6 +31,27 @@ REQUIRED = {
     'stack': ['close', 'lift', 'transport', 'release'],
     'handover_static': ['close', 'air_grasp', 'lift', 'release'],
 }
+OBJ_NOUN = {   # 物体名 → 自然名词（指令里说 "red block" 而不是 "red block 30mm"）
+    'red_block_30mm': 'red block', 'wooden_block_40mm': 'wooden block',
+    'blue_cuboid_30mm': 'blue cuboid', 'red_cylinder_30mm': 'red cylinder',
+    'orange_55mm': 'orange', 'little_orange_45mm': 'little orange',
+    'yellow_screwdriver_13mm': 'yellow screwdriver', 'scissors_18mm': 'scissors',
+    'yellow_eraser_20mm': 'yellow eraser', 'pen_10mm': 'pen',
+    'black_yarn_32mm': 'black yarn', 'hand_cream_30mm': 'hand cream',
+    'medicine_bottle_26mm': 'medicine bottle', 'eye_cream_15mm': 'eye cream',
+    'lip_balm_20mm': 'lip balm', 'lip_balm_18mm': 'lip balm', 'green_block_30mm': 'green block',
+}
+
+
+def noun(name: str | None) -> str:
+    if not name:
+        return 'object'
+    if name in OBJ_NOUN:
+        return OBJ_NOUN[name]
+    import re as _re
+    return _re.sub(r'_\d+mm$', '', name).replace('_', ' ')
+
+
 INSTRUCTIONS = {
     'grasp': ['grasp the object on the table', 'pick up the {A} on the table',
               'grab the {A}'],
@@ -123,6 +144,10 @@ def main():
     ap.add_argument('--data', type=Path, default=Path('/home/dir/ws/tools/diffusion_grasp/data/episodes'))
     ap.add_argument('--task-map', type=Path, required=True)
     ap.add_argument('--write', action='store_true')
+    ap.add_argument('--ann-dir', type=Path,
+                    default=Path('/home/dir/ws/tools/general_vla/data/annotations'),
+                    help='标注输出目录（必须放在 data/episodes 之外：build_dataset.py 会 rmtree 重建它）')
+    ap.add_argument('--in-place', action='store_true', help='额外在 episode 目录里也写一份（易被重建清掉）')
     ap.add_argument('--check', action='store_true')
     args = ap.parse_args()
     tm = json.loads(args.task_map.read_text())
@@ -140,14 +165,16 @@ def main():
             rows.append({'id': eid, 'task': meta['task'], 'ok': False, 'why': ann['error']})
             continue
         miss = missing_phases(meta['task'], ann['phases'])
-        A = meta.get('object_name') or meta.get('A') or 'object'
-        Bn = meta.get('target_object') or 'object'
+        A = noun(meta.get('object_name') or meta.get('A'))
+        Bn = noun(meta.get('target_object'))
         ann.update({'task': meta['task'], 'relation': meta.get('relation'),
                     'target_object': meta.get('target_object'),
-                    'instruction': [t.format(A=A.replace('_', ' '), B=Bn.replace('_', ' '))
-                                    for t in INSTRUCTIONS[meta['task']]]})
+                    'instruction': [t.format(A=A, B=Bn) for t in INSTRUCTIONS[meta['task']]]})
         if args.write:
-            (ep / 'annotation.json').write_text(json.dumps(ann, indent=1, ensure_ascii=False))
+            args.ann_dir.mkdir(parents=True, exist_ok=True)
+            (args.ann_dir / f'{eid}.json').write_text(json.dumps(ann, indent=1, ensure_ascii=False))
+            if args.in_place:
+                (ep / 'annotation.json').write_text(json.dumps(ann, indent=1, ensure_ascii=False))
         ok = bool(success) and not miss
         why = [] if ok else ([f'label_success={success}'] if not success else []) + \
                           ([f'missing:{",".join(miss)}'] if miss else [])

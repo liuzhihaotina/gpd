@@ -128,6 +128,15 @@ else
   bad "D435i 外视角" "${PROBE:-无输出}  看 /tmp/d435i_start.log"
 fi
 
+# 6. 深度（第三图像槽 cam_right_wrist 靠它；没深度就退化成腕部图，训练分布会偏）
+DP=$(cd "$DG" && ROS_DOMAIN_ID=100 FASTDDS_BUILTIN_TRANSPORTS=UDPv4 \
+     timeout 40 python3 scripts/ext_cam.py --out /tmp/pf_ext.jpg --depth /tmp/pf_depth.npz 2>&1 | tail -1)
+if [ -f /tmp/pf_depth.npz ] && [ -f /tmp/pf_depth_rgb.png ]; then
+  good "D435i 深度（cam_right_wrist 槽）" "${DP:-ok}"
+else
+  bad "D435i 深度" "${DP:-没取到}  缺深度 → 第三槽会退化成腕部图"
+fi
+
 echo
 if [ "$FAILED" = 0 ]; then
   echo "== 前置全过，可以采集："

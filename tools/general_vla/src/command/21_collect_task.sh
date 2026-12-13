@@ -30,6 +30,13 @@ esac
 PROMPT_ARG=()
 [ "${DETECT:-0}" = "1" ] && PROMPT_ARG=(--prompt "the $A" --detector "${DETECTOR:-cloud}")
 
+# 前置：机械臂/ROS/相机/HOME 一条命令搞定（SKIP_PREFLIGHT=1 可跳过）
+if [ "${SKIP_PREFLIGHT:-0}" != "1" ]; then
+  bash "$SELF_DIR/23_collect_preflight.sh" ${PREFLIGHT_ARGS:-} || {
+    echo "!! 前置未通过，已中止（修好后重跑本命令即可）"; exit 1; }
+  echo
+fi
+
 MAP_DIR=/home/dir/ws/tools/general_vla/data/task_batches
 mkdir -p "$MAP_DIR"
 STAMP=$(date +%Y%m%d_%H%M%S)
@@ -44,13 +51,6 @@ pathlib.Path(mapf).write_text(json.dumps({
     'note': '采集后用 22_build_task_dataset.sh 补齐 episode_id → task 映射并标注'}, ensure_ascii=False, indent=1))
 print('batch meta:', mapf)
 PY
-
-# 前置：机械臂/ROS/相机/HOME 一条命令搞定（SKIP_PREFLIGHT=1 可跳过）
-if [ "${SKIP_PREFLIGHT:-0}" != "1" ]; then
-  bash "$SELF_DIR/23_collect_preflight.sh" ${PREFLIGHT_ARGS:-} || {
-    echo "!! 前置未通过，已中止（修好后重跑本命令即可）"; exit 1; }
-  echo
-fi
 
 echo "== 任务 $TASK：A=$A B=$B 目标 $N 集"
 echo "   提示：T1/T2/T4 每集要把 A 放到 B 附近/容器/顶面；T3 不闭爪直接推；T5 由人手静止持物"

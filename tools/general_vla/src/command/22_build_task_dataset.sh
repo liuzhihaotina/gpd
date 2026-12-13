@@ -53,7 +53,8 @@ PY
 
 echo "== 3/4 标注（阶段 + 目标位）与验收门"
 python3 "$GV/src/annotate_task_episodes.py" \
-  --data "$DG/data/episodes" --task-map "$GV/data/task_map.json" --write --check | tail -25
+  --data "$DG/data/episodes" --task-map "$GV/data/task_map.json" --write --check \
+  --ann-dir "$GV/data/annotations" | tail -25
 
 if [ "$LEROBOT" = 1 ]; then
   echo "== 4/4 导出 LeRobot + 每集任务串"
@@ -62,7 +63,8 @@ if [ "$LEROBOT" = 1 ]; then
   python3 "$DG/scripts/to_lerobot.py" --data "$DG/data/episodes" --out "$OUT" \
     --ids-file <(python3 -c "import json;print('\n'.join(json.load(open('$GV/data/task_map.json'))))") \
     --state-dim 7 --fps 30 || { echo "!! to_lerobot 失败"; exit 1; }
-  python3 "$GV/src/relabel_tasks.py" --dataset "$OUT" --episodes "$DG/data/episodes" || exit 1
+  python3 "$GV/src/relabel_tasks.py" --dataset "$OUT" --episodes "$DG/data/episodes" \
+    --ann-dir "$GV/data/annotations" || exit 1
 else
   echo "== 4/4 跳过 LeRobot 导出（加 --lerobot 才做）"
 fi

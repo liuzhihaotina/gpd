@@ -131,7 +131,8 @@ run('05_storage', f'''digraph G {{
   subgraph cluster_local {{
     label="230 本机"; fontname="{FONT}"; style="rounded,dashed"; color="#9aa3b4";
     col [label="diffusion_grasp/data/collect/<date>/\\n├ episodes/<stamp>/\\n│   frames/ steps.jsonl label.json\\n└ rejected/<stamp>/", fillcolor="{C['data']}"];
-    eps [label="diffusion_grasp/data/episodes/<id>/\\n├ frames/ steps.jsonl\\n├ annotation.json  ★新增\\n└ ../../index.csv", fillcolor="{C['data']}"];
+    eps [label="diffusion_grasp/data/episodes/<id>/\\n├ frames/ steps.jsonl\\n└ ../../index.csv\\n（build_dataset 会 rmtree 重建这棵树）", fillcolor="{C['data']}"];
+    ann [label="general_vla/data/annotations/<id>.json  ★新增\\nphases / grasp_xy / target_xy / instruction\\n（放这里才不会被子重建清掉）", fillcolor="{C['data']}"];
     rep [label="data/episodes/\\ntask_annotation_report.csv", fillcolor="{C['data']}"];
     bat [label="general_vla/data/task_batches/\\n<task>_<ts>.json", fillcolor="{C['data']}"];
     tm  [label="general_vla/data/task_map.json", fillcolor="{C['data']}"];
@@ -148,7 +149,7 @@ run('05_storage', f'''digraph G {{
 
   c21 -> col; c21 -> bat;
   col -> eps [label="build_dataset.py"];
-  eps -> rep [label="annotate"];
+  ann -> rep [label="验收"]; eps -> ann [label="annotate"];
   bat -> tm [label="生成映射"];
   tm -> rep [label="驱动标注"];
   eps -> ler [label="to_lerobot + relabel"];

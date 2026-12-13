@@ -28,6 +28,8 @@ def main():
     ap.add_argument('--dataset', type=Path, required=True)
     ap.add_argument('--episodes', type=Path,
                     default=Path('/home/dir/ws/tools/diffusion_grasp/data/episodes'))
+    ap.add_argument('--ann-dir', type=Path,
+                    default=Path('/home/dir/ws/tools/general_vla/data/annotations'))
     ap.add_argument('--dry-run', action='store_true')
     args = ap.parse_args()
 
@@ -52,12 +54,15 @@ def main():
     n_default = 0
     for p in parquets:
         tb = pq.read_table(p, columns=['observation.state'])
-        st = tuple(round(float(v), 3) for v in tb.column('observation.state')[0].as_py())
+        full = tb.column('observation.state')[0].as_py()
+        st = tuple(round(float(v), 3) for v in full[:6])   # 只比前 6 维：第 7 维是物体高度（to_lerobot --state-dim 7）
         cand = index.get((tb.num_rows, st), [])
         ei = int(p.stem.split('_')[1])
         if not cand:
             raise SystemExit(f'FATAL: 解不出 {p.name} 对应的 episode（长度/首帧 state 不匹配）')
-        ann_file = args.episodes / cand[0] / 'annotation.json'
+        ann_file = args.ann_dir / f'{cand[0]}.json'
+        if not ann_file.exists():
+            ann_file = args.episodes / cand[0] / 'annotation.json'   # 兼容旧位置
         if ann_file.exists():
             ann = json.loads(ann_file.read_text())
             instrs = ann.get('instruction') or []
