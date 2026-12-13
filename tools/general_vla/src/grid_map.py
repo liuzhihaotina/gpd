@@ -174,6 +174,8 @@ def auto_b(ep_dir, b_name: str | None):
         if prof.exists() and b_name:
             colour = (json.loads(prof.read_text()).get(b_name) or {}).get('color')
     if not colour:
+        # 腕部相机只有 RGB（step server 未订阅腕部深度），没有颜色时无法可靠分割 →
+        # 返回 None，让调用方退回 b_at 人工覆盖或探针触测。
         return None
     for s in steps:                      # 优先 HOME 那张，退而用第一张有图的
         rel = s.get('frame') or s.get('image')     # data/episodes 用 frame, collect 用 image
