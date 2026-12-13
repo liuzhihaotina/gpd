@@ -259,8 +259,6 @@ def reset_grasp_start(env, env_ids, asset_cfg: SceneEntityCfg, cube_cfg: SceneEn
 
 @configclass
 class LiftEventsCfg:
-    grasp_start = EventTermCfg(func=reset_grasp_start, mode="reset",
-                               params={"asset_cfg": SceneEntityCfg("robot"), "cube_cfg": SceneEntityCfg("cube"), "frac": 0.3})
     reset_joints = EventTermCfg(
         func=mdp.reset_joints_by_offset, mode="reset",
         params={"asset_cfg": SceneEntityCfg("robot"),
@@ -270,6 +268,9 @@ class LiftEventsCfg:
         params={"asset_cfg": SceneEntityCfg("cube"),
                 "pose_range": {"x": (-0.05, 0.05), "y": (-0.06, 0.06), "z": (0.0, 0.0)},  # 相对初始位的偏移！
                 "velocity_range": {}})
+    grasp_start = EventTermCfg(func=reset_grasp_start, mode="reset",
+                               params={"asset_cfg": SceneEntityCfg("robot"), "cube_cfg": SceneEntityCfg("cube"), "frac": 0.3})
+
 
 
 @configclass

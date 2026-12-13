@@ -157,5 +157,29 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
                 opt.zero_grad(); loss.backward(); opt.step()
                 tot += loss.item() * len(y); n += len(y)
         print(f"round {rnd} distill_mse={tot/n:.5f} buffer={n}")
+    torch.save(student.state_dict(), "/root/autodl-tmp/isaac_smoke/runs/distill_student.pt")
+    # student 成功率评估（Reach 口径：尾段 EE 误差 < 2cm）
+    succ = []
+    obs, _ = env.reset()
+    last_act = torch.zeros(env.num_envs, 5, device=env.device)
+    errs = []
+    for t in range(240):
+        w = downsample(obs["wrist"]["rgb"], (40, 64))
+        e = downsample(obs["ext"]["rgb"], (48, 84))
+        d = downsample(obs["depth"]["encoded"], (48, 84))
+        proprio = torch.cat([obs["policy"][:, :22], last_act], 1)
+        with torch.no_grad():
+            s_act = student(w, e, d, proprio)
+        g_open = torch.full((env.num_envs, 1), -1.0, device=env.device)
+        obs, rew, term, trunc, info = env.step(torch.cat([s_act, g_open], 1))
+        last_act = s_act
+        robot = env.scene["robot"]
+        ee = robot.find_bodies(EE_BODY)[0][0]
+        from isaaclab.utils.math import combine_frame_transforms
+        cmd = env.command_manager.get_command("ee_pose")[:, :3]
+        des_w, _ = combine_frame_transforms(robot.data.root_pos_w.torch, robot.data.root_quat_w.torch, cmd)
+        errs.append((robot.data.body_pos_w.torch[:, ee] - des_w).norm(dim=-1))
+    m = torch.stack(errs[-30:]).mean(0)
+    print("student_success_rate=%.4f tail_err=%.4f" % ((m < 0.02).float().mean().item(), m.mean().item()))
     print("DISTILL_SMOKE_OK")
     env.close()
