@@ -1,0 +1,124 @@
+{
+  "_note": "渲染侧复刻相机参数 v1（取景级，非手眼标定）。ext 为对照真实 D435i 帧调出；wrist 为近似占位，精确值以训练侧手眼标定产物为准。quat 约定: Isaac Lab OffsetCfg convention=world, (x,y,z,w), identity=水平朝+X。",
+  "external_d435i": {
+    "parent": "/World (world frame)",
+    "position_m": [
+      0.28,
+      -0.34,
+      0.13
+    ],
+    "quaternion_xyzw": [
+      -0.03411,
+      0.017943,
+      0.884365,
+      0.465203
+    ],
+    "lookat_target_m": [
+      0.06,
+      -0.02,
+      0.1
+    ],
+    "resolution": [
+      848,
+      480
+    ],
+    "hfov_deg": 69.4,
+    "usd_pinhole": {
+      "focal_length_mm": 15.1,
+      "horizontal_aperture_mm": 20.955,
+      "clipping_range_m": [
+        0.05,
+        20.0
+      ]
+    },
+    "calibrated": false,
+    "caveat": "v1 视线与夹爪指开轴近似平行，开合在该视角被投影压掉；看开合用 third/wrist"
+  },
+  "wrist": {
+    "parent": "robot/Geometry/base_link/link1/link2/link3/link4/camera_connet_link",
+    "offset_position_m": [
+      0.0,
+      0.0,
+      0.04
+    ],
+    "offset_quaternion_xyzw": [
+      0.0,
+      0.417857,
+      0.0,
+      0.908513
+    ],
+    "resolution": [
+      640,
+      400
+    ],
+    "usd_pinhole": {
+      "focal_length_mm": 15.1,
+      "horizontal_aperture_mm": 20.955,
+      "clipping_range_m": [
+        0.02,
+        10.0
+      ]
+    },
+    "calibrated": false,
+    "caveat": "近似占位：朝前下看；真实腕相机内参/外参请用 ws 手眼标定产物覆盖"
+  },
+  "third_person": {
+    "parent": "/World",
+    "position_m": [
+      0.6,
+      -0.6,
+      0.5
+    ],
+    "quaternion_xyzw": [
+      -0.189353,
+      0.088688,
+      0.885572,
+      0.41478
+    ],
+    "resolution": [
+      640,
+      480
+    ],
+    "usd_pinhole": {
+      "focal_length_mm": 24.0,
+      "horizontal_aperture_mm": 20.955,
+      "clipping_range_m": [
+        0.05,
+        20.0
+      ]
+    },
+    "calibrated": false
+  },
+  "depth_encoding_spec": {
+    "source": "ws/tools/diffusion_grasp/scripts/depth_encode.py:encode(depth_m,K,plane,rng)",
+    "channels_uint8": {
+      "ch1": "normalized disparity: clip(1/z, 1/1.5, 1/0.15) 线性归一到 0..1 (DISPARITY_RANGE=(0.15,1.5)m)",
+      "ch2": "height above plane: (P·n+d)*1000 mm 按 HEIGHT_RANGE_MM 归一 clip 0..1",
+      "ch3": "valid mask (finite & >0)"
+    },
+    "sim_adaptation": "sim 深度完美：plane 直接用桌面解析平面 n=(0,0,1), d=-z_table（不用 RANSAC）；K 由 sim pinhole 换算；encode 前加噪声/空洞/飞点随机化",
+    "randomization_proposal": {
+      "gaussian_noise_mm": [
+        0.5,
+        2.0
+      ],
+      "hole_fraction": [
+        0.0,
+        0.08
+      ],
+      "hole_patch_px": [
+        2,
+        12
+      ],
+      "flying_points_fraction": [
+        0.0,
+        0.01
+      ],
+      "edge_erosion_px": [
+        0,
+        2
+      ],
+      "note": "对齐真机 D435i 深度有效率（金属底座~44%、整体~52-90%）；参数待用真机深度统计校准"
+    }
+  }
+}
