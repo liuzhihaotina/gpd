@@ -58,7 +58,7 @@ def stl_stats(path: Path):
                 for i in range(3):
                     mn[i] = min(mn[i], v[i])
                     mx[i] = max(mx[i], v[i])
-    return n, [round(mx[i] - mn[i], 4) for i in range(3)]
+    return n, [round(mx[i] - mn[i], 4) for i in range(3)], [round((mx[i] + mn[i]) / 2, 4) for i in range(3)]
 
 
 def mesh_path_of(geom):
@@ -114,12 +114,17 @@ def main():
                     local = package_to_local(fn)
                     stats = stl_stats(local) if local.exists() else None
                     if stats and stats[0] > HEAVY_TRI_LIMIT:
-                        n, bbox = stats
+                        n, bbox, center = stats
                         geom.remove(geom.find("mesh"))
                         box = ET.SubElement(geom, "box")
                         box.set("size", " ".join(str(b) for b in bbox))
+                        orig = elem.find("origin")
+                        if orig is None:
+                            orig = ET.SubElement(elem, "origin")
+                        orig.set("xyz", " ".join(str(c) for c in center))
+                        orig.set("rpy", "0 0 0")
                         report["collision_replacements"].append(
-                            {"link": name, "mesh": fn, "triangles": n, "box_size": bbox})
+                            {"link": name, "mesh": fn, "triangles": n, "box_size": bbox, "box_center": center})
         # base_link 的占位大盒子
         if name == "base_link":
             for col in link.findall("collision"):

@@ -38,7 +38,7 @@
       </material>
     </visual>
     <collision>
-      <origin rpy="0 0 0" xyz="0 0 0" />
+      <origin rpy="0 0 0" xyz="0.0063 -0.0 0.0064" />
       <geometry>
         <box size="0.095 0.095 0.0394" />
       </geometry>
@@ -68,7 +68,7 @@
       </material>
     </visual>
     <collision>
-      <origin rpy="0 0 0" xyz="0 0 0" />
+      <origin rpy="0 0 0" xyz="-0.0 -0.0257 0.0521" />
       <geometry>
         <box size="0.032 0.0574 0.1313" />
       </geometry>
@@ -98,7 +98,7 @@
       </material>
     </visual>
     <collision>
-      <origin rpy="0 0 0" xyz="0 0 0" />
+      <origin rpy="0 0 0" xyz="-0.0 -0.0163 0.0474" />
       <geometry>
         <box size="0.023 0.0326 0.1161" />
       </geometry>
@@ -128,7 +128,7 @@
       </material>
     </visual>
     <collision>
-      <origin rpy="0 0 0" xyz="0 0 0" />
+      <origin rpy="0 0 0" xyz="0.0029 -0.0192 0.0205" />
       <geometry>
         <box size="0.0487 0.0416 0.066" />
       </geometry>
@@ -228,7 +228,7 @@
       </material>
     </visual>
     <collision>
-      <origin rpy="0 0 0" xyz="0 0 0" />
+      <origin rpy="0 0 0" xyz="0.0107 -0.0004 -0.003" />
       <geometry>
         <box size="0.024 0.0766 0.0477" />
       </geometry>
@@ -298,6 +298,7 @@
     <child link="l_link" />
     <axis xyz="0.99997 0.0055811 -0.0058397" />
     <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <mimic joint="r_joint" multiplier="-1" offset="0" />
     <dynamics damping="0.05" friction="0.02" />
   </joint>
   <link name="l_in_link">
@@ -328,6 +329,7 @@
     <child link="l_in_link" />
     <axis xyz="0.99996 0.0046983 -0.0070439" />
     <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <mimic joint="r_joint" multiplier="-1" offset="0" />
     <dynamics damping="0.05" friction="0.02" />
   </joint>
   <link name="l_out_link">
@@ -358,6 +360,7 @@
     <child link="l_out_link" />
     <axis xyz="0.99996 0.0046983 -0.0070439" />
     <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <mimic joint="r_joint" multiplier="1" offset="0" />
     <dynamics damping="0.05" friction="0.02" />
   </joint>
   <link name="r_in_link">
@@ -388,6 +391,7 @@
     <child link="r_in_link" />
     <axis xyz="-0.99996 0.0046987 0.0070436" />
     <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <mimic joint="r_joint" multiplier="-1" offset="0" />
     <dynamics damping="0.05" friction="0.02" />
   </joint>
   <link name="r_out_link">
@@ -418,6 +422,7 @@
     <child link="r_out_link" />
     <axis xyz="-0.99996 0.0046987 0.0070436" />
     <limit effort="1.0" lower="-1.57" upper="1.57" velocity="4.0" />
+    <mimic joint="r_joint" multiplier="1" offset="0" />
     <dynamics damping="0.05" friction="0.02" />
   </joint>
 </robot>

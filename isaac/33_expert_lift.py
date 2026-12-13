@@ -19,6 +19,7 @@ parser.add_argument("--cube_size", type=float, default=0.03)
 parser.add_argument("--open", type=float, default=1.1)
 parser.add_argument("--off_x", type=float, default=0.0)
 parser.add_argument("--off_z", type=float, default=0.025)
+parser.add_argument("--usd", default=None)
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 
@@ -90,6 +91,10 @@ POSES = json.loads((Path(__file__).resolve().parent / "grasp_poses.json").read_t
 with launch_simulation(LiftEnvCfg().sim, args_cli):
     cfg = LiftEnvCfg()
     cfg.scene.num_envs = 1
+    if args_cli.usd:
+        cfg.scene.robot.spawn.usd_path = args_cli.usd
+    cfg.scene.robot.spawn.activate_contact_sensors = True
+    cfg.scene.cube.spawn.activate_contact_sensors = True
     cs = args_cli.cube_size
     cfg.scene.cube.spawn.size = (cs, cs, cs)
     cfg.scene.cube.init_state.pos = (0.15, 0.0, cs / 2)
@@ -103,6 +108,7 @@ with launch_simulation(LiftEnvCfg().sim, args_cli):
     env.reset()
     cp = cube_pos(env)[0]
     print("cube at:", cp.tolist())
+    print("cube after reset:", cube_pos(env)[0].tolist())
 
     def go(q_arm, grip, n=60):
         tgt = robot.data.default_joint_pos.torch.clone()
@@ -118,6 +124,7 @@ with launch_simulation(LiftEnvCfg().sim, args_cli):
     s34 = importlib.util.module_from_spec(spec); spec.loader.exec_module(s34)
     fk = s34.FK()
 
+    DESC_LOG = []
     def go_servo(q_arm, grip, target_world, iters=14, settle=40, tol=0.004):
         q = np.array(q_arm, float)
         tw = np.array(target_world, float)
@@ -129,15 +136,16 @@ with launch_simulation(LiftEnvCfg().sim, args_cli):
             p0 = grasp_pos(env)[0].cpu().numpy()
             J = np.zeros((3, 5))
             for k in range(5):
-                qp = q.copy(); qp[k] += 0.02
+                qp = q.copy(); qp[k] += 0.004
                 go(qp.tolist(), grip, settle)
-                J[:, k] = (grasp_pos(env)[0].cpu().numpy() - p0) / 0.02
+                J[:, k] = (grasp_pos(env)[0].cpu().numpy() - p0) / 0.004
             go(q.tolist(), grip, settle)
             dq = np.linalg.solve(J.T @ J + 1e-2 * np.eye(5), J.T @ e)
             step = 1.0
             for _ in range(6):
                 qt = np.clip(q + step * np.clip(dq, -0.15, 0.15), -2.09, 2.09)
                 go(qt.tolist(), grip, settle)
+                DESC_LOG.append((np.round(grasp_pos(env)[0].cpu().numpy(),4).tolist(), np.round(cube_pos(env)[0].cpu().numpy(),4).tolist()))
                 et = tw - grasp_pos(env)[0].cpu().numpy()
                 if np.linalg.norm(et) < np.linalg.norm(e):
                     q, e = qt, et
@@ -149,11 +157,13 @@ with launch_simulation(LiftEnvCfg().sim, args_cli):
         return q.tolist()
 
     go_servo(POSES["above"], args_cli.open, [args_cli.cube_x, args_cli.cube_y, 0.09])
+    print("cube after above:", cube_pos(env)[0].tolist())
     print("phase above: tip=", grasp_pos(env)[0].tolist())
     go_servo(POSES["above"], args_cli.open, [args_cli.cube_x, args_cli.cube_y, 0.06], tol=0.002)
     go_servo(POSES["above"], args_cli.open, [args_cli.cube_x, args_cli.cube_y, 0.035], tol=0.002)
     q_down = go_servo(POSES["down"], args_cli.open, [args_cli.cube_x, args_cli.cube_y, cs / 2], tol=0.003)
     print("cube xy now:", cube_pos(env)[0, :2].tolist())
+    for i,(t,c) in enumerate(DESC_LOG): print("desc%02d tip=%s cube=%s" % (i,t,c))
     print("phase down: tip=", grasp_pos(env)[0].tolist(), "d_tip=", (cube_pos(env)-grasp_pos(env)).norm().item())
     go(q_down, -0.75, 60)
     print("phase close: r=", robot.data.joint_pos.torch[0, ids["r_joint"]].item(),

@@ -53,6 +53,20 @@ class FK:
                 xyz=xyz, rpy=rpy, axis=axis, type=j.get("type"))
         self.links = [l.get("name") for l in root.findall("link")]
 
+    def transforms(self, q_arm, grip):
+        q = dict(zip(ARM, q_arm))
+        q.update({k: grip * v for k, v in SIGNS.items()})
+        T = {self.joints["joint1"]["parent"]: np.eye(4)}
+        for name, j in self.joints.items():
+            O = np.eye(4)
+            O[:3, :3] = rpy_matrix(j["rpy"])
+            O[:3, 3] = j["xyz"]
+            R = np.eye(4)
+            if j["type"] == "revolute":
+                R[:3, :3] = axis_angle(j["axis"], q.get(name, 0.0))
+            T[j["child"]] = T[j["parent"]] @ O @ R
+        return T
+
     def tip(self, q_arm, grip):
         q = dict(zip(ARM, q_arm))
         q.update({k: grip * v for k, v in SIGNS.items()})
