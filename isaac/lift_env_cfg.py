@@ -146,7 +146,8 @@ class LiftSceneCfg(ReachSceneCfg):
 
     def __post_init__(self):
         self.robot.init_state.pos = (0.0, 0.0, 0.04)
-        self.robot.init_state.joint_pos = dict(zip(ARM_JOINTS, [0.0, -0.3938, 1.3826, 1.6382, 0.0]))
+        self.robot.init_state.joint_pos = dict(zip(
+            ["joint1", "joint2", "joint3", "joint4", "joint5"], [0.0, -0.3938, 1.3826, 1.6382, 0.0]))
 
 
 @configclass
