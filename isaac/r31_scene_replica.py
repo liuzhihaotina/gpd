@@ -114,7 +114,7 @@ class ReplicaSceneCfg(ReachSceneCfg):
             collision_props=sim_utils.CollisionPropertiesCfg(),
             visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.85, 0.08, 0.08)),
         ),
-        init_state=RigidObjectCfg.InitialStateCfg(pos=(0.13, -0.09, 0.026)),
+        init_state=RigidObjectCfg.InitialStateCfg(pos=(0.15, -0.06, 0.026)),
     )
     ext_cam: CameraCfg = CameraCfg(
         prim_path="/World/ExtCam",
@@ -137,7 +137,7 @@ class ReplicaSceneCfg(ReachSceneCfg):
     wrist_cam: CameraCfg = CameraCfg(
         prim_path="{ENV_REGEX_NS}/Robot/Geometry/base_link/link1/link2/link3/link4/camera_connet_link/WristCam",
         offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 0.05),
-                                   rot=(0.05911, -0.77568, 0.54493, 0.31273),
+                                   rot=(0.23964, -0.10681, 0.97661, 0.30812),
                                    convention="world"),
         spawn=sim_utils.PinholeCameraCfg(focal_length=15.1, focus_distance=400.0,
                                         horizontal_aperture=20.955, clipping_range=(0.02, 10.0)),
