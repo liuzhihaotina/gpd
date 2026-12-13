@@ -8,9 +8,10 @@ from pxr import Usd, UsdShade, UsdGeom, Sdf
 from PIL import Image
 
 BASE = "/root/autodl-tmp/isaac_smoke/assets"
-SRC = f"{BASE}/usd/armpi_ultra_clean/armpi_ultra_clean.usda"
-VIS = f"{BASE}/armpi_ultra_vis.usdc"
-TEX = f"{BASE}/armpi_ultra_tex.usdc"
+import sys
+SRC = sys.argv[1] if len(sys.argv) > 1 else f"{BASE}/usd/armpi_ultra_clean/armpi_ultra_clean.usda"
+VIS = sys.argv[2] if len(sys.argv) > 2 else f"{BASE}/armpi_ultra_vis.usdc"
+TEX = sys.argv[3] if len(sys.argv) > 3 else f"{BASE}/armpi_ultra_tex.usdc"
 TEXDIR = f"{BASE}/textures"
 os.makedirs(TEXDIR, exist_ok=True)
 
