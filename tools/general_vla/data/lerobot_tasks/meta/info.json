@@ -1,0 +1,119 @@
+{
+  "codebase_version": "v2.1",
+  "robot_type": "armpi_5dof",
+  "total_episodes": 1,
+  "total_frames": 16,
+  "total_tasks": 1,
+  "chunks_size": 1000,
+  "fps": 30,
+  "splits": {
+    "train": "0:1"
+  },
+  "data_path": "data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet",
+  "video_path": "videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4",
+  "features": {
+    "action": {
+      "dtype": "float32",
+      "shape": [
+        6
+      ],
+      "names": [
+        "ID2.joint",
+        "ID3.joint",
+        "ID4.joint",
+        "ID5.joint",
+        "ID6.joint",
+        "ID1.gripper"
+      ]
+    },
+    "observation.state": {
+      "dtype": "float32",
+      "shape": [
+        7
+      ],
+      "names": [
+        "ID2.joint",
+        "ID3.joint",
+        "ID4.joint",
+        "ID5.joint",
+        "ID6.joint",
+        "ID1.gripper",
+        "object.height_hm"
+      ]
+    },
+    "observation.images.cam_high": {
+      "dtype": "video",
+      "shape": [
+        480,
+        848,
+        3
+      ],
+      "names": [
+        "height",
+        "width",
+        "channels"
+      ]
+    },
+    "observation.images.cam_left_wrist": {
+      "dtype": "video",
+      "shape": [
+        400,
+        640,
+        3
+      ],
+      "names": [
+        "height",
+        "width",
+        "channels"
+      ]
+    },
+    "observation.images.cam_right_wrist": {
+      "dtype": "video",
+      "shape": [
+        400,
+        640,
+        3
+      ],
+      "names": [
+        "height",
+        "width",
+        "channels"
+      ]
+    },
+    "timestamp": {
+      "dtype": "float32",
+      "shape": [
+        1
+      ],
+      "names": null
+    },
+    "frame_index": {
+      "dtype": "int64",
+      "shape": [
+        1
+      ],
+      "names": null
+    },
+    "episode_index": {
+      "dtype": "int64",
+      "shape": [
+        1
+      ],
+      "names": null
+    },
+    "index": {
+      "dtype": "int64",
+      "shape": [
+        1
+      ],
+      "names": null
+    },
+    "task_index": {
+      "dtype": "int64",
+      "shape": [
+        1
+      ],
+      "names": null
+    }
+  }
+}
