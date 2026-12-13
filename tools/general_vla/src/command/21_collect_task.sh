@@ -44,6 +44,13 @@ pathlib.Path(mapf).write_text(json.dumps({
 print('batch meta:', mapf)
 PY
 
+# 前置：机械臂/ROS/相机/HOME 一条命令搞定（SKIP_PREFLIGHT=1 可跳过）
+if [ "${SKIP_PREFLIGHT:-0}" != "1" ]; then
+  bash "$(dirname "$0")/23_collect_preflight.sh" ${PREFLIGHT_ARGS:-} || {
+    echo "!! 前置未通过，已中止（修好后重跑本命令即可）"; exit 1; }
+  echo
+fi
+
 echo "== 任务 $TASK：A=$A B=$B 目标 $N 集"
 echo "   提示：T1/T2/T4 每集要把 A 放到 B 附近/容器/顶面；T3 不闭爪直接推；T5 由人手静止持物"
 echo "   HOME 后按回车采集；单集内用 z/x 微调、c 闭爪、o 张爪、l 抬起、y/n 判定"
