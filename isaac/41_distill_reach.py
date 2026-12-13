@@ -78,11 +78,19 @@ def reach_obs(env, last_act):
 with launch_simulation(VisionEnvCfg().sim, args_cli):
     cfg = VisionEnvCfg()
     cfg.scene.num_envs = args_cli.num_envs
+    # 半分辨率渲染：student 下采样到 40x64/48x84，原生分辨率浪费显存（1024env 原生=26GB OOM）
+    cfg.scene.wrist_cam.width //= 2
+    cfg.scene.wrist_cam.height //= 2
+    cfg.scene.ext_cam.width //= 2
+    cfg.scene.ext_cam.height //= 2
     if args_cli.usd:
         cfg.scene.robot.spawn.usd_path = args_cli.usd
     # Reach 任务口径：命令/奖励/终止用 Reach（视觉骨架场景自带 cube 无妨）
     rcfg = ReachEnvCfg()
     cfg.commands = rcfg.commands
+    cfg.events = rcfg.events
+    cfg.scene.robot.init_state.joint_pos = {}  # 零位初始化，对齐 Reach 训练口径
+    cfg.scene.robot.init_state.pos = (0.0, 0.0, 0.05)
     cfg.rewards = rcfg.rewards
     cfg.terminations = rcfg.terminations
     cfg.episode_length_s = rcfg.episode_length_s
@@ -133,7 +141,7 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
             with torch.no_grad():
                 from tensordict import TensorDict
                 t_act = teacher(TensorDict({"policy": reach_obs(env, last_act)}, batch_size=[env.num_envs]))
-            buf.append((w.cpu(), e.cpu(), d.cpu(), proprio.cpu(), t_act.cpu()))
+            buf.append(((w*255).byte().cpu(), (e*255).byte().cpu(), (d*255).byte().cpu(), proprio.cpu(), t_act.cpu()))
             last_act = s_act
         # 监督回归 teacher 标签
         ds = torch.utils.data.TensorDataset(*[torch.cat([b[i] for b in buf]) for i in range(5)])
@@ -143,6 +151,7 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
         for epoch in range(3):
             for w, e, d, p, y in loader:
                 w, e, d, p, y = [x.to(env.device) for x in (w, e, d, p, y)]
+                w, e, d = w.float()/255, e.float()/255, d.float()/255
                 pred = student(w, e, d, p)
                 loss = nn.functional.mse_loss(pred, y)
                 opt.zero_grad(); loss.backward(); opt.step()

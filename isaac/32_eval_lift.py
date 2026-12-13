@@ -85,7 +85,7 @@ with launch_simulation(ReachEnvCfg().sim, args_cli):
             rj = robot.data.joint_pos.torch[:, rj_idx]
             tip = (robot.data.body_pos_w.torch[:, lo_idx] + robot.data.body_pos_w.torch[:, ro_idx]) * 0.5
             d_ee = (cube_pos(env) - tip).norm(dim=-1)
-            held = (cz > LIFT_GOAL) & (rj < -0.3) & (d_ee < 0.04)
+            held = (cz > LIFT_GOAL) & (rj < -0.05) & (d_ee < 0.04)
             err = (~held).float()  # 尾段非持握步比例；0=全程持握抬升
             err_buf.append(err)
             if t in (0, 30, 60, 120, 180, 239):

@@ -121,7 +121,7 @@ def _held_mask(env):
     robot = env.scene["robot"]
     rj = robot.data.joint_pos.torch[:, robot.joint_names.index("r_joint")]
     d = (cube_pos(env) - grasp_pos(env)).norm(dim=-1)
-    return (rj < -0.3) & (d < 0.035)
+    return (rj < -0.05) & (d < 0.035)  # close_pos=-0.105，阈值须在其内侧
 
 
 def cube_height_tanh(env, std: float):
@@ -136,7 +136,7 @@ def grasp_close(env):
     rj = robot.data.joint_pos.torch[:, robot.joint_names.index("r_joint")]
     gp = grasp_pos(env)
     d = (cube_pos(env) - gp).norm(dim=-1)
-    return ((rj < -0.3) & (d < 0.035) & (gp[:, 2] < 2 * CUBE_HALF - 0.002)).float()
+    return ((rj < -0.05) & (d < 0.035) & (gp[:, 2] < 2 * CUBE_HALF - 0.002)).float()
 
 
 def straddle(env):

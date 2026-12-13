@@ -27,45 +27,41 @@ HEIGHT_RANGE_MM = (-20.0, 150.0)
 
 
 def depth_encode_sim(env, sensor_cfg: SceneEntityCfg, randomize: bool = True):
-    """sim 深度 → 三通道（视差/离面高度/valid），对齐 ws depth_encode.encode。"""
+    """sim 深度 → 三通道（视差/离面高度/valid），全批量向量化，对齐 ws depth_encode.encode。"""
     import numpy as np
     cam = env.scene[sensor_cfg.name]
-    depth = cam.data.output["depth"][..., 0].cpu().numpy()  # (N,H,W)
+    z = cam.data.output["depth"][..., 0].cpu().numpy().astype(float)  # (N,H,W)
     pos = cam.data.pos_w.torch.cpu().numpy()
     quat = cam.data.quat_w_world.torch.cpu().numpy()  # wxyz
-    n_env, h, w = depth.shape
+    n, h, w = z.shape
     ph = CAM["external_d435i"]["usd_pinhole"]
     fx = ph["focal_length_mm"] / ph["horizontal_aperture_mm"] * w
-    K = (fx, fx, w / 2, h / 2)
     rng = np.random.default_rng(0)
-    out = np.zeros((n_env, h, w, 3), np.uint8)
-    for i in range(n_env):
-        z = depth[i].astype(float)
-        if randomize:
-            z = z + rng.normal(0, rng.uniform(0.5, 2.0) / 1000.0, z.shape)
-            z[rng.random(z.shape) < rng.uniform(0.0, 0.08)] = 0.0
-            fly = rng.random(z.shape) < rng.uniform(0.0, 0.01)
-            z[fly] = rng.uniform(0.05, 0.5, int(fly.sum()))
-        valid = np.isfinite(z) & (z > 0)
-        zz = np.where(valid, z, np.nan)
-        lo, hi = DISPARITY_RANGE
-        disp = np.clip(1.0 / np.clip(zz, lo, hi), 1 / hi, 1 / lo)
-        ch1 = np.where(valid, (disp - 1 / hi) / (1 / lo - 1 / hi), 0.0)
-        qw, qx, qy, qz = quat[i]
-        R = np.array([
-            [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
-            [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
-            [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)]])
-        n_c = R.T @ np.array([0.0, 0.0, 1.0])
-        d_c = float(pos[i][2])
-        u, v = np.meshgrid(np.arange(w), np.arange(h))
-        zc = np.nan_to_num(zz, nan=lo)
-        P = np.stack([(u - K[2]) * zc / K[0], (v - K[3]) * zc / K[1], zc], -1)
-        h_mm = (P @ n_c + d_c) * 1000.0
-        lo_h, hi_h = HEIGHT_RANGE_MM
-        ch2 = np.where(valid, np.clip((h_mm - lo_h) / (hi_h - lo_h), 0, 1), 0.0)
-        ch3 = valid.astype(float)
-        out[i] = (np.clip(np.stack([ch1, ch2, ch3], -1), 0, 1) * 255).astype(np.uint8)
+    if randomize:
+        z = z + rng.normal(0, 1, z.shape) * rng.uniform(0.5, 2.0, (n, 1, 1)) / 1000.0
+        z[rng.random(z.shape) < rng.uniform(0.0, 0.08, (n, 1, 1))] = 0.0
+        fly = rng.random(z.shape) < rng.uniform(0.0, 0.01, (n, 1, 1))
+        z[fly] = rng.uniform(0.05, 0.5, int(fly.sum()))
+    valid = np.isfinite(z) & (z > 0)
+    zz = np.where(valid, z, np.nan)
+    lo, hi = DISPARITY_RANGE
+    disp = np.clip(1.0 / np.clip(zz, lo, hi), 1 / hi, 1 / lo)
+    ch1 = np.where(valid, (disp - 1 / hi) / (1 / lo - 1 / hi), 0.0)
+    wq, xq, yq, zq = quat[:, 0], quat[:, 1], quat[:, 2], quat[:, 3]
+    R = np.stack([
+        np.stack([1-2*(yq*yq+zq*zq), 2*(xq*yq-zq*wq), 2*(xq*zq+yq*wq)], -1),
+        np.stack([2*(xq*yq+zq*wq), 1-2*(xq*xq+zq*zq), 2*(yq*zq-xq*wq)], -1),
+        np.stack([2*(xq*zq-yq*wq), 2*(yq*zq+xq*wq), 1-2*(xq*xq+yq*yq)], -1)], 1)
+    n_c = R[:, 2, :]  # R^T @ e3
+    d_c = pos[:, 2]
+    u, v = np.meshgrid(np.arange(w), np.arange(h))
+    zc = np.nan_to_num(zz, nan=lo)
+    P = np.stack([(u - w/2) * zc / fx, (v - h/2) * zc / fx, zc], -1)
+    h_mm = np.einsum("nhwc,nc->nhw", P, n_c) + d_c[:, None, None]
+    lo_h, hi_h = HEIGHT_RANGE_MM
+    ch2 = np.where(valid, np.clip((h_mm*1000.0 - lo_h) / (hi_h - lo_h), 0, 1), 0.0)
+    ch3 = valid.astype(float)
+    out = (np.clip(np.stack([ch1, ch2, ch3], -1), 0, 1) * 255).astype(np.uint8)
     return torch.from_numpy(out).to(env.device).float() / 255.0
 
 
