@@ -50,6 +50,7 @@ eps = [p for p in (dg / 'data/episodes').iterdir()
        if p.is_dir() and any(p.name.startswith(s + '_') for s in stamps)]
 print(f'本批集数 {len(stamps)}，已并入训练集 {len(eps)}')
 tm = {p.name: {'task': task, 'object_name': A, 'target_object': B,
+               'b_at': batch.get('b_at'),
                'relation': {'place_side': 'left', 'place_in': 'in', 'push_side': 'push_left',
                             'stack': 'on', 'handover_static': 'from_hand'}[task]}
       for p in eps}

@@ -191,6 +191,7 @@ def main():
         A = noun(meta.get('object_name') or meta.get('A'))
         Bn = noun(meta.get('target_object'))
         ann.update({'task': meta['task'], 'relation': meta.get('relation'),
+                    'b_at': meta.get('b_at'),
                     'target_object': meta.get('target_object'),
                     'instruction': [t.format(A=A, B=Bn) for t in INSTRUCTIONS[meta['task']]]})
         if args.write:

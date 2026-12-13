@@ -22,6 +22,7 @@ TASK="${1:?用法: 21_collect_task.sh <task> <A> <B|-> <n>}"
 A="${2:?缺 A 物体名}"
 B="${3:--}"
 N="${4:-10}"
+B_AT="${5:-${B_AT:-}}"        # B 所在格（左上|上|右上|左|中|右|左下|下|右下），记录用
 cd "$DG" || exit 1
 
 case "$TASK" in
@@ -45,9 +46,9 @@ MAP_DIR=/home/dir/ws/tools/general_vla/data/task_batches
 mkdir -p "$MAP_DIR"
 STAMP=$(date +%Y%m%d_%H%M%S)
 MAP="$MAP_DIR/${TASK}_${STAMP}.json"
-python3 - "$MAP" "$TASK" "$A" "$B" "$DRY" <<'PY'
+python3 - "$MAP" "$TASK" "$A" "$B" "$DRY" "$B_AT" <<'PY'
 import json, sys, pathlib
-mapf, task, A, B, dry = sys.argv[1:6]
+mapf, task, A, B, dry, b_at = sys.argv[1:7]
 if dry == '1':
     print(f'[dry-run] 不写批次元数据（本该写 {mapf}）')
     sys.exit(0)
@@ -55,13 +56,14 @@ import time
 pathlib.Path(mapf).write_text(json.dumps({
     'task': task, 'A': A, 'B': None if B == '-' else B, 'stamp': pathlib.Path(mapf).stem,
     'started_at': time.time(),
+    'b_at': b_at or None,
     'note': '采集后用 22_build_task_dataset.sh 补齐 episode_id → task 映射并标注'}, ensure_ascii=False, indent=1))
 print('batch meta:', mapf)
 PY
 
 echo "== 任务 $TASK：A=$A B=$B 目标 $N 集"
 echo "   提示：单集内 z/x/y 是毫米微调，3=/4= 是舵机绝对值，c 闭爪 l 抬起 o 张爪 y/n 判定"
-python3 "$GV/src/print_task_card.py" "$TASK" "$A" "$B"
+python3 "$GV/src/print_task_card.py" "$TASK" "$A" "$B" ${B_AT:+"$B_AT"}
 if [ "$DRY" = 1 ]; then
   echo "[dry-run] 不启动 collect_manual；批次元数据 $MAP 已生成"
   exit 0

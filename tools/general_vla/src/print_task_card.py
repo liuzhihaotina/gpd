@@ -62,6 +62,7 @@ def main() -> int:
         print('用法: print_task_card.py <task> <A> <B|->')
         return 2
     task, A, B = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else '-')
+    b_at = sys.argv[4] if len(sys.argv) > 4 else ''
     d = SPEC.get(task)
     if not d:
         print(f'未知任务 {task}；可选：{", ".join(SPEC)}')
@@ -74,6 +75,8 @@ def main() -> int:
     print(f'│ A（要操作的物体）= {A}（{a}）')
     print(f'│ B（参照物）   = {B}（{b}）' if B != '-' else '│ B（参照物）   = 无')
     print(f'│ 摆场：{d["setup"].format(A=A, B=B, a=a, b=b)}')
+    if b_at:
+        print(f'│ B 本次放在【{b_at}】格 → 用 pl= 时选与它匹配的目标格，保证"左侧"关系是真的')
     print('│ 本集按键顺序：')
     print(keys)
     print(f'│ 成功判据：{d["ok"].format(a=a, b=b)}')
