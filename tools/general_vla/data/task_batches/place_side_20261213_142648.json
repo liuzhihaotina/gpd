@@ -1,8 +1,0 @@
-{
- "task": "place_side",
- "A": "red_block_30mm",
- "B": "green_block_30mm",
- "stamp": "place_side_20261213_142648",
- "started_at": 1797143208.3824313,
- "note": "采集后用 22_build_task_dataset.sh 补齐 episode_id → task 映射并标注"
-}

@@ -10,7 +10,13 @@
 set -uo pipefail
 DG=/home/dir/ws/tools/diffusion_grasp
 GV=/home/dir/ws/tools/general_vla
-MAP="${1:?用法: 22_build_task_dataset.sh <batch_map.json> [--lerobot]}"
+MAP_IN="${1:?用法: 22_build_task_dataset.sh <batch_map.json> [--lerobot]}"
+# 相对路径先变绝对：后面会 cd 到 diffusion_grasp，相对路径会失效
+case "$MAP_IN" in
+  /*) MAP="$MAP_IN" ;;
+  *)  MAP="$(cd "$(dirname "$MAP_IN")" && pwd)/$(basename "$MAP_IN")" ;;
+esac
+[ -f "$MAP" ] || { echo "!! 找不到批次元数据：$MAP"; exit 1; }
 LEROBOT=0
 [ "${2:-}" = "--lerobot" ] && LEROBOT=1
 mkdir -p "$GV/data"
@@ -36,7 +42,8 @@ for date in (dg / 'data/collect').glob('*'):
             if d.is_dir() and d.stat().st_mtime >= started - 5:
                 stamps.add(d.name)
 if not stamps:
-    sys.exit('!! 本批没找到新采集目录（started_at 对不上？）')
+    sys.exit('!! 本批没有新集：episodes/rejected 里都没有（pending/ 的半截集不算，'
+             'started_at 对不上也走这里）')
 
 # data/episodes 的 id = <stamp>_<source>
 eps = [p for p in (dg / 'data/episodes').iterdir()

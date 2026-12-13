@@ -1,0 +1,8 @@
+{
+ "20991231_999999_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "relation": "left"
+ }
+}

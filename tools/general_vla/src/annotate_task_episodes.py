@@ -163,6 +163,14 @@ def main():
     ap.add_argument('--check', action='store_true')
     args = ap.parse_args()
     tm = json.loads(args.task_map.read_text())
+    # success 以 index.csv 为准：build_dataset.py 不把 label.json 复制进 data/episodes/<id>/
+    index_success: dict[str, bool] = {}
+    idx_csv = args.data / 'index.csv'
+    if idx_csv.exists():
+        with idx_csv.open() as f:
+            for r in csv.DictReader(f):
+                if r.get('success') in ('True', 'False'):
+                    index_success[r['id']] = r['success'] == 'True'
 
     rows = []
     for eid, meta in sorted(tm.items()):
@@ -170,8 +178,11 @@ def main():
         if not ep.is_dir():
             rows.append({'id': eid, 'task': meta['task'], 'ok': False, 'why': 'missing_dir'})
             continue
-        lab = ep / 'label.json'
-        success = json.loads(lab.read_text()).get('success') if lab.exists() else None
+        if eid in index_success:
+            success = index_success[eid]
+        else:
+            lab = ep / 'label.json'
+            success = json.loads(lab.read_text()).get('success') if lab.exists() else None
         ann = analyse(ep)
         if 'error' in ann:
             rows.append({'id': eid, 'task': meta['task'], 'ok': False, 'why': ann['error']})
@@ -214,7 +225,11 @@ def main():
             if ok < 35:
                 gate_ok = False
         print('\n验收门：每任务 ≥35 集合格；五类均有 ≥30 集')
-        print('GATE:', 'PASS' if gate_ok else 'FAIL')
+        if not rows:
+            print('GATE: FAIL —— 一集都没匹配到（批次 started_at 对不上，或本批没有合格集）')
+            gate_ok = False
+        else:
+            print('GATE:', 'PASS' if gate_ok else 'FAIL')
         bad = [r for r in rows if not r['ok']][:8]
         if bad:
             print('\n不合格样例（前 8）：')

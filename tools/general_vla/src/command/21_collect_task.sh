@@ -13,7 +13,11 @@
 #  同时把 task 元数据写进 batch 清单，供 22_build_task_dataset.sh 使用
 set -uo pipefail
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"   # 先固化绝对路径：后面会 cd 到 diffusion_grasp
+GV="$(cd "$SELF_DIR/../.." && pwd)"        # tools/general_vla
 DG=/home/dir/ws/tools/diffusion_grasp
+DRY=0
+[ "${DRY_RUN:-0}" = "1" ] && DRY=1
+for a in "$@"; do [ "$a" = "--dry-run" ] && DRY=1; done
 TASK="${1:?用法: 21_collect_task.sh <task> <A> <B|-> <n>}"
 A="${2:?缺 A 物体名}"
 B="${3:--}"
@@ -41,9 +45,12 @@ MAP_DIR=/home/dir/ws/tools/general_vla/data/task_batches
 mkdir -p "$MAP_DIR"
 STAMP=$(date +%Y%m%d_%H%M%S)
 MAP="$MAP_DIR/${TASK}_${STAMP}.json"
-python3 - "$MAP" "$TASK" "$A" "$B" <<'PY'
+python3 - "$MAP" "$TASK" "$A" "$B" "$DRY" <<'PY'
 import json, sys, pathlib
-mapf, task, A, B = sys.argv[1:5]
+mapf, task, A, B, dry = sys.argv[1:6]
+if dry == '1':
+    print(f'[dry-run] 不写批次元数据（本该写 {mapf}）')
+    sys.exit(0)
 import time
 pathlib.Path(mapf).write_text(json.dumps({
     'task': task, 'A': A, 'B': None if B == '-' else B, 'stamp': pathlib.Path(mapf).stem,
@@ -55,6 +62,10 @@ PY
 echo "== 任务 $TASK：A=$A B=$B 目标 $N 集"
 echo "   提示：单集内 z/x/y 是毫米微调，3=/4= 是舵机绝对值，c 闭爪 l 抬起 o 张爪 y/n 判定"
 python3 "$GV/src/print_task_card.py" "$TASK" "$A" "$B"
+if [ "$DRY" = 1 ]; then
+  echo "[dry-run] 不启动 collect_manual；批次元数据 $MAP 已生成"
+  exit 0
+fi
 read -r -p "准备好按回车开始（q 退出）> " go
 [ "${go:-}" = "q" ] && exit 0
 
