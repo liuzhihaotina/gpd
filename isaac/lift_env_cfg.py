@@ -234,7 +234,9 @@ def reset_grasp_start(env, env_ids, asset_cfg: SceneEntityCfg, cube_cfg: SceneEn
     """课程：frac 比例的环境从"已夹住+离桌2cm"开始，桥接 close+lift 联合探索链。"""
     import json as _json
     from pathlib import Path as _P
-    ids = env_ids[torch.rand(len(env_ids), device=env.device) < frac]
+    n = env.num_envs
+    base = torch.arange(n, device=env.device) if isinstance(env_ids, slice) else env_ids
+    ids = base[torch.rand(len(base), device=env.device) < frac]
     if len(ids) == 0:
         return
     here = _P(__file__).resolve().parent
@@ -250,7 +252,7 @@ def reset_grasp_start(env, env_ids, asset_cfg: SceneEntityCfg, cube_cfg: SceneEn
     gp = grasp_pos(env)[ids]
     cube = env.scene[cube_cfg.name]
     cp = gp + torch.tensor([0.0, 0.0, 0.03], device=env.device)
-    cube.write_root_state_to_sim(torch.cat([cp, torch.zeros(len(ids), 3, device=env.device),
+    cube.write_root_state_to_sim(torch.cat([cp,
                                             torch.tensor([1.0, 0, 0, 0], device=env.device).expand(len(ids), 4),
                                             torch.zeros(len(ids), 6, device=env.device)], 1), env_ids=ids)
 
