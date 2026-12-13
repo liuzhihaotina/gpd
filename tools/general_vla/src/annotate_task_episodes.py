@@ -94,19 +94,27 @@ def analyse(ep: Path) -> dict:
                        if fk[i] and z0 is not None and fk[i][2] - z0 >= 5), None)
         if lift_i:
             ph['lift'] = lift_i
-            if z0 is not None and z0 >= 20:
-                ph['air_grasp'] = close_i          # 闭爪时已高于桌面 20 mm = 空中抓（接物）
-            end = release_i if release_i is not None else len(steps) - 1
-            span = [i for i in range(lift_i, end + 1)
-                    if fk[i] and fk[lift_i] and ((fk[i][0] - fk[lift_i][0]) ** 2 +
-                                                 (fk[i][1] - fk[lift_i][1]) ** 2) ** 0.5 >= 15]
-            if span:
-                ph['transport'] = [span[0], span[-1]]
+        # 桌面抓取时 FK 指尖 z 实测 22–35 mm，所以阈值取 60 mm 才不误判
+        if z0 is not None:
+            ann_z = round(z0, 1)
+            if z0 >= 60:
+                ph['air_grasp'] = close_i          # 闭爪时已明显高于桌面 = 空中抓（接物）
+        # transport 独立于 lift 判：从闭爪到释放之间，抓取点 xy 相对闭爪位是否走开 ≥15 mm
+        end = release_i if release_i is not None else len(steps) - 1
+        span = [i for i in range(close_i + 1, end + 1)
+                if fk[i] and fk[close_i] and ((fk[i][0] - fk[close_i][0]) ** 2 +
+                                              (fk[i][1] - fk[close_i][1]) ** 2) ** 0.5 >= 15]
+        if span:
+            ph['transport'] = [span[0], span[-1]]
         if release_i is not None:
             ph['release'] = release_i
-            if fk[release_i] and fk[release_i][2] >= 15:
-                ph['release_above_table'] = release_i   # 放进容器/叠放
-            zr = fk[release_i][2] if fk[release_i] else None
+            # 张爪本身不拍快照（place.py 在下降到位后开爪、再升起才拍），
+            # 所以「松爪位姿」取释放前最后一个持物快照，而不是释放后那个（已升起）
+            rp = max(close_i, release_i - 1)
+            ph['release_pose_idx'] = rp
+            if fk[rp] and fk[rp][2] >= 15:
+                ph['release_above_table'] = rp        # 放进容器/叠放（松爪时高于桌面）
+            zr = fk[rp][2] if fk[rp] else None
             if zr is not None and any(fk[i] and fk[i][2] >= zr + 10 for i in range(release_i, len(steps))):
                 ph['retreat'] = True
     else:
@@ -119,10 +127,14 @@ def analyse(ep: Path) -> dict:
                 ph['push'] = [low[0], low[-1]]
 
     ann = {'phases': ph, 'steps': len(steps), 'id1_start': id1[0], 'id1_end': id1[-1]}
+    if close_i is not None and fk[close_i]:
+        ann['close_z_mm'] = round(fk[close_i][2], 1)
     if fk[0]:
         ann['start_xyz_mm'] = [round(v, 1) for v in fk[0]]
     gi = close_i if close_i is not None else (ph.get('push') or [0])[0]
-    ri = release_i if release_i is not None else (ph.get('push') or [len(steps) - 1])[-1]
+    ri = ph.get('release_pose_idx')
+    if ri is None:
+        ri = (ph.get('push') or [len(steps) - 1])[-1]
     if fk[gi]:
         ann['grasp_xy_mm'] = [round(fk[gi][0], 1), round(fk[gi][1], 1)]
     if fk[ri]:
@@ -181,7 +193,7 @@ def main():
         rows.append({'id': eid, 'task': meta['task'], 'ok': ok, 'why': ';'.join(why),
                      'target_xy': ann.get('target_xy_mm'), 'transfer': ann.get('transfer_mm')})
 
-    out_csv = args.data / 'task_annotation_report.csv'
+    out_csv = args.ann_dir.parent / 'task_annotation_report.csv'   # 不能放 data/episodes（会被 rmtree）
     with out_csv.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=['id', 'task', 'ok', 'why', 'target_xy', 'transfer'])
         w.writeheader()
