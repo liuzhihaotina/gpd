@@ -247,11 +247,11 @@ def reset_grasp_start(env, env_ids, asset_cfg: SceneEntityCfg, cube_cfg: SceneEn
     for k, j in enumerate(arm):
         q[:, robot.joint_names.index(j)] = poses["down"][k]
     for j, sg in GRIP_SIGNS.items():
-        q[:, robot.joint_names.index(j)] = sg * 1.1  # B1: 开爪放块，禁闭爪塞块
+        q[:, robot.joint_names.index(j)] = sg * 0.32  # 课程: 正确闭爪(gap28.4)轻压夹持，非旧3.7mm夹死
     robot.write_joint_state_to_sim_index(position=q, velocity=torch.zeros_like(q), joint_ids=list(range(robot.num_joints)), env_ids=ids)
     gp = grasp_pos(env)[ids]
     cube = env.scene[cube_cfg.name]
-    cp = gp + torch.tensor([0.0, 0.0, 0.02], device=env.device)  # B1: 垫中心上方 2cm 自由落入开爪
+    cp = gp + torch.tensor([0.0, 0.0, 0.0], device=env.device)  # 块心=垫中心，已夹持状态开始
     cube.write_root_state_to_sim(torch.cat([cp,
                                             torch.tensor([1.0, 0, 0, 0], device=env.device).expand(len(ids), 4),
                                             torch.zeros(len(ids), 6, device=env.device)], 1), env_ids=ids)
