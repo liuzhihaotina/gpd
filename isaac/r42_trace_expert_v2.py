@@ -26,7 +26,7 @@ add_launcher_args(parser)
 args_cli = parser.parse_args()
 
 sys.path.insert(0, "/root/autodl-tmp/isaac_smoke/assets")
-from lift_env_cfg import LiftEnvCfg, cube_pos, GRIP_SIGNS
+from lift_env_cfg import LiftEnvCfg, LiftSceneCfg, cube_pos, GRIP_SIGNS
 import lift_env_cfg as _L
 def grasp_pos(env):
     robot = env.scene["robot"]
@@ -66,13 +66,17 @@ def _record(env):
         ro = robot.data.body_pos_w.torch[0, robot.find_bodies("r_out_link")[0][0]]
         gap = float((lo - ro).norm()) * 1000
         rj = float(robot.data.joint_pos.torch[0, robot.joint_names.index("r_joint")])
-        gm = float((cp - (lo + ro) * 0.5).norm()) * 1000
+        tipmid = (lo + ro) * 0.5
+        gm = float((cp - tipmid).norm()) * 1000
+        rel = (cp - tipmid).cpu().numpy()
     except Exception:
         gap, rj, gm = -1.0, 0.0, -1.0
     TRACE.append({"n": _FRAME_I[0], "cube": [round(float(v), 5) for v in cp],
                   "nearest": robot.body_names[k], "dist_mm": round(float(d[k]) * 1000, 1),
                   "tip_gap_mm": round(gap, 1), "r_joint": round(rj, 4),
-                  "cube_to_tipmid_mm": round(gm, 1)})
+                  "cube_to_tipmid_mm": round(gm, 1),
+                  "d_xyz_mm": [round(float(v) * 1000, 1) for v in rel],
+                  "tipmid": [round(float(v), 4) for v in tipmid]})
     cam = _CAM[0]
     if cam is not None and not args_cli.no_frames:
         import os
