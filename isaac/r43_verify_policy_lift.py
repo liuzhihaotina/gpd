@@ -180,6 +180,9 @@ with launch_simulation(VerifyEnvCfg().sim, args_cli):
           f"final_lift_mm={trace[-1]['lift_mm']:.1f}")
     ok = best >= 10
     print("VERIFY_GRASP_OK" if ok else "VERIFY_GRASP_FAIL")
-    if max_d > 200.0:
-        print("VERIFY_WARN_CUBE_EJECTED (max d_tipmid > 200mm → 方块被打飞，非抓取)")
+    disp = max(((t["cube"][0] - trace[0]["cube"][0]) ** 2 +
+                (t["cube"][1] - trace[0]["cube"][1]) ** 2) ** 0.5 for t in trace) * 1000
+    print(f"VERIFY cube_xy_displacement_mm={disp:.1f}")
+    if disp > 120.0:
+        print("VERIFY_WARN_CUBE_EJECTED (方块自身 xy 位移 >120mm → 被打飞，非抓取)")
     env.close()
