@@ -24,11 +24,10 @@ case "$TASK" in
   *) echo "!! task 必须是 place_side|place_in|push_side|stack|handover_static"; exit 2 ;;
 esac
 
-# prompt：给检测器用（找 A）。B 不需要检测，靠人工摆
-case "$TASK" in
-  push_side) PROMPT_A="the $A" ;;
-  *)         PROMPT_A="the $A" ;;
-esac
+# 检测器默认关闭：cloud 检测要连云端、local 要 ~9 s/帧，都不适合交互采集。
+# 关掉只影响 u/v/w 特征（事后可用 scripts/backfill_uv.py 补），帧+位形+动作全部照常记录。
+PROMPT_ARG=()
+[ "${DETECT:-0}" = "1" ] && PROMPT_ARG=(--prompt "the $A" --detector "${DETECTOR:-cloud}")
 
 MAP_DIR=/home/dir/ws/tools/general_vla/data/task_batches
 mkdir -p "$MAP_DIR"
@@ -59,7 +58,7 @@ echo "   本任务动作要点：$HINT"
 read -r -p "准备好按回车开始（q 退出）> " go
 [ "${go:-}" = "q" ] && exit 0
 
-python3 scripts/collect_manual.py --object "$A" --prompt "$PROMPT_A" --n "$N" --save-ext
+python3 scripts/collect_manual.py --object "$A" --n "$N" --save-ext "${PROMPT_ARG[@]}"
 echo
 echo "== 本批结束。刚采的集在 data/collect/$(date +%Y%m%d)/episodes*"
 echo "   下一步：bash src/command/22_build_task_dataset.sh $MAP"
