@@ -302,7 +302,10 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
                     if got > cur['1'] + 10:          # closed further: this is now the grip
                         _ax, _ = read_axes(ch)            # 总线静默时是 (None, None)
                         closed_axes, closed_id1 = (dict(_ax) if _ax else None), got
-                    elif got < 300:                  # opened wide: nothing held any more
+                    elif got <= cur['1'] - 100:
+                        # 松开了：判据从「ID1 < 300」改成「比夹持值松了 100 以上」。
+                        # 旧的绝对值 300 让 300–450 之间的分档松爪（如 1=320 轻放）被当成
+                        # 还夹着，收尾会再"放回"一次，整集作废（2026-12-13 采集时发现）。
                         closed_axes = None
                     cur['1'] = got
                     after_move('after_close' if closed_axes else 'manual')
