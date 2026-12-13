@@ -24,6 +24,7 @@ CLOSE_RISE = 25
 ID1_CLOSED = 450
 
 REQUIRED = {
+    'grasp': ['close', 'lift'],            # 旧 857 集：抓取-抬升，无放置
     'place_side': ['close', 'lift', 'transport', 'release'],
     'place_in': ['close', 'lift', 'transport', 'release_above_table'],
     'push_side': ['push'],
@@ -31,6 +32,8 @@ REQUIRED = {
     'handover_static': ['close', 'air_grasp', 'lift', 'release'],
 }
 INSTRUCTIONS = {
+    'grasp': ['grasp the object on the table', 'pick up the {A} on the table',
+              'grab the {A}'],
     'place_side': ['put the {A} on the left side of the {B}', 'place the {A} to the left of the {B}',
                    'move the {A} beside the {B} on the left'],
     'place_in': ['put the {A} in the {B}', 'place the {A} into the {B}', 'drop the {A} in the {B}'],

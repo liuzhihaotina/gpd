@@ -16,6 +16,7 @@ import argparse, collections, hashlib, json
 from pathlib import Path
 
 ORDER = ('2', '3', '4', '5', '6', '1')
+GRASP_INSTR = ['grasp the object on the table']   # 旧抓取集默认任务串
 
 
 def h(s: str) -> int:
@@ -48,6 +49,7 @@ def main():
 
     ep_task: dict[int, str] = {}
     ep_eid: dict[int, str] = {}
+    n_default = 0
     for p in parquets:
         tb = pq.read_table(p, columns=['observation.state'])
         st = tuple(round(float(v), 3) for v in tb.column('observation.state')[0].as_py())
@@ -56,10 +58,13 @@ def main():
         if not cand:
             raise SystemExit(f'FATAL: 解不出 {p.name} 对应的 episode（长度/首帧 state 不匹配）')
         ann_file = args.episodes / cand[0] / 'annotation.json'
-        if not ann_file.exists():
-            raise SystemExit(f'FATAL: {cand[0]} 缺 annotation.json（先跑 annotate_task_episodes.py --write）')
-        ann = json.loads(ann_file.read_text())
-        instrs = ann.get('instruction') or []
+        if ann_file.exists():
+            ann = json.loads(ann_file.read_text())
+            instrs = ann.get('instruction') or []
+        else:
+            # 旧 857 抓取集没有 annotation：归入 grasp 任务，保留原通用指令（与 ours20a 训练口径一致）
+            instrs = GRASP_INSTR
+            n_default += 1
         if not instrs:
             raise SystemExit(f'FATAL: {cand[0]} annotation 没有 instruction')
         ep_eid[ei] = cand[0]
@@ -67,7 +72,7 @@ def main():
 
     tasks = sorted(set(ep_task.values()))
     tidx = {t: i for i, t in enumerate(tasks)}
-    print(f'{len(ep_task)} 集 / {len(tasks)} 条唯一指令')
+    print(f'{len(ep_task)} 集 / {len(tasks)} 条唯一指令（无 annotation 走 grasp 默认串：{n_default} 集）')
     for t in tasks:
         print(f'  {tidx[t]:3d}  {t}')
     if args.dry_run:
