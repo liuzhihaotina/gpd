@@ -18,8 +18,8 @@ s34 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s34)
 
 URDF = HERE.parent / "isaac/assets/urdf/armpi_ultra_clean.urdf"
-OUT = HERE.parent / "isaac/assets/urdf/armpi_ultra_fix.urdf"
-MARGIN = 0.002
+OUT = HERE.parent / "isaac/assets/urdf/armpi_ultra_fix3.urdf"
+MARGIN = 0.017  # 块半宽15mm+2mm：指根/指中体必须让出方块通道
 CANDIDATES = ["l_link", "r_link", "l_in_link", "r_in_link", "l_out_link", "r_out_link"]
 
 

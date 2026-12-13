@@ -108,7 +108,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--x", type=float, default=0.15)
     ap.add_argument("--y", type=float, default=0.0)
-    ap.add_argument("--down_z", type=float, default=0.004)  # 补偿 PD sag
+    ap.add_argument("--down_z", type=float, default=0.015)  # 块心高度（高刚度下无需 sag 补偿）
+    ap.add_argument("--grip_open", type=float, default=1.1)
+    ap.add_argument("--grip_close", type=float, default=-0.693)
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "assets/grasp_poses.json"))
     a = ap.parse_args()
     fk = FK()
@@ -128,9 +130,9 @@ def main():
         return best, be
 
     BZ = 0.04  # sim 中 base 初始高度；FK 以 base 为原点
-    q_above, e1 = multistart(np.array([a.x, a.y, 0.09 - BZ]), 0.8)
-    q_down, e2 = multistart(np.array([a.x, a.y, a.down_z - BZ]), 0.8, warm=q_above, near=True)
-    q_lift, e3 = multistart(np.array([a.x, a.y, 0.15 - BZ]), -0.75, warm=q_down, near=True)
+    q_above, e1 = multistart(np.array([a.x, a.y, 0.09 - BZ]), a.grip_open)
+    q_down, e2 = multistart(np.array([a.x, a.y, a.down_z - BZ]), a.grip_open, warm=q_above, near=True)
+    q_lift, e3 = multistart(np.array([a.x, a.y, 0.15 - BZ]), a.grip_close, warm=q_down, near=True)
     out = {"cube_xy": [a.x, a.y],
            "above": q_above.tolist(), "down": q_down.tolist(), "lift": q_lift.tolist(),
            "errors_mm": [e1 * 1000, e2 * 1000, e3 * 1000]}

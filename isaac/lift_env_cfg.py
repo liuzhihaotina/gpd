@@ -45,6 +45,18 @@ class CoupledGripperAction(JointPositionAction):
     def action_dim(self) -> int:
         return 1
 
+    def reset(self, env_ids=None):
+        super().reset(env_ids)
+        n = self._env.num_envs
+        full = (self.cfg.open_pos * self._signs).unsqueeze(0).expand(n, 6).clone()
+        if env_ids is not None and not isinstance(env_ids, slice) and len(env_ids) < n:
+            cur = self._processed_actions
+            if cur.shape[1] == 6:
+                full[env_ids] = cur[env_ids] * 0 + full[env_ids]
+            self._processed_actions = full
+        else:
+            self._processed_actions = full
+
     def process_actions(self, actions: torch.Tensor):
         self._raw_actions = actions
         a = actions[:, :1].clamp(-1.0, 1.0)
@@ -55,8 +67,8 @@ class CoupledGripperAction(JointPositionAction):
 @configclass
 class CoupledGripperActionCfg(JointPositionActionCfg):
     class_type: type = CoupledGripperAction
-    open_pos: float = 0.8
-    close_pos: float = -0.8
+    open_pos: float = 1.1   # F1/FK: 指尖距 ~61.6mm
+    close_pos: float = -0.693  # F2: 指尖距 27.1mm = 30mm 块 -2.9mm
     signs: dict = GRIP_SIGNS
 
 
@@ -146,8 +158,10 @@ class LiftSceneCfg(ReachSceneCfg):
 
     def __post_init__(self):
         self.robot.init_state.pos = (0.0, 0.0, 0.04)
-        self.robot.init_state.joint_pos = dict(zip(
+        _home = dict(zip(
             ["joint1", "joint2", "joint3", "joint4", "joint5"], [0.0, -0.3938, 1.3826, 1.6382, 0.0]))
+        _home.update({k: 1.1 * v for k, v in GRIP_SIGNS.items()})  # F1: HOME 开爪 ~60mm
+        self.robot.init_state.joint_pos = _home
 
 
 @configclass
