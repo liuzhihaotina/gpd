@@ -61,7 +61,7 @@ class CoupledGripperAction(JointPositionAction):
     def process_actions(self, actions: torch.Tensor):
         self._raw_actions = actions
         a = actions[:, :1].clamp(-1.0, 1.0)
-        cur = self._asset.data.joint_pos.torch[:, self._joint_ids[0]] / self._signs[0]
+        cur = (self._asset.data.joint_pos.torch[:, self._joint_ids[0]] / self._signs[0]).unsqueeze(1)
         r = torch.where(a > 0.5, self.cfg.open_pos,
                         torch.where(a < -0.5, self.cfg.close_pos, cur))  # 中性=保持开度
         self._processed_actions = r * self._signs

@@ -81,7 +81,7 @@ class FK:
             if j["type"] == "revolute":
                 R[:3, :3] = axis_angle(j["axis"], q.get(name, 0.0))
             T[j["child"]] = Tp @ O @ R
-        return (T["l_out_link"][:3, 3] + T["r_out_link"][:3, 3]) / 2
+        return (T["l_in_link"][:3, 3] + T["r_in_link"][:3, 3]) / 2  # 垫接触在 l_in/r_in，非指尖 l_out
 
 
 def solve(fk, target, q0, grip, iters=400, reg=None, rw=0.0):

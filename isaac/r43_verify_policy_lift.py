@@ -56,8 +56,8 @@ def lookat(pos, tgt, up=(0.0, 0.0, 1.0)):
             (Rm[1, 0] - Rm[0, 1]) / s, 0.25 * s)
 
 
-CP = (0.40, -0.24, 0.21)
-CT = (0.16, 0.0, 0.05)
+CP = (0.62, -0.48, 0.34)   # 更宽：能看全夹爪+方块+一段桌面
+CT = (0.14, 0.0, 0.05)
 
 
 @configclass
@@ -65,7 +65,7 @@ class VerifyScene(LiftSceneCfg):
     close_cam: CameraCfg = CameraCfg(
         prim_path="{ENV_REGEX_NS}/CloseCam",
         offset=CameraCfg.OffsetCfg(pos=CP, rot=lookat(CP, CT), convention="world"),
-        spawn=sim_utils.PinholeCameraCfg(focal_length=35.0, focus_distance=400.0,
+        spawn=sim_utils.PinholeCameraCfg(focal_length=24.0, focus_distance=400.0,
                                         horizontal_aperture=20.955, clipping_range=(0.02, 10.0)),
         width=848, height=480, data_types=["rgb"],
         renderer_cfg=NewtonWarpRendererCfg(), update_period=0.0)
@@ -94,6 +94,11 @@ print(f"[verify] ckpt={args_cli.ckpt} std_type={std_type}")
 with launch_simulation(VerifyEnvCfg().sim, args_cli):
     cfg = VerifyEnvCfg()
     cfg.scene.num_envs = args_cli.num_envs
+    try:  # 训练 env 的方块没配 visual_material → 默认灰，这里补成实机红块
+        cfg.scene.cube.spawn.visual_material = sim_utils.PreviewSurfaceCfg(
+            diffuse_color=(0.85, 0.08, 0.08))
+    except Exception as _e:
+        print("[verify] 方块材质注入失败:", _e)
     cfg.episode_length_s = 60.0
     cfg.scene.robot.spawn.usd_path = args_cli.usd
     if args_cli.no_curriculum and hasattr(cfg.events, "grasp_start"):
