@@ -12,6 +12,7 @@
 #  产物: diffusion_grasp/data/collect/<date>/{episodes,rejected}/<stamp>
 #  同时把 task 元数据写进 batch 清单，供 22_build_task_dataset.sh 使用
 set -uo pipefail
+SELF_DIR="$(cd "$(dirname "$0")" && pwd)"   # 先固化绝对路径：后面会 cd 到 diffusion_grasp
 DG=/home/dir/ws/tools/diffusion_grasp
 TASK="${1:?用法: 21_collect_task.sh <task> <A> <B|-> <n>}"
 A="${2:?缺 A 物体名}"
@@ -46,7 +47,7 @@ PY
 
 # 前置：机械臂/ROS/相机/HOME 一条命令搞定（SKIP_PREFLIGHT=1 可跳过）
 if [ "${SKIP_PREFLIGHT:-0}" != "1" ]; then
-  bash "$(dirname "$0")/23_collect_preflight.sh" ${PREFLIGHT_ARGS:-} || {
+  bash "$SELF_DIR/23_collect_preflight.sh" ${PREFLIGHT_ARGS:-} || {
     echo "!! 前置未通过，已中止（修好后重跑本命令即可）"; exit 1; }
   echo
 fi
