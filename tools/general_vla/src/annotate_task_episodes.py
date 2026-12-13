@@ -196,8 +196,17 @@ def main():
                     'b_at': meta.get('b_at'),
                     'target_object': meta.get('target_object'),
                     'instruction': [t.format(A=A, B=Bn) for t in INSTRUCTIONS[meta['task']]]})
-        # 关系校验：A 松爪点 vs B 所在格（都在机器人 base 系，不用相机）
-        chk = G.check_relation(meta['task'], ann.get('target_xy_mm'), meta.get('b_at'))
+        # 关系校验：A 松爪点 vs B 位置（都在机器人 base 系）
+        # B 优先从本集 HOME 腕图自动测（无需操作员填格名）；测不到才退回 b_at 格名
+        b_auto = G.auto_b(ep, meta.get('target_object'))
+        if b_auto and b_auto.get('xy_mm'):
+            ann['b_xy_mm'] = b_auto['xy_mm']
+            ann['b_source'] = b_auto['source']
+            chk = G.check_relation_xy(meta['task'], ann.get('target_xy_mm'), b_auto['xy_mm'])
+        else:
+            chk = G.check_relation(meta['task'], ann.get('target_xy_mm'), meta.get('b_at'))
+            if chk['ok'] is not None:
+                ann['b_source'] = f"b_at={meta.get('b_at')}"
         ann['label_check'] = chk
 
         if args.write:

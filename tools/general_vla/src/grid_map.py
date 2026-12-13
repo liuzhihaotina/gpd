@@ -18,6 +18,7 @@
 """
 from __future__ import annotations
 import json
+import pathlib
 from pathlib import Path
 
 LAW = Path('/home/dir/ws/tools/diffusion_grasp/data/calib_reach/law.json')
@@ -84,6 +85,25 @@ def check_relation(task: str, target_xy_mm, b_at: str | None, margin_mm: float =
             'dy_mm': round(dy, 1)}
 
 
+def check_relation_xy(task: str, target_xy_mm, b_xy_mm, margin_mm: float = 30.0) -> dict:
+    """同 check_relation，但 B 的位置直接以机器人坐标给出（自动测得）。"""
+    spec = RELATION.get(task)
+    if not spec:
+        return {'ok': None, 'reason': '该任务不做关系校验', 'dy_mm': None}
+    want, desc = spec
+    if not target_xy_mm or not b_xy_mm:
+        return {'ok': None, 'reason': '缺 A 或 B 的坐标', 'dy_mm': None}
+    dy = float(target_xy_mm[1]) - float(b_xy_mm[1])
+    if abs(dy) < margin_mm:
+        return {'ok': False, 'reason': f'A 几乎压在 B 上（Δy={dy:+.0f} mm < {margin_mm:.0f}）',
+                'dy_mm': round(dy, 1)}
+    got = 'left' if dy > 0 else 'right'
+    if got == want:
+        return {'ok': True, 'reason': f'A 在 B 左侧 Δy={dy:+.0f} mm', 'dy_mm': round(dy, 1)}
+    return {'ok': False, 'reason': f'要求 {want}，实测 A 在 B {got}（Δy={dy:+.0f} mm）——标签与动作相反',
+            'dy_mm': round(dy, 1)}
+
+
 if __name__ == '__main__':
     import sys
     print('cells:'); [print(f'  {k:3s} x={v[0]:4d} y={v[1]:5d} pitch={v[2]}') for k, v in CELLS.items()]
@@ -94,3 +114,77 @@ if __name__ == '__main__':
         print('与缓存不一致:', diff or '无')
     if len(sys.argv) > 1 and sys.argv[1].startswith('{'):   # 直接传入 json 参数试算
         pass
+
+
+# ── B 的自动定位（不用操作员填格名）──────────────────────────────────────────
+COLOUR_BY_NAME = {          # 物体名 → 检测颜色（object_profiles.json 优先，这里兜底）
+    'green_block_30mm': 'green', 'red_block_30mm': 'red', 'blue_cuboid_30mm': 'blue',
+    'red_cylinder_30mm': 'red', 'little_orange_45mm': 'orange', 'orange_55mm': 'orange',
+    'yellow_eraser_20mm': 'yellow', 'yellow_screwdriver_13mm': 'yellow',
+}
+HSV = {'red': ((0, 70, 60), (10, 255, 255)), 'orange': ((8, 80, 80), (25, 255, 255)),
+       'yellow': ((22, 80, 80), (38, 255, 255)), 'green': ((40, 60, 50), (95, 255, 255)),
+       'blue': ((95, 70, 50), (130, 255, 255)), 'purple': ((130, 50, 50), (165, 255, 255))}
+
+
+def locate_wrist(img_path, colour: str, min_px: int = 400):
+    """腕图里找某颜色的最大块 → 质心 (u, v) 与其面积；用 law 换成机器人坐标。
+
+    腕部相机刚性固定在臂上，HOME 视角下这张图与 law.json 的像素标定是同一套，
+    所以不需要外部相机、也不需要外参。
+    """
+    import cv2
+    import numpy as np
+    from PIL import Image
+    img = np.asarray(Image.open(img_path).convert('RGB'))
+    hsv = cv2.cvtColor(img, cv2.COLOR_RGB2HSV)
+    lo, hi = HSV[colour]
+    m = cv2.inRange(hsv, np.array(lo, np.uint8), np.array(hi, np.uint8))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    n, lab, stats, cent = cv2.connectedComponentsWithStats(m, 8)
+    if n < 2:
+        return None
+    k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    area = int(stats[k, cv2.CC_STAT_AREA])
+    if area < min_px:
+        return None
+    u, v = float(cent[k][0]), float(cent[k][1])
+    law = json.loads(LAW.read_text())
+    import sys
+    sys.path.insert(0, '/home/dir/ws/tools/diffusion_grasp/scripts')
+    import place as PL
+    x, y, _ = PL.target_point(law, u, v)
+    return {'colour': colour, 'uv': [round(u, 1), round(v, 1)], 'px': area,
+            'xy_mm': [round(x * 1000, 1), round(y * 1000, 1)]}
+
+
+def auto_b(ep_dir, b_name: str | None):
+    """从一集的 HOME 腕图自动测 B 的位置（机器人 base, mm）。找不到返回 None。"""
+    from pathlib import Path
+    ep = Path(ep_dir)
+    steps_file = ep / 'steps.jsonl'
+    if not steps_file.exists():
+        return None
+    steps = [json.loads(l) for l in steps_file.read_text().split('\n') if l.strip()]
+    if not steps:
+        return None
+    colour = COLOUR_BY_NAME.get(b_name or '')
+    if colour is None:
+        prof = Path('/home/dir/ws/tools/diffusion_grasp/data/object_profiles.json')
+        if prof.exists() and b_name:
+            colour = (json.loads(prof.read_text()).get(b_name) or {}).get('color')
+    if not colour:
+        return None
+    for s in steps:                      # 优先 HOME 那张，退而用第一张有图的
+        rel = s.get('frame') or s.get('image')     # data/episodes 用 frame, collect 用 image
+        if not rel:
+            continue
+        # data/episodes 里 frame 只存文件名，实体在 frames/ 下；collect 里是 frames/xxx.jpg
+        cand = [ep / rel, ep / 'frames' / rel, ep / 'frames' / pathlib.Path(rel).name]
+        p = next((c for c in cand if c.is_file()), None)
+        if p is not None:
+            r = locate_wrist(p, colour)
+            if r:
+                r['source'] = f'auto:{p.name}'
+                return r
+    return None
