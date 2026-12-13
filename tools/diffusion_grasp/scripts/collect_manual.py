@@ -20,6 +20,8 @@ Commands at the prompt (several separated by spaces are run in order):
     l / l+100       lift straight up 30 mm / 100 mm (wrist pitch adapts; stops at the top)
     pl=左下         put the held object down at a region (place.py, calibration law):
                     左上 上 右上 / 左 中 右 / 左下 下 右下 (上 = far), or pl=u,v
+    r               声明"已在目标位松开"：收尾不再执行放回，直接回 HOME
+                     （轻放用 1=400 这类值时，松爪判据是"比夹持值低 60"；拿不准就敲 r）
     s               show the current pose, grasp point and detection
     y / n           finish: success / failure -> put the object back, open, go HOME
     q               finish without saving (still puts back / opens and goes HOME)
@@ -256,7 +258,7 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
         return True
 
     while True:
-        line = input('指令（3=280 z-8 e c o l pl=左下 s y n q，可连写）> ').strip()
+        line = input('指令（3=280 z-8 e c o l pl=左下 r s y n q，可连写）> ').strip()
         if not line:
             continue
         # consecutive k=v tokens form one simultaneous move: '5=430 4=770 2=140' moves the
@@ -302,10 +304,9 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
                     if got > cur['1'] + 10:          # closed further: this is now the grip
                         _ax, _ = read_axes(ch)            # 总线静默时是 (None, None)
                         closed_axes, closed_id1 = (dict(_ax) if _ax else None), got
-                    elif got <= cur['1'] - 100:
-                        # 松开了：判据从「ID1 < 300」改成「比夹持值松了 100 以上」。
-                        # 旧的绝对值 300 让 300–450 之间的分档松爪（如 1=320 轻放）被当成
-                        # 还夹着，收尾会再"放回"一次，整集作废（2026-12-13 采集时发现）。
+                    elif got <= cur['1'] - 60:
+                        # 松开了：比夹持值松 60 pulse 以上即可（轻放常只降到 400，
+                        # 夹持 503 → 412 是 91，旧的 100 阈值会误判成"还夹着"）。
                         closed_axes = None
                     cur['1'] = got
                     after_move('after_close' if closed_axes else 'manual')
@@ -385,6 +386,13 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
                 closed_axes = None             # released: finish must not put it back again
                 placed = res
                 after_move('placed')
+            elif tok == 'r':
+                # 显式声明：物体已经在目标位松开，收尾不要再"放回"
+                if closed_axes is None:
+                    print('  （本来就没夹着，r 无副作用）')
+                else:
+                    print(f'  声明已松开（原夹持 {closed_id1}），收尾将直接回 HOME')
+                closed_axes, closed_id1 = None, None
             elif tok == 's':
                 x, y, z, _, pt = K.fk(a)
                 f2 = ch.call({'cmd': 'features'})

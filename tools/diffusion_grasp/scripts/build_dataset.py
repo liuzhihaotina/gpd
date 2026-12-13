@@ -194,6 +194,13 @@ def build_episode(ep_dir, rel):
     first, last = snaps[0], snaps[-1]
     net = {k: int(last['axes'][k]) - int(first['axes'][k]) for k in ARM}
     id1_closed = next(n for t, n in zip(transitions, next_id1) if t['close']) if closed else None
+    # 手动采集的 c 是 50 pulse 一步逐渐收紧（220→336→478→518），第一个跨越 CLOSE_RISE
+    # 的那一步（336）只是"开始夹"，真正夹住是后续读到的值。label.json 里的 id1_closed
+    # 是操作员看到夹住时的读回值，以它为准（2026-12-13 实测 index 记 336、实际 518）。
+    if (label.get('label_source') or '').startswith('manual') \
+            and isinstance(label.get('id1_closed'), int) and label['id1_closed'] > 450 \
+            and (id1_closed is None or label['id1_closed'] > id1_closed):
+        id1_closed = label['id1_closed']
     lab_src = label.get('label_source') or ''
     obj = meta.get('object') or 'red_block_30mm'
     row = {
