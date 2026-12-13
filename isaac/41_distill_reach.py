@@ -136,7 +136,7 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
             proprio = torch.cat([obs["policy"][:, :22], last_act], 1)
             with torch.no_grad():
                 s_act = student(w, e, d, proprio)
-            g_open = torch.full((env.num_envs, 1), -1.0, device=env.device)
+            g_open = torch.full((env.num_envs, 1), 1.0, device=env.device)  # 新语义 +1=开
             obs, rew, term, trunc, info = env.step(torch.cat([s_act, g_open], 1))
             with torch.no_grad():
                 from tensordict import TensorDict
@@ -170,7 +170,7 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
         proprio = torch.cat([obs["policy"][:, :22], last_act], 1)
         with torch.no_grad():
             s_act = student(w, e, d, proprio)
-        g_open = torch.full((env.num_envs, 1), -1.0, device=env.device)
+        g_open = torch.full((env.num_envs, 1), 1.0, device=env.device)  # 新语义 +1=开
         obs, rew, term, trunc, info = env.step(torch.cat([s_act, g_open], 1))
         last_act = s_act
         robot = env.scene["robot"]
