@@ -1,5 +1,5 @@
 {
-  "_note": "渲染侧复刻相机参数 v1（取景级，非手眼标定）。ext 为对照真实 D435i 帧调出；wrist 为近似占位，精确值以训练侧手眼标定产物为准。quat 约定: Isaac Lab OffsetCfg convention=world, (x,y,z,w), identity=水平朝+X。",
+  "_note": "渲染侧复刻相机参数 v1（取景级，非手眼标定）。ext 为对照真实 D435i 帧调出；wrist 为近似占位，精确值以训练侧手眼标定产物为准。quat 约定: Isaac Lab OffsetCfg convention=world, (x,y,z,w), identity=水平朝+X。 wrist 朝向已于 2026-12-13 对照真机腕部帧修正（FK 解算）。",
   "external_d435i": {
     "parent": "/World (world frame)",
     "position_m": [
@@ -39,13 +39,13 @@
     "offset_position_m": [
       0.0,
       0.0,
-      0.04
+      0.05
     ],
     "offset_quaternion_xyzw": [
-      0.0,
-      0.417857,
-      0.0,
-      0.908513
+      0.05911,
+      -0.77568,
+      0.54493,
+      0.31273
     ],
     "resolution": [
       640,
@@ -60,7 +60,17 @@
       ]
     },
     "calibrated": false,
-    "caveat": "近似占位：朝前下看；真实腕相机内参/外参请用 ws 手眼标定产物覆盖"
+    "caveat": "convention=world 下渲染器前向=-X；quat 由 FK 对照真机腕部帧解算并取反 forward；pos 在外壳顶外",
+    "up_vector_local": [
+      -0.8818,
+      -0.0002,
+      0.4717
+    ],
+    "view_dir_local": [
+      0.7974,
+      -0.2491,
+      -0.5496
+    ]
   },
   "third_person": {
     "parent": "/World",

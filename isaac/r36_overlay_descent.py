@@ -55,8 +55,8 @@ class OverlayScene(LiftSceneCfg):
         renderer_cfg=NewtonWarpRendererCfg(), update_period=0.0)
     wrist_cam: CameraCfg = CameraCfg(
         prim_path="{ENV_REGEX_NS}/Robot/Geometry/base_link/link1/link2/link3/link4/camera_connet_link/WristCam",
-        offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 0.04),
-                                   rot=lookat((0.0, 0.0, 0.04), (0.12, 0.0, -0.10)),
+        offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 0.05),
+                                   rot=(0.05911, -0.77568, 0.54493, 0.31273),
                                    convention="world"),
         spawn=sim_utils.PinholeCameraCfg(focal_length=15.1, focus_distance=400.0,
                                         horizontal_aperture=20.955, clipping_range=(0.02, 10.0)),
