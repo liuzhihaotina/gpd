@@ -32,7 +32,7 @@ PROMPT_ARG=()
 
 # 前置：机械臂/ROS/相机/HOME 一条命令搞定（SKIP_PREFLIGHT=1 可跳过）
 if [ "${SKIP_PREFLIGHT:-0}" != "1" ]; then
-  bash "$SELF_DIR/23_collect_preflight.sh" ${PREFLIGHT_ARGS:-} || {
+  PF_QUIET=1 bash "$SELF_DIR/23_collect_preflight.sh" ${PREFLIGHT_ARGS:-} || {
     echo "!! 前置未通过，已中止（修好后重跑本命令即可）"; exit 1; }
   echo
 fi
@@ -55,14 +55,8 @@ PY
 echo "== 任务 $TASK：A=$A B=$B 目标 $N 集"
 echo "   提示：T1/T2/T4 每集要把 A 放到 B 附近/容器/顶面；T3 不闭爪直接推；T5 由人手静止持物"
 echo "   HOME 后按回车采集；单集内用 z/x 微调、c 闭爪、o 张爪、l 抬起、y/n 判定"
-case "$TASK" in
-  place_side) HINT="抓 A → 抬 → 横移到 B 左侧约 50 mm → 降到桌面 → 张爪（o）→ 抬离" ;;
-  place_in)   HINT="抓 A → 抬 → 移到容器口上方 → 降到口沿+10 mm 左右 → 张爪（o）→ 抬离" ;;
-  push_side)  HINT="不闭爪 → 降到物体侧面（略低于顶面）→ 横向推到目标线 → 抬离" ;;
-  stack)      HINT="抓 A → 抬到 B 顶面+15 mm → 缓降 → 张爪（o）→ 抬离" ;;
-  handover_static) HINT="人手静止持物 → 从上方抓（空中）→ 抬 → 移到桌面 → 张爪" ;;
-esac
 echo "   本任务动作要点：$HINT"
+python3 "$GV/src/print_task_card.py" "$TASK" "$A" "$B"
 read -r -p "准备好按回车开始（q 退出）> " go
 [ "${go:-}" = "q" ] && exit 0
 

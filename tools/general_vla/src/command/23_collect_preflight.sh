@@ -139,8 +139,12 @@ fi
 
 echo
 if [ "$FAILED" = 0 ]; then
-  echo "== 前置全过，可以采集："
-  echo "   bash $DG/../general_vla/src/command/21_collect_task.sh place_side red_block_30mm green_block_30mm 10"
+  if [ "${PF_QUIET:-0}" = "1" ]; then
+    echo "== 前置全过"
+  else
+    echo "== 前置全过，可以采集："
+    echo "   bash $DG/../general_vla/src/command/21_collect_task.sh place_side red_block_30mm green_block_30mm 10"
+  fi
 else
   echo "== 有项目未通过，先按上面提示修（重跑本脚本幂等）"
   exit 1

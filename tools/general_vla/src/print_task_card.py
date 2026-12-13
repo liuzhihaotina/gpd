@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""print_task_card.py — 采集前把「这一批到底要做什么」清楚地打出来。
+
+用法: python3 src/print_task_card.py <task> <A物体名> <B参照物|->
+
+内容：训练用英文指令、A/B 身份、摆场要求、本集按键顺序、成功判据。
+由 21_collect_task.sh 调用，操作员不必再去翻文档。
+"""
+from __future__ import annotations
+import sys
+
+NOUN = {
+    'red_block_30mm': 'red block', 'wooden_block_40mm': 'wooden block',
+    'blue_cuboid_30mm': 'blue cuboid', 'red_cylinder_30mm': 'red cylinder',
+    'orange_55mm': 'orange', 'little_orange_45mm': 'little orange',
+    'yellow_screwdriver_13mm': 'yellow screwdriver', 'scissors_18mm': 'scissors',
+    'yellow_eraser_20mm': 'yellow eraser', 'pen_10mm': 'pen',
+    'black_yarn_32mm': 'black yarn', 'hand_cream_30mm': 'hand cream',
+    'medicine_bottle_26mm': 'medicine bottle', 'eye_cream_15mm': 'eye cream',
+    'lip_balm_20mm': 'lip balm', 'lip_balm_18mm': 'lip balm', 'green_block_30mm': 'green block',
+}
+SPEC = {
+    'place_side': dict(
+        instr='put the {a} on the left side of the {b}',
+        setup='B={B}（{b}）放桌面【中心格】——pl=左 的落点才正好在它左边；'
+              'A={A}（{a}）放工作区中间偏前；两块间距 ~60 mm',
+        keys=['对准 A（x±10 y±5 z±8 毫米微调；要大改姿态用 3=280 4=+20）',
+              'c    闭爪（夹住会停，ID1 会到 ~500 以上）',
+              'l    抬起 30 mm',
+              'pl=左  搬到 B 左侧，自动降到桌面并张爪',
+              'y    判成功'],
+        ok='物体被搬起、稳落在 B 左侧（{b} 的左边），松爪后不倒、不压到 B'),
+    'place_in': dict(
+        instr='put the {a} in the {b}',
+        setup='B={B}（{b}）摆成容器、口朝上；A={A}（{a}）放容器旁 ~60 mm',
+        keys=['对准 A', 'c 闭爪', 'l 抬起', '移到容器口上方',
+              'z-… 降到口沿上方约 10 mm', 'o 张爪', 'y 判成功'],
+        ok='物体落进容器内（在口沿 +10 mm 处松爪，没掉到外面）'),
+    'push_side': dict(
+        instr='push the {a} to the left',
+        setup='A={A}（{a}）放工作区中间；B 不参与（可填 -）',
+        keys=['不闭爪：直接降到物体侧面（略低于顶面）',
+              'x/y 横推 ≥30 mm（一次不够可多次）', 'l 抬起离开', 'y 判成功'],
+        ok='物体被推到目标线以左，全程没有夹起来（ID1 始终未闭合）'),
+    'stack': dict(
+        instr='stack the {a} on the {b}',
+        setup='B={B}（{b}）放中心格当底座；A={A}（{a}）放旁边 ~60 mm',
+        keys=['对准 A', 'c 闭爪', 'l 抬起', '移到 B 正上方',
+              'z-… 降到 B 顶面上方约 5 mm', 'o 张爪', 'y 判成功'],
+        ok='A 叠在 B 上且不滑落（松爪后 A 仍坐在 B 顶面）'),
+    'handover_static': dict(
+        instr='take the {a} from the hand',
+        setup='人手【静止】持 A={A}（{a}），高度约 100 mm，全程不移动；没有 B',
+        keys=['对准空中的物体', 'c 闭爪（闭合时指尖应 >60 mm 高 = 空中抓）',
+              'l 抬起', '移到桌面上方', 'z-… 下降', 'o 张爪', 'y 判成功'],
+        ok='从静止的手中取出并放到桌面（动态交接不在范围内）'),
+}
+
+
+def main() -> int:
+    if len(sys.argv) < 3:
+        print('用法: print_task_card.py <task> <A> <B|->')
+        return 2
+    task, A, B = sys.argv[1], sys.argv[2], (sys.argv[3] if len(sys.argv) > 3 else '-')
+    d = SPEC.get(task)
+    if not d:
+        print(f'未知任务 {task}；可选：{", ".join(SPEC)}')
+        return 2
+    a, b = NOUN.get(A, A.replace('_', ' ')), NOUN.get(B, B.replace('_', ' '))
+    keys = '\n'.join(f'│    {i+1}) {k}' for i, k in enumerate(d['keys']))
+    print('┌── 任务卡 ────────────────────────────────────────────────────')
+    print(f'│ 任务：{task}')
+    print(f'│ 训练用指令（英文，数据集里存这一句）：{d["instr"].format(a=a, b=b)}')
+    print(f'│ A（要操作的物体）= {A}（{a}）')
+    print(f'│ B（参照物）   = {B}（{b}）' if B != '-' else '│ B（参照物）   = 无')
+    print(f'│ 摆场：{d["setup"].format(A=A, B=B, a=a, b=b)}')
+    print('│ 本集按键顺序：')
+    print(keys)
+    print(f'│ 成功判据：{d["ok"].format(a=a, b=b)}')
+    print('│ 失败按 n（照样进 rejected/，不重试、不挪物体凑成功率）')
+    print('└──────────────────────────────────────────────────────────────')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
