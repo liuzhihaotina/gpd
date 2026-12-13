@@ -100,6 +100,7 @@ def solve(fk, target, q0, grip, iters=400, reg=None, rw=0.0):
         if reg is not None:
             dq -= rw * (q - reg)
         dq[4] -= 0.05 * q[4]  # 腕滚转保持近 0，避免折叠自接触位形
+        dq[2] -= 0.05 * (q[2] + 1.3)  # joint3 拉向 -1.3，避开 -2.09 限位（gap-r 拟合在该族位形成立）
         q += np.clip(dq, -0.08, 0.08)
         q = np.clip(q, -2.09, 2.09)
     return q, np.linalg.norm(fk.tip(q, grip) - target)

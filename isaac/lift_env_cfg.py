@@ -247,11 +247,11 @@ def reset_grasp_start(env, env_ids, asset_cfg: SceneEntityCfg, cube_cfg: SceneEn
     for k, j in enumerate(arm):
         q[:, robot.joint_names.index(j)] = poses["down"][k]
     for j, sg in GRIP_SIGNS.items():
-        q[:, robot.joint_names.index(j)] = sg * -0.105
+        q[:, robot.joint_names.index(j)] = sg * 1.1  # B1: 开爪放块，禁闭爪塞块
     robot.write_joint_state_to_sim_index(position=q, velocity=torch.zeros_like(q), joint_ids=list(range(robot.num_joints)), env_ids=ids)
     gp = grasp_pos(env)[ids]
     cube = env.scene[cube_cfg.name]
-    cp = gp + torch.tensor([0.0, 0.0, 0.005], device=env.device)  # 块心对准垫中心，+3cm 会落在爪外
+    cp = gp + torch.tensor([0.0, 0.0, 0.02], device=env.device)  # B1: 垫中心上方 2cm 自由落入开爪
     cube.write_root_state_to_sim(torch.cat([cp,
                                             torch.tensor([1.0, 0, 0, 0], device=env.device).expand(len(ids), 4),
                                             torch.zeros(len(ids), 6, device=env.device)], 1), env_ids=ids)
@@ -266,7 +266,7 @@ class LiftEventsCfg:
     reset_cube = EventTermCfg(
         func=mdp.reset_root_state_uniform, mode="reset",
         params={"asset_cfg": SceneEntityCfg("cube"),
-                "pose_range": {"x": (-0.05, 0.05), "y": (-0.06, 0.06), "z": (0.0, 0.0)},  # 相对初始位的偏移！
+                "pose_range": {"x": (0.01, 0.05), "y": (-0.06, 0.06), "z": (0.0, 0.0)},  # B2: 绝对 x>=0.16 避底座 footprint
                 "velocity_range": {}})
     grasp_start = EventTermCfg(func=reset_grasp_start, mode="reset",
                                params={"asset_cfg": SceneEntityCfg("robot"), "cube_cfg": SceneEntityCfg("cube"), "frac": 0.3})
