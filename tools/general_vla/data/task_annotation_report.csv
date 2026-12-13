@@ -1,2 +1,2 @@
-id,task,ok,why,target_xy,transfer
-20261213_155912_manual,place_side,True,,"[294.8, 70.4]","[45.7, 69.4]"
+id,task,ok,why,target_xy,transfer,label_ok,dy_mm
+20261213_155912_manual,place_side,False,label:要求 left，实测 A 在 B right（Δy=-37 mm）——标签与动作相反,"[294.8, 70.4]","[45.7, 69.4]",False,-36.6

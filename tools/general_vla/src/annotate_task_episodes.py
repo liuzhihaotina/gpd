@@ -13,11 +13,13 @@ task_map.json: {"<episode_id>": {"task": "place_side", "target_object": "green_b
 阶段判定全部由轨迹反推，不依赖采集时打的 tag。
 """
 from __future__ import annotations
-import argparse, csv, json, sys
+import argparse, csv, json, pathlib, sys
 from pathlib import Path
 
 sys.path.insert(0, '/home/dir/ws/tools/diffusion_grasp/scripts')
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import arm_kinematics as K  # noqa: E402
+import grid_map as G        # noqa: E402
 
 ORDER = ('2', '3', '4', '5', '6', '1')
 CLOSE_RISE = 25
@@ -194,20 +196,28 @@ def main():
                     'b_at': meta.get('b_at'),
                     'target_object': meta.get('target_object'),
                     'instruction': [t.format(A=A, B=Bn) for t in INSTRUCTIONS[meta['task']]]})
+        # 关系校验：A 松爪点 vs B 所在格（都在机器人 base 系，不用相机）
+        chk = G.check_relation(meta['task'], ann.get('target_xy_mm'), meta.get('b_at'))
+        ann['label_check'] = chk
+
         if args.write:
             args.ann_dir.mkdir(parents=True, exist_ok=True)
             (args.ann_dir / f'{eid}.json').write_text(json.dumps(ann, indent=1, ensure_ascii=False))
             if args.in_place:
                 (ep / 'annotation.json').write_text(json.dumps(ann, indent=1, ensure_ascii=False))
-        ok = bool(success) and not miss
+        ok = bool(success) and not miss and chk['ok'] is not False
         why = [] if ok else ([f'label_success={success}'] if not success else []) + \
-                          ([f'missing:{",".join(miss)}'] if miss else [])
+                          ([f'missing:{",".join(miss)}'] if miss else []) + \
+                          ([f'label:{chk["reason"]}'] if chk['ok'] is False else [])
         rows.append({'id': eid, 'task': meta['task'], 'ok': ok, 'why': ';'.join(why),
-                     'target_xy': ann.get('target_xy_mm'), 'transfer': ann.get('transfer_mm')})
+                     'target_xy': ann.get('target_xy_mm'), 'transfer': ann.get('transfer_mm'),
+                     'label_ok': {True: 'True', False: 'False', None: 'unverified'}[chk['ok']],
+                     'dy_mm': chk.get('dy_mm')})
 
     out_csv = args.ann_dir.parent / 'task_annotation_report.csv'   # 不能放 data/episodes（会被 rmtree）
     with out_csv.open('w', newline='') as f:
-        w = csv.DictWriter(f, fieldnames=['id', 'task', 'ok', 'why', 'target_xy', 'transfer'])
+        w = csv.DictWriter(f, fieldnames=['id', 'task', 'ok', 'why', 'target_xy', 'transfer',
+                                          'label_ok', 'dy_mm'])
         w.writeheader()
         for r in rows:
             w.writerow(r)
@@ -225,6 +235,13 @@ def main():
             print(f'{t:18s} {ok:10d} {n:6d}')
             if ok < 35:
                 gate_ok = False
+        n_unv = sum(1 for r in rows if r['label_ok'] == 'unverified')
+        n_bad = sum(1 for r in rows if r['label_ok'] == 'False')
+        print(f'\n关系校验：通过 {sum(1 for r in rows if r["label_ok"] == "True")}，'
+              f'相反/不明确 {n_bad}，未校验（缺 b_at）{n_unv}')
+        if n_unv:
+            print('  !! 有集缺 b_at，关系无法校验；采集时请带第 5 个参数（B 所在格），'
+                  '否则只能靠人眼，错标签查不出来')
         print('\n验收门：每任务 ≥35 集合格；五类均有 ≥30 集')
         if not rows:
             print('GATE: FAIL —— 一集都没匹配到（批次 started_at 对不上，或本批没有合格集）')

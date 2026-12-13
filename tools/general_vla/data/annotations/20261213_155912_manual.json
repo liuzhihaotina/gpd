@@ -40,5 +40,10 @@
   "put the red block on the left side of the green block",
   "place the red block to the left of the green block",
   "move the red block beside the green block on the left"
- ]
+ ],
+ "label_check": {
+  "ok": null,
+  "reason": "缺 b_at（B 摆在哪格），无法校验：A 松爪点应在 B 所在格的左侧（机器 y 更大）",
+  "dy_mm": null
+ }
 }

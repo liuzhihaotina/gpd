@@ -80,6 +80,9 @@ def main() -> int:
     print(f'│ 摆场：{d["setup"].format(A=A, B=B, a=a, b=b)}')
     if b_at:
         print(f'│ B 本次放在【{b_at}】格')
+    else:
+        print('│ ⚠ 没告诉脚本 B 放在哪格 → 事后无法校验"左侧"标签真假')
+        print('│   建议：命令末尾加格名，如 ... 10 中')
     if task == 'place_side':
         print('│ 【开跑前必检】A 必须在 B 的右边（或前右），两块间距 ≥60 mm，都完整可见；')
         print('│   A 已经在 B 左边时不要开这一集：先把 A 挪到右边再回车（按 q 会丢弃整集）')
