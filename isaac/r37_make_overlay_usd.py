@@ -6,8 +6,9 @@ from pxr import Usd, UsdShade, UsdGeom, UsdPhysics, Sdf, Gf
 from PIL import Image
 
 BASE = "/root/autodl-tmp/isaac_smoke/assets"
-SRC = f"{BASE}/armpi_ultra_tex.usdc"
-DST = f"{BASE}/armpi_ultra_overlay.usdc"
+import sys
+SRC = sys.argv[1] if len(sys.argv) > 1 else f"{BASE}/armpi_ultra_tex.usdc"
+DST = sys.argv[2] if len(sys.argv) > 2 else f"{BASE}/armpi_ultra_overlay.usdc"
 TEXDIR = f"{BASE}/textures"
 os.makedirs(TEXDIR, exist_ok=True)
 png = os.path.join(TEXDIR, "collider_magenta.png")
