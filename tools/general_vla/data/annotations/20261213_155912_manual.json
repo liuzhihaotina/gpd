@@ -1,0 +1,44 @@
+{
+ "phases": {
+  "close": 8,
+  "lift": 9,
+  "transport": [
+   12,
+   20
+  ],
+  "release": 20,
+  "release_pose_idx": 19,
+  "release_above_table": 19
+ },
+ "steps": 21,
+ "id1_start": 291.0,
+ "id1_end": 414.0,
+ "close_z_mm": 30.0,
+ "start_xyz_mm": [
+  189.6,
+  1.6,
+  107.0
+ ],
+ "grasp_xy_mm": [
+  249.1,
+  1.0
+ ],
+ "target_xy_mm": [
+  294.8,
+  70.4
+ ],
+ "target_z_mm": 40.1,
+ "transfer_mm": [
+  45.7,
+  69.4
+ ],
+ "task": "place_side",
+ "relation": "left",
+ "b_at": null,
+ "target_object": "green_block_30mm",
+ "instruction": [
+  "put the red block on the left side of the green block",
+  "place the red block to the left of the green block",
+  "move the red block beside the green block on the left"
+ ]
+}

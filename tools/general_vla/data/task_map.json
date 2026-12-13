@@ -1,9 +1,9 @@
 {
- "20991231_888888_manual": {
+ "20261213_155912_manual": {
   "task": "place_side",
   "object_name": "red_block_30mm",
   "target_object": "green_block_30mm",
-  "b_at": "中",
+  "b_at": null,
   "relation": "left"
  }
 }

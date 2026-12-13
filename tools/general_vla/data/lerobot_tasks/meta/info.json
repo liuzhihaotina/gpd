@@ -2,7 +2,7 @@
   "codebase_version": "v2.1",
   "robot_type": "armpi_5dof",
   "total_episodes": 1,
-  "total_frames": 16,
+  "total_frames": 21,
   "total_tasks": 1,
   "chunks_size": 1000,
   "fps": 30,
