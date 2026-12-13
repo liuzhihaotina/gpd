@@ -99,6 +99,7 @@ def solve(fk, target, q0, grip, iters=400, reg=None, rw=0.0):
         dq = J.T @ np.linalg.solve(J @ J.T + 1e-6 * np.eye(3), err)
         if reg is not None:
             dq -= rw * (q - reg)
+        dq[4] -= 0.05 * q[4]  # 腕滚转保持近 0，避免折叠自接触位形
         q += np.clip(dq, -0.08, 0.08)
         q = np.clip(q, -2.09, 2.09)
     return q, np.linalg.norm(fk.tip(q, grip) - target)
@@ -110,7 +111,7 @@ def main():
     ap.add_argument("--y", type=float, default=0.0)
     ap.add_argument("--down_z", type=float, default=0.015)  # 块心高度（高刚度下无需 sag 补偿）
     ap.add_argument("--grip_open", type=float, default=1.1)
-    ap.add_argument("--grip_close", type=float, default=-0.693)
+    ap.add_argument("--grip_close", type=float, default=-0.105)
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "assets/grasp_poses.json"))
     a = ap.parse_args()
     fk = FK()

@@ -21,6 +21,7 @@ parser.add_argument("--num_envs", type=int, default=1024)
 parser.add_argument("--episodes", type=int, default=3)
 parser.add_argument("--run", default="/root/autodl-tmp/isaac_smoke/runs/lift/latest")
 parser.add_argument("--success_thresh", type=float, default=0.005)
+parser.add_argument("--usd", default=None)
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 
@@ -35,6 +36,8 @@ from isaaclab.utils import configclass
 with launch_simulation(ReachEnvCfg().sim, args_cli):
     cfg = ReachEnvCfg()
     cfg.scene.num_envs = args_cli.num_envs
+    if args_cli.usd:
+        cfg.scene.robot.spawn.usd_path = args_cli.usd
     cfg.seed = 123
     env = ManagerBasedRLEnv(cfg)
     robot = env.scene["robot"]

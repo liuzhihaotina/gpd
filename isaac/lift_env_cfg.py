@@ -4,6 +4,7 @@
 （2026-12-12 探针实测：+0.8 指尖距 5.15cm，-0.8 3.17cm，0 位 1cm）。
 桌面 = z0 地面；机器人 base init z=0.04；方块 30mm/30g，摩擦 0.9。
 """
+import numpy as np
 import torch
 
 import isaaclab.sim as sim_utils
@@ -68,7 +69,7 @@ class CoupledGripperAction(JointPositionAction):
 class CoupledGripperActionCfg(JointPositionActionCfg):
     class_type: type = CoupledGripperAction
     open_pos: float = 1.1   # F1/FK: 指尖距 ~61.6mm
-    close_pos: float = -0.693  # F2: 指尖距 27.1mm = 30mm 块 -2.9mm
+    close_pos: float = -0.105  # F2 修正: 渲染实测 gap≈30.4+27.7r(mm) → 27.5mm = 块宽-2.5mm
     signs: dict = GRIP_SIGNS
 
 
@@ -76,14 +77,38 @@ def cube_pos(env):
     return env.scene["cube"].data.root_pos_w.torch
 
 
+_O = None
+def _palm_offset():
+    """掌系锚定抓取点偏移：闭爪位形下指尖中点相对掌心（FK 一次算定，不随开合动）。"""
+    global _O
+    if _O is None:
+        import importlib.util, json
+        from pathlib import Path
+        here = Path(__file__).resolve().parent
+        spec = importlib.util.spec_from_file_location("s34", here / "34_solve_grasp_poses.py")
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        poses = json.loads((here / "assets/grasp_poses.json").read_text()) if (here / "assets/grasp_poses.json").exists() else json.loads((here / "grasp_poses.json").read_text())
+        T = m.FK().transforms(poses["down"], -0.105)
+        mid = m.FK().tip(poses["down"], -0.105)
+        palm = T["gripper_link"][:3, 3]
+        _O = np.linalg.inv(T["gripper_link"][:3, :3]) @ (mid - palm)
+    return _O
+
+
 def grasp_pos(env):
-    """抓取坐标系 = 两指尖中点（掌部 gripper_link 在其后 ~6-9cm，不能用作 EE）。"""
+    """抓取坐标系 = 掌系锚定点（闭爪垫中心），不随开合移动 → 奖励/观测信号一致。"""
+    import numpy as np
     robot = env.scene["robot"]
-    lo = robot.find_bodies("l_out_link")[0][0]
-    ro = robot.find_bodies("r_out_link")[0][0]
-    mid = (robot.data.body_pos_w.torch[:, lo] + robot.data.body_pos_w.torch[:, ro]) * 0.5
-    # l_out/r_out 原点非指尖：接触点沿指向前伸 ~2.5cm（抓取时腕朝下≈世界-z）
-    return mid - torch.tensor([0.0, 0.0, 0.025], device=mid.device)
+    gi = robot.find_bodies("gripper_link")[0][0]
+    pw = robot.data.body_pos_w.torch[:, gi]
+    qw = robot.data.body_quat_w.torch[:, gi]
+    w, x, y, z = qw[:, 0], qw[:, 1], qw[:, 2], qw[:, 3]
+    o = torch.tensor(_palm_offset(), device=pw.device, dtype=pw.dtype)
+    R = torch.stack([
+        torch.stack([1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], -1),
+        torch.stack([2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], -1),
+        torch.stack([2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)], -1)], 1)
+    return pw + torch.einsum("nij,j->ni", R, o)
 
 
 def ee_cube_dist_tanh(env, std: float):

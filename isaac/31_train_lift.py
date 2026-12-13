@@ -22,6 +22,7 @@ parser.add_argument("--num_envs", type=int, default=4096)
 parser.add_argument("--max_iterations", type=int, default=3000)
 parser.add_argument("--smoke", action="store_true")
 parser.add_argument("--seed", type=int, default=42)
+parser.add_argument("--usd", default=None)
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 
@@ -40,6 +41,8 @@ from isaaclab.utils import configclass
 with launch_simulation(ReachEnvCfg().sim, args_cli):
     cfg = ReachEnvCfg()
     cfg.scene.num_envs = args_cli.num_envs
+    if args_cli.usd:
+        cfg.scene.robot.spawn.usd_path = args_cli.usd
     cfg.seed = args_cli.seed
     env = ManagerBasedRLEnv(cfg)
 

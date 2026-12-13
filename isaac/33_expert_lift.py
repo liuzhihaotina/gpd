@@ -129,8 +129,8 @@ with launch_simulation(LiftEnvCfg().sim, args_cli):
     fk = s34.FK()
 
     # 掌系锚定抓取点：闭爪位形下指尖中点相对掌心的偏移（FK 一次算定，不随开合动）
-    _T = fk.transforms(POSES["down"], -0.693)
-    _mid = fk.tip(POSES["down"], -0.693)
+    _T = fk.transforms(POSES["down"], -0.105)
+    _mid = fk.tip(POSES["down"], -0.105)
     _palm = _T["gripper_link"][:3, 3]
     _o = np.linalg.inv(_T["gripper_link"][:3, :3]) @ (_mid - _palm)
     _gi = None
@@ -181,20 +181,19 @@ with launch_simulation(LiftEnvCfg().sim, args_cli):
         go(q.tolist(), grip, settle)
         return q.tolist()
 
-    go(POSES["above"], args_cli.open, 80)
-    print("cube after above:", cube_pos(env)[0].tolist())
+    go(POSES["above"], args_cli.open, 60)  # settle
+    cp = cube_pos(env)[0]
+    TX, TY = float(cp[0]), float(cp[1])
+    print("cube settled at:", TX, TY)
+    go_servo(POSES["above"], args_cli.open, [TX, TY, 0.09], tol=0.002)
     print("phase above: tip=", grasp_pos(env)[0].tolist())
-    go(POSES["above"], args_cli.open, 40)
-    q_down = POSES["down"]
-    go(q_down, args_cli.open, 80)
-    print("cube xy now:", cube_pos(env)[0, :2].tolist())
-    go(q_down, args_cli.open, 40)
-    for i,(t,c) in enumerate(DESC_LOG): print("desc%02d tip=%s cube=%s" % (i,t,c))
-    print("phase down: tip=", grasp_pos(env)[0].tolist(), "d_tip=", (cube_pos(env)-grasp_pos(env)).norm().item())
-    go(q_down, -0.693, 60)  # F2
+    q_down = go_servo(POSES["down"], args_cli.open, [TX, TY, cs / 2], tol=0.001)
+    print("phase down: tip=", grasp_pos(env)[0].tolist(),
+          "d_tip=", (cube_pos(env) - grasp_pos(env)).norm().item())
+    go(q_down, -0.105, 60)  # F2: gap≈27.5mm
     print("phase close: r=", robot.data.joint_pos.torch[0, ids["r_joint"]].item(),
-          "d_tip=", (cube_pos(env)-grasp_pos(env)).norm().item(), "cube_z=", cube_pos(env)[0, 2].item())
-    go_servo(POSES["lift"], -0.75, [args_cli.cube_x, args_cli.cube_y, 0.15])
+          "d_tip=", (cube_pos(env) - grasp_pos(env)).norm().item(), "cube_z=", cube_pos(env)[0, 2].item())
+    go_servo(q_down, -0.105, [TX, TY, 0.15], tol=0.002)
     step_n(env, robot, 30)
     cz = cube_pos(env)[0, 2].item()
     print("phase lift: cube_z=%.3f tip_z=%.3f" % (cz, grasp_pos(env)[0, 2].item()))
