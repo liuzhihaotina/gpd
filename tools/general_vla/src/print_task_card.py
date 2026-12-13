@@ -78,7 +78,10 @@ def main() -> int:
     print(f'│ B（参照物）   = {B}（{b}）' if B != '-' else '│ B（参照物）   = 无')
     print(f'│ 摆场：{d["setup"].format(A=A, B=B, a=a, b=b)}')
     if b_at:
-        print(f'│ B 本次放在【{b_at}】格 → 用 pl= 时选与它匹配的目标格，保证"左侧"关系是真的')
+        print(f'│ B 本次放在【{b_at}】格')
+    if task == 'place_side':
+        print('│ 【开跑前必检】A 必须在 B 的右边（或前右），两块间距 ≥60 mm，都完整可见；')
+        print('│   A 已经在 B 左边时不要开这一集：先把 A 挪到右边再回车（按 q 会丢弃整集）')
     print('│ 本集按键顺序：')
     print(keys)
     print(f'│ 成功判据：{d["ok"].format(a=a, b=b)}')
