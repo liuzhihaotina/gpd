@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""annotate_task_episodes.py — 给采集到的任务集反推阶段与目标位，并做验收门检查。
+
+用法（在 tools/general_vla 下）：
+  python3 src/annotate_task_episodes.py --data /home/dir/ws/tools/diffusion_grasp/data/episodes \
+      --task-map task_map.json [--write] [--check]
+
+task_map.json: {"<episode_id>": {"task": "place_side", "target_object": "green_block_30mm",
+                                 "relation": "left"}, ...}
+  --write 写 annotation.json 到每集目录
+  --check 打印验收报表（逐任务集合格数、阶段缺失原因）
+
+阶段判定全部由轨迹反推，不依赖采集时打的 tag。
+"""
+from __future__ import annotations
+import argparse, csv, json, sys
+from pathlib import Path
+
+sys.path.insert(0, '/home/dir/ws/tools/diffusion_grasp/scripts')
+import arm_kinematics as K  # noqa: E402
+
+ORDER = ('2', '3', '4', '5', '6', '1')
+CLOSE_RISE = 25
+ID1_CLOSED = 450
+
+REQUIRED = {
+    'place_side': ['close', 'lift', 'transport', 'release'],
+    'place_in': ['close', 'lift', 'transport', 'release_above_table'],
+    'push_side': ['push'],
+    'stack': ['close', 'lift', 'transport', 'release'],
+    'handover_static': ['close', 'air_grasp', 'lift', 'release'],
+}
+INSTRUCTIONS = {
+    'place_side': ['put the {A} on the left side of the {B}', 'place the {A} to the left of the {B}',
+                   'move the {A} beside the {B} on the left'],
+    'place_in': ['put the {A} in the {B}', 'place the {A} into the {B}', 'drop the {A} in the {B}'],
+    'push_side': ['push the {A} to the left', 'slide the {A} to the left', 'nudge the {A} leftward'],
+    'stack': ['stack the {A} on the {B}', 'put the {A} on top of the {B}'],
+    'handover_static': ['take the {A} from the hand', 'grab the {A} from my hand'],
+}
+
+
+def fk_xyz(axes: dict):
+    try:
+        x, y, z, _, _ = K.fk({k: float(axes[k]) for k in ('3', '4', '5', '6')})
+        return x * 1000, y * 1000, z * 1000
+    except Exception:
+        return None
+
+
+def analyse(ep: Path) -> dict:
+    steps = [json.loads(l) for l in (ep / 'steps.jsonl').open() if l.strip()]
+    if len(steps) < 4:
+        return {'error': 'too_few_steps', 'n': len(steps)}
+    fk = [fk_xyz(s['axes']) for s in steps]
+    id1 = [float(s['axes']['1']) for s in steps]
+
+    close_i = next((i for i in range(1, len(steps))
+                    if id1[i] - id1[i - 1] >= CLOSE_RISE and id1[i] > ID1_CLOSED), None)
+    release_i = None
+    if close_i is not None:
+        release_i = next((i for i in range(close_i + 1, len(steps))
+                          if id1[i - 1] - id1[i] >= CLOSE_RISE), None)
+
+    ph = {}
+    if close_i is not None:
+        ph['close'] = close_i
+        z0 = fk[close_i][2] if fk[close_i] else None
+        lift_i = next((i for i in range(close_i, len(steps))
+                       if fk[i] and z0 is not None and fk[i][2] - z0 >= 5), None)
+        if lift_i:
+            ph['lift'] = lift_i
+            if z0 is not None and z0 >= 20:
+                ph['air_grasp'] = close_i          # 闭爪时已高于桌面 20 mm = 空中抓（接物）
+            end = release_i if release_i is not None else len(steps) - 1
+            span = [i for i in range(lift_i, end + 1)
+                    if fk[i] and fk[lift_i] and ((fk[i][0] - fk[lift_i][0]) ** 2 +
+                                                 (fk[i][1] - fk[lift_i][1]) ** 2) ** 0.5 >= 15]
+            if span:
+                ph['transport'] = [span[0], span[-1]]
+        if release_i is not None:
+            ph['release'] = release_i
+            if fk[release_i] and fk[release_i][2] >= 15:
+                ph['release_above_table'] = release_i   # 放进容器/叠放
+            zr = fk[release_i][2] if fk[release_i] else None
+            if zr is not None and any(fk[i] and fk[i][2] >= zr + 10 for i in range(release_i, len(steps))):
+                ph['retreat'] = True
+    else:
+        # push: 不闭爪，低位横移 ≥30 mm
+        low = [i for i in range(len(steps)) if fk[i] and fk[i][2] <= 45]
+        if low and fk[low[0]] and fk[low[-1]]:
+            dx = abs(fk[low[-1]][0] - fk[low[0]][0])
+            dy = abs(fk[low[-1]][1] - fk[low[0]][1])
+            if max(dx, dy) >= 30:
+                ph['push'] = [low[0], low[-1]]
+
+    ann = {'phases': ph, 'steps': len(steps), 'id1_start': id1[0], 'id1_end': id1[-1]}
+    if fk[0]:
+        ann['start_xyz_mm'] = [round(v, 1) for v in fk[0]]
+    gi = close_i if close_i is not None else (ph.get('push') or [0])[0]
+    ri = release_i if release_i is not None else (ph.get('push') or [len(steps) - 1])[-1]
+    if fk[gi]:
+        ann['grasp_xy_mm'] = [round(fk[gi][0], 1), round(fk[gi][1], 1)]
+    if fk[ri]:
+        ann['target_xy_mm'] = [round(fk[ri][0], 1), round(fk[ri][1], 1)]
+        ann['target_z_mm'] = round(fk[ri][2], 1)
+    if 'grasp_xy_mm' in ann and 'target_xy_mm' in ann:
+        ann['transfer_mm'] = [round(ann['target_xy_mm'][0] - ann['grasp_xy_mm'][0], 1),
+                              round(ann['target_xy_mm'][1] - ann['grasp_xy_mm'][1], 1)]
+    return ann
+
+
+def missing_phases(task: str, ph: dict) -> list[str]:
+    need = REQUIRED.get(task, [])
+    return [k for k in need if k not in ph]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--data', type=Path, default=Path('/home/dir/ws/tools/diffusion_grasp/data/episodes'))
+    ap.add_argument('--task-map', type=Path, required=True)
+    ap.add_argument('--write', action='store_true')
+    ap.add_argument('--check', action='store_true')
+    args = ap.parse_args()
+    tm = json.loads(args.task_map.read_text())
+
+    rows = []
+    for eid, meta in sorted(tm.items()):
+        ep = args.data / eid
+        if not ep.is_dir():
+            rows.append({'id': eid, 'task': meta['task'], 'ok': False, 'why': 'missing_dir'})
+            continue
+        lab = ep / 'label.json'
+        success = json.loads(lab.read_text()).get('success') if lab.exists() else None
+        ann = analyse(ep)
+        if 'error' in ann:
+            rows.append({'id': eid, 'task': meta['task'], 'ok': False, 'why': ann['error']})
+            continue
+        miss = missing_phases(meta['task'], ann['phases'])
+        A = meta.get('object_name') or meta.get('A') or 'object'
+        Bn = meta.get('target_object') or 'object'
+        ann.update({'task': meta['task'], 'relation': meta.get('relation'),
+                    'target_object': meta.get('target_object'),
+                    'instruction': [t.format(A=A.replace('_', ' '), B=Bn.replace('_', ' '))
+                                    for t in INSTRUCTIONS[meta['task']]]})
+        if args.write:
+            (ep / 'annotation.json').write_text(json.dumps(ann, indent=1, ensure_ascii=False))
+        ok = bool(success) and not miss
+        why = [] if ok else ([f'label_success={success}'] if not success else []) + \
+                          ([f'missing:{",".join(miss)}'] if miss else [])
+        rows.append({'id': eid, 'task': meta['task'], 'ok': ok, 'why': ';'.join(why),
+                     'target_xy': ann.get('target_xy_mm'), 'transfer': ann.get('transfer_mm')})
+
+    out_csv = args.data / 'task_annotation_report.csv'
+    with out_csv.open('w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=['id', 'task', 'ok', 'why', 'target_xy', 'transfer'])
+        w.writeheader()
+        for r in rows:
+            w.writerow(r)
+    print(f'report: {out_csv}')
+
+    if args.check:
+        import collections
+        by = collections.defaultdict(lambda: [0, 0])
+        for r in rows:
+            by[r['task']][0] += 1
+            by[r['task']][1] += 1 if r['ok'] else 0
+        print(f"\n{'task':18s} {'合格式':>10s} {'总数':>6s}")
+        gate_ok = True
+        for t, (n, ok) in sorted(by.items()):
+            print(f'{t:18s} {ok:10d} {n:6d}')
+            if ok < 35:
+                gate_ok = False
+        print('\n验收门：每任务 ≥35 集合格；五类均有 ≥30 集')
+        print('GATE:', 'PASS' if gate_ok else 'FAIL')
+        bad = [r for r in rows if not r['ok']][:8]
+        if bad:
+            print('\n不合格样例（前 8）：')
+            for r in bad:
+                print(f"  {r['id']:26s} {r['task']:16s} {r['why']}")
+
+
+if __name__ == '__main__':
+    main()

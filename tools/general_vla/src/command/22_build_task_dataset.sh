@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# 22_build_task_dataset.sh — 把刚采的一批任务集并入训练集 → 标注阶段/目标位 → 验收门 → （可选）导出 LeRobot
+#
+# 用法:
+#   bash src/command/22_build_task_dataset.sh /home/dir/ws/tools/general_vla/data/task_batches/place_side_20261213_101500.json
+#   bash src/command/22_build_task_dataset.sh <map.json> --lerobot      # 顺便导出 LeRobot（含每集自己的任务串）
+#
+# 步骤: build_dataset.py(collect→data/episodes) → 生成 task_map → annotate --write --check
+#       → [--lerobot] to_lerobot.py + relabel_tasks.py
+set -uo pipefail
+DG=/home/dir/ws/tools/diffusion_grasp
+GV=/home/dir/ws/tools/general_vla
+MAP="${1:?用法: 22_build_task_dataset.sh <batch_map.json> [--lerobot]}"
+LEROBOT=0
+[ "${2:-}" = "--lerobot" ] && LEROBOT=1
+mkdir -p "$GV/data"
+
+echo "== 1/4 合并 collect → data/episodes"
+cd "$DG" || exit 1
+python3 scripts/build_dataset.py || { echo "!! build_dataset 失败"; exit 1; }
+
+echo "== 2/4 生成本批 task_map"
+python3 - "$MAP" "$GV/data/task_map.json" "$DG" <<'PY'
+import json, sys, time
+from pathlib import Path
+batch = json.loads(Path(sys.argv[1]).read_text())
+out = Path(sys.argv[2]); dg = Path(sys.argv[3])
+started = batch.get('started_at') or 0
+task, A, B = batch['task'], batch['A'], None if batch.get('B') in (None, '-') else batch['B']
+
+# 本批采的集：collect/<date>/episodes/<stamp> 目录 mtime >= started
+stamps = set()
+for date in (dg / 'data/collect').glob('*'):
+    for bucket in ('episodes', 'rejected'):
+        for d in (date / bucket).glob('*'):
+            if d.is_dir() and d.stat().st_mtime >= started - 5:
+                stamps.add(d.name)
+if not stamps:
+    sys.exit('!! 本批没找到新采集目录（started_at 对不上？）')
+
+# data/episodes 的 id = <stamp>_<source>
+eps = [p for p in (dg / 'data/episodes').iterdir()
+       if p.is_dir() and any(p.name.startswith(s + '_') for s in stamps)]
+print(f'本批集数 {len(stamps)}，已并入训练集 {len(eps)}')
+tm = {p.name: {'task': task, 'object_name': A, 'target_object': B,
+               'relation': {'place_side': 'left', 'place_in': 'in', 'push_side': 'push_left',
+                            'stack': 'on', 'handover_static': 'from_hand'}[task]}
+      for p in eps}
+out.write_text(json.dumps(tm, indent=1, ensure_ascii=False))
+print('task_map:', out)
+PY
+[ -s "$GV/data/task_map.json" ] || { echo "!! task_map 为空"; exit 1; }
+
+echo "== 3/4 标注（阶段 + 目标位）与验收门"
+python3 "$GV/src/annotate_task_episodes.py" \
+  --data "$DG/data/episodes" --task-map "$GV/data/task_map.json" --write --check | tail -25
+
+if [ "$LEROBOT" = 1 ]; then
+  echo "== 4/4 导出 LeRobot + 每集任务串"
+  OUT="$GV/data/lerobot_tasks"
+  rm -rf "$OUT"
+  python3 "$DG/scripts/to_lerobot.py" --data "$DG/data/episodes" --out "$OUT" \
+    --ids-file <(python3 -c "import json;print('\n'.join(json.load(open('$GV/data/task_map.json'))))") \
+    --state-dim 7 --fps 30 || { echo "!! to_lerobot 失败"; exit 1; }
+  python3 "$GV/src/relabel_tasks.py" --dataset "$OUT" --episodes "$DG/data/episodes" || exit 1
+else
+  echo "== 4/4 跳过 LeRobot 导出（加 --lerobot 才做）"
+fi
+echo "== DONE"
