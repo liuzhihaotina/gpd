@@ -230,8 +230,35 @@ class LiftTerminationsCfg:
     time_out = TerminationTermCfg(func=mdp.time_out, time_out=True)
 
 
+def reset_grasp_start(env, env_ids, asset_cfg: SceneEntityCfg, cube_cfg: SceneEntityCfg, frac: float = 0.3):
+    """课程：frac 比例的环境从"已夹住+离桌2cm"开始，桥接 close+lift 联合探索链。"""
+    import json as _json
+    from pathlib import Path as _P
+    ids = env_ids[torch.rand(len(env_ids), device=env.device) < frac]
+    if len(ids) == 0:
+        return
+    here = _P(__file__).resolve().parent
+    poses = _json.loads((here / "assets/grasp_poses.json").read_text()) if (here / "assets/grasp_poses.json").exists() else _json.loads((here / "grasp_poses.json").read_text())
+    robot = env.scene[asset_cfg.name]
+    q = robot.data.default_joint_pos.torch[ids].clone()
+    arm = ["joint1", "joint2", "joint3", "joint4", "joint5"]
+    for k, j in enumerate(arm):
+        q[:, robot.joint_names.index(j)] = poses["down"][k]
+    for j, sg in GRIP_SIGNS.items():
+        q[:, robot.joint_names.index(j)] = sg * -0.105
+    robot.write_joint_state_to_sim_index(position=q, velocity=torch.zeros_like(q), joint_ids=list(range(robot.num_joints)), env_ids=ids)
+    gp = grasp_pos(env)[ids]
+    cube = env.scene[cube_cfg.name]
+    cp = gp + torch.tensor([0.0, 0.0, 0.03], device=env.device)
+    cube.write_root_state_to_sim(torch.cat([cp, torch.zeros(len(ids), 3, device=env.device),
+                                            torch.tensor([1.0, 0, 0, 0], device=env.device).expand(len(ids), 4),
+                                            torch.zeros(len(ids), 6, device=env.device)], 1), env_ids=ids)
+
+
 @configclass
 class LiftEventsCfg:
+    grasp_start = EventTermCfg(func=reset_grasp_start, mode="reset",
+                               params={"asset_cfg": SceneEntityCfg("robot"), "cube_cfg": SceneEntityCfg("cube"), "frac": 0.3})
     reset_joints = EventTermCfg(
         func=mdp.reset_joints_by_offset, mode="reset",
         params={"asset_cfg": SceneEntityCfg("robot"),

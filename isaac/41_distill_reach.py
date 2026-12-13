@@ -53,7 +53,7 @@ class StudentNet(nn.Module):
 
     def forward(self, wrist, ext, depth, proprio):
         x = torch.cat([self.cw(wrist), self.ce(ext), self.cd(depth), self.mlp(proprio)], 1)
-        return torch.tanh(self.head(x))
+        return self.head(x)  # teacher raw 动作可超 ±1，tanh 会帽住导致 mse 地板
 
 
 def downsample(img, hw):
