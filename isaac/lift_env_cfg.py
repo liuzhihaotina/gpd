@@ -69,7 +69,7 @@ class CoupledGripperAction(JointPositionAction):
 class CoupledGripperActionCfg(JointPositionActionCfg):
     class_type: type = CoupledGripperAction
     open_pos: float = 1.1   # F1/FK: 指尖距 ~61.6mm
-    close_pos: float = -0.105  # F2 修正: 渲染实测 gap≈30.4+27.7r(mm) → 27.5mm = 块宽-2.5mm
+    close_pos: float = 0.32  # Re 更正: gap-r 为 V 形(最小 r≈-0.18)，+0.32→gap28.4mm 轻压夹持；负值区=夹死
     signs: dict = GRIP_SIGNS
 
 
@@ -121,7 +121,7 @@ def _held_mask(env):
     robot = env.scene["robot"]
     rj = robot.data.joint_pos.torch[:, robot.joint_names.index("r_joint")]
     d = (cube_pos(env) - grasp_pos(env)).norm(dim=-1)
-    return (rj < -0.05) & (d < 0.035)  # close_pos=-0.105，阈值须在其内侧
+    return (rj < 0.5) & (d < 0.035)  # open=1.1 / close=0.32，"夹住"= r<0.5
 
 
 def cube_height_tanh(env, std: float):
@@ -136,7 +136,7 @@ def grasp_close(env):
     rj = robot.data.joint_pos.torch[:, robot.joint_names.index("r_joint")]
     gp = grasp_pos(env)
     d = (cube_pos(env) - gp).norm(dim=-1)
-    return ((rj < -0.05) & (d < 0.035) & (gp[:, 2] < 2 * CUBE_HALF - 0.002)).float()
+    return ((rj < 0.5) & (d < 0.035) & (gp[:, 2] < 2 * CUBE_HALF - 0.002)).float()
 
 
 def straddle(env):
@@ -146,7 +146,7 @@ def straddle(env):
     gp = grasp_pos(env)
     cp = cube_pos(env)
     dh = (cp[:, :2] - gp[:, :2]).norm(dim=-1)
-    return ((rj > 0.2) & (gp[:, 2] < 2 * CUBE_HALF - 0.005) & (dh < 0.03)).float()
+    return ((rj > 0.8) & (gp[:, 2] < 2 * CUBE_HALF - 0.005) & (dh < 0.03)).float()
 
 
 def grasp_milestone(env):

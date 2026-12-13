@@ -129,8 +129,8 @@ with launch_simulation(LiftEnvCfg().sim, args_cli):
     fk = s34.FK()
 
     # 掌系锚定抓取点：闭爪位形下指尖中点相对掌心的偏移（FK 一次算定，不随开合动）
-    _T = fk.transforms(POSES["down"], -0.105)
-    _mid = fk.tip(POSES["down"], -0.105)
+    _T = fk.transforms(POSES["down"], 0.32)
+    _mid = fk.tip(POSES["down"], 0.32)
     _palm = _T["gripper_link"][:3, 3]
     _o = np.linalg.inv(_T["gripper_link"][:3, :3]) @ (_mid - _palm)
     _gi = None
@@ -190,10 +190,10 @@ with launch_simulation(LiftEnvCfg().sim, args_cli):
     q_down = go_servo(POSES["down"], args_cli.open, [TX, TY, cs / 2], tol=0.001)
     print("phase down: tip=", grasp_pos(env)[0].tolist(),
           "d_tip=", (cube_pos(env) - grasp_pos(env)).norm().item())
-    go(q_down, -0.105, 60)  # F2: gap≈27.5mm
+    go(q_down, 0.32, 60)  # Re: gap28.4mm
     print("phase close: r=", robot.data.joint_pos.torch[0, ids["r_joint"]].item(),
           "d_tip=", (cube_pos(env) - grasp_pos(env)).norm().item(), "cube_z=", cube_pos(env)[0, 2].item())
-    go_servo(q_down, -0.105, [TX, TY, 0.15], tol=0.002)
+    go_servo(q_down, 0.32, [TX, TY, 0.15], tol=0.002)
     step_n(env, robot, 30)
     cz = cube_pos(env)[0, 2].item()
     print("phase lift: cube_z=%.3f tip_z=%.3f" % (cz, grasp_pos(env)[0, 2].item()))

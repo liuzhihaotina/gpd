@@ -112,7 +112,7 @@ def main():
     ap.add_argument("--y", type=float, default=0.0)
     ap.add_argument("--down_z", type=float, default=0.015)  # 块心高度（高刚度下无需 sag 补偿）
     ap.add_argument("--grip_open", type=float, default=1.1)
-    ap.add_argument("--grip_close", type=float, default=-0.105)
+    ap.add_argument("--grip_close", type=float, default=0.32)
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent / "assets/grasp_poses.json"))
     a = ap.parse_args()
     fk = FK()
