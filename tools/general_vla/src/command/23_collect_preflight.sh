@@ -104,7 +104,12 @@ else
   if [ "$WF" = "OK" ]; then
     good "腕部相机出图（重启后）" "OK"
   else
-    bad "腕部相机出图" "重启后仍无帧：看容器 /tmp/depth_cam.log（USB 没插好/被占用？）"
+    echo "  → 仍未出图，交给分级救援（24_camera_rescue.sh）"
+    if bash "$GV_ROOT/src/command/24_camera_rescue.sh" --quiet; then
+      good "腕部相机出图（分级救援后）" "OK"
+    else
+      bad "腕部相机出图" "分级救援也失败：按上面的诊断处理（重新插拔相机 / 重启机械臂电源）"
+    fi
   fi
 fi
 
