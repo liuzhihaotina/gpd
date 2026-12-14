@@ -76,4 +76,6 @@ if [ "$LEROBOT" = 1 ]; then
 else
   echo "== 4/4 跳过 LeRobot 导出（加 --lerobot 才做）"
 fi
+echo "== 更新数据分布：bash src/command/25_data_stats.sh"
+
 echo "== DONE"
