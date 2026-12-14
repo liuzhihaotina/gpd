@@ -243,6 +243,15 @@ def main():
             if chk['ok'] is not None:
                 ann['b_source'] = f"b_at={meta.get('b_at')}"
         ann['label_check'] = chk
+        # 开跑时 A 是否已经在 B 左边（用 HOME 帧测红/绿块，规则：起始不该已满足）
+        a0 = G.auto_obj(ep, meta.get('object_name'))
+        b0 = G.auto_obj(ep, meta.get('target_object'))
+        if a0 and b0 and a0.get('xy_mm') and b0.get('xy_mm'):
+            dy0 = round(a0['xy_mm'][1] - b0['xy_mm'][1], 1)
+            ann['start_check'] = {'a_xy': a0['xy_mm'], 'b_xy': b0['xy_mm'], 'dy_start_mm': dy0,
+                                  'already_left': dy0 >= 30}
+        else:
+            ann['start_check'] = None
         # 「左边」的第二个维度：与 B 同一深度（机器人 x 对齐）。只做提示，不判死。
         if ann.get('b_xy_mm') and ann.get('target_xy_mm'):
             ann['aligned_dx_mm'] = round(ann['target_xy_mm'][0] - ann['b_xy_mm'][0], 1)
@@ -264,7 +273,8 @@ def main():
         rows.append({'id': eid, 'task': meta['task'], 'ok': ok, 'why': ';'.join(why),
                      'target_xy': ann.get('target_xy_mm'), 'transfer': ann.get('transfer_mm'),
                      'label_ok': {True: 'True', False: 'False', None: 'unverified'}[chk['ok']],
-                     'dy_mm': chk.get('dy_mm'), 'dx_mm': ann.get('aligned_dx_mm')})
+                     'dy_mm': chk.get('dy_mm'), 'dx_mm': ann.get('aligned_dx_mm'),
+                     'dy_start': (ann.get('start_check') or {}).get('dy_start_mm')})
 
     out_csv = args.ann_dir.parent / 'task_annotation_report.csv'   # 不能放 data/episodes（会被 rmtree）
     ok_ids = [r['id'] for r in rows if r.get('ok')]
@@ -272,7 +282,7 @@ def main():
     print(f'合格集 id 列表 → {args.ann_dir.parent / "task_ok_ids.txt"}（{len(ok_ids)} 集）')
     with out_csv.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=['id', 'task', 'ok', 'why', 'target_xy', 'transfer',
-                                          'label_ok', 'dy_mm', 'dx_mm'])
+                                          'label_ok', 'dy_mm', 'dx_mm', 'dy_start'])
         w.writeheader()
         for r in rows:
             w.writerow(r)
@@ -299,6 +309,9 @@ def main():
             print('  说明：这些集没能自动测到 B（颜色不符/被遮挡），质量按操作员肉眼判定；'
                   '想独立复核可加 --strict-relation 或后续改用深度/探针定位')
         far = [r for r in rows if r.get('dx_mm') is not None and abs(r['dx_mm']) > 60]
+        al = [r for r in rows if r.get('dy_start') is not None and r['dy_start'] >= 30]
+        if al:
+            print(f'  提示：{len(al)} 集开跑时 A 就已经在 B 左边（Δy≥30mm）——按规则不该采这些集')
         if far:
             print(f'  提示：{len(far)} 集落点与 B 深度没对齐（|Δx|>60mm）：'
                   + ', '.join(f"{r['id']}({r['dx_mm']:+.0f})" for r in far[:5]))

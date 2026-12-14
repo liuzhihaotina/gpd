@@ -122,7 +122,8 @@ COLOUR_BY_NAME = {          # 物体名 → 检测颜色（object_profiles.json 
     'red_cylinder_30mm': 'red', 'little_orange_45mm': 'orange', 'orange_55mm': 'orange',
     'yellow_eraser_20mm': 'yellow', 'yellow_screwdriver_13mm': 'yellow',
 }
-HSV = {'red': ((0, 70, 60), (10, 255, 255)), 'orange': ((8, 80, 80), (25, 255, 255)),
+HSV = {'red': ((0, 70, 60), (10, 255, 255)), 'red2': ((170, 70, 60), (180, 255, 255)),
+       'orange': ((8, 80, 80), (25, 255, 255)),
        'yellow': ((22, 80, 80), (38, 255, 255)), 'green': ((40, 60, 50), (95, 255, 255)),
        'blue': ((95, 70, 50), (130, 255, 255)), 'purple': ((130, 50, 50), (165, 255, 255))}
 
@@ -140,6 +141,9 @@ def locate_wrist(img_path, colour: str, min_px: int = 400):
     hsv = cv2.cvtColor(img, cv2.COLOR_RGB2HSV)
     lo, hi = HSV[colour]
     m = cv2.inRange(hsv, np.array(lo, np.uint8), np.array(hi, np.uint8))
+    if colour == 'red':      # 红色在 HSV 里跨 0°，两段都要
+        lo2, hi2 = HSV['red2']
+        m = cv2.bitwise_or(m, cv2.inRange(hsv, np.array(lo2, np.uint8), np.array(hi2, np.uint8)))
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     n, lab, stats, cent = cv2.connectedComponentsWithStats(m, 8)
     if n < 2:
@@ -156,6 +160,11 @@ def locate_wrist(img_path, colour: str, min_px: int = 400):
     x, y, _ = PL.target_point(law, u, v)
     return {'colour': colour, 'uv': [round(u, 1), round(v, 1)], 'px': area,
             'xy_mm': [round(x * 1000, 1), round(y * 1000, 1)]}
+
+
+def auto_obj(ep_dir, name: str | None):
+    """同上，但按物体名找（用 COLOUR_BY_NAME / object_profiles 的颜色）。"""
+    return auto_b(ep_dir, name)
 
 
 def auto_b(ep_dir, b_name: str | None):

@@ -51,5 +51,17 @@
   "reason": "A 在 B 左侧 Δy=+63 mm",
   "dy_mm": 63.1
  },
+ "start_check": {
+  "a_xy": [
+   237.6,
+   9.1
+  ],
+  "b_xy": [
+   297.5,
+   7.3
+  ],
+  "dy_start_mm": 1.8,
+  "already_left": false
+ },
  "aligned_dx_mm": -2.7
 }
