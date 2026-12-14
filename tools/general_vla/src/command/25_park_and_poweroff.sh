@@ -5,11 +5,12 @@
 #   bash src/command/25_park_and_poweroff.sh --poweroff # 收尾 + 优雅 halt（之后仍需拨开关断舵机电源）
 #   bash src/command/25_park_and_poweroff.sh --dry-run  # 只看会做什么
 #
-# 做四件事：
+# 做五件事：
 #   1. 挡住忙时误操作：本机有采集/推理进程在跑就拒绝执行
-#   2. 停 ROS 节点（stop_ros.sh）：让驱动/控制器不再写日志、不再占 USB
-#   3. sync：把脏页刷到 SD 卡（这是"直接拨开关"最大的风险来源）
-#   4. 报告还能省多少秒 + 给出下一步
+#   2. 关 D435i 驱动（先检查活着；活着才 SIGTERM，不 kill -9）
+#   3. 停容器里的 ROS 节点（stop_ros.sh）：Aurora 相机 + SDK 不再写日志、放开 USB
+#   4. sync：把脏页刷到 SD 卡（这是"直接拨开关"最大的风险来源）
+#   5. 给出下一步提示
 #
 # 不动机械臂：臂的位姿由你决定（放下、别悬空即可）。舵机断电会失去扭矩，臂会往下掉。
 set -uo pipefail
@@ -34,6 +35,45 @@ ctr() {
 }
 host() { timeout 60 sshpass -e ssh -o BatchMode=yes "$PI_USER@$PI_HOST" "$1"; }
 
+stop_d435i() {
+  # 先看活着没有；活着才动。SIGTERM 温和停，不 kill -9（按"先问再强杀"的规矩）。
+  # 进程名被内核截到 15 字符：node 的 comm 是 realsense2_came；launcher 的 comm 是 ros2，
+  # 所以 launcher 用「node 的父进程」+ 模式兜底来找，避免误伤命令行里带同名词的 shell。
+  local node_pids launch_pids pid pp pids alive i
+  node_pids=$(pgrep -x realsense2_came | tr '\n' ' ' | sed 's/ *$//')
+  launch_pids=""
+  for pid in $node_pids; do
+    pp=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+    if [ -n "$pp" ] && [ "$pp" != "1" ]; then launch_pids="$launch_pids $pp"; fi
+  done
+  launch_pids="$launch_pids $(pgrep -f '[r]os2 launch realsense2_camera' | tr '\n' ' ')"
+  pids=$(printf '%s\n%s\n' "$node_pids" "$launch_pids" | tr ' ' '\n' | grep -E '^[0-9]+$' | sort -u | tr '\n' ' ' | sed 's/ *$//')
+
+  if [ -z "${pids:-}" ]; then
+    say "D435i 驱动：没在跑（跳过）"
+    return 0
+  fi
+  if [ "$DRY" = 1 ]; then
+    say "[dry] D435i 在跑（PID: $pids）→ 会发 SIGTERM"
+    return 0
+  fi
+  say "D435i 驱动在跑（PID: $pids）→ SIGTERM"
+  pkill -TERM -x realsense2_came 2>/dev/null
+  for pid in $launch_pids; do
+    [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null
+  done
+  for i in 1 2 3 4 5 6; do
+    sleep 1
+    if ! pgrep -x realsense2_came >/dev/null && ! pgrep -f '[r]os2 launch realsense2_camera' >/dev/null; then break; fi
+  done
+  alive=$(pgrep -x realsense2_came | tr '\n' ' ' | sed 's/ *$//')
+  if [ -z "${alive:-}" ]; then
+    say "D435i 已退出（设备还在 USB 上，不拔）"
+  else
+    say "!! D435i 6 秒后仍在（PID: $alive）—— 不自动 kill -9；要强杀请手动：kill -9 $alive"
+  fi
+}
+
 echo "== 关机收尾"
 
 # 1. 忙时挡一下
@@ -45,7 +85,10 @@ if [ -n "$BUSY" ]; then
 fi
 say "本机无采集/推理进程"
 
-# 2. 停 ROS
+# 1.5 关 D435i（先检查活着才动）
+stop_d435i
+
+# 2. 停容器 ROS
 if [ "$DRY" = 1 ]; then
   say "[dry] 会在容器执行 ~/.stop_ros.sh"
 else
