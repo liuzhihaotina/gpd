@@ -196,7 +196,15 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
         rec.snap(ch, 'home', f)
         f_home = dict(f)
         print(f'HOME：位形 {axes}  物体 u={f.get("u")} v={f.get("v")} w={f.get("w")}')
-        print(f'  HOME 画面：{(ch.run_dir / "frames" / ch.last_frame).resolve()}')
+        if ch.last_frame:
+            print(f'  HOME 画面：{(ch.run_dir / "frames" / ch.last_frame).resolve()}')
+        else:
+            # 腕部相机没出图：整集都不能用（没有画面就没有训练样本）
+            print('  !! 腕部相机这一集没有帧（总线静默/timeout）')
+            print('     本集作废：请先修相机再采：')
+            print('       容器内 ros2 topic hz /depth_cam/rgb/image_raw   # 应 >0 Hz')
+            print('       不通则在容器重启：nohup ros2 launch peripherals depth_camera.launch.py &')
+            raise E.Abort('腕部相机无帧')
     closed_axes, closed_id1, n_moves = None, None, 0
     if takeover and int(axes['1']) > 400:     # jaws already closed on something when the expert stopped
         closed_axes, closed_id1 = dict(axes), int(axes['1'])

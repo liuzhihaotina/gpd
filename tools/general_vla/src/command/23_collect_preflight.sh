@@ -14,6 +14,7 @@
 #   5. 本机 D435i（外视角 cam_high）：进程不在就 setsid 起驱动，再探帧
 set -uo pipefail
 DG=/home/dir/ws/tools/diffusion_grasp
+GV_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PURE=/home/dir/ws/tools/pure_vision_grasp
 PI_HOST=${PI_HOST:-192.168.1.119}
 PI_USER=${PI_USER:-pi}
@@ -83,6 +84,29 @@ fi
 PING=$(cd "$PURE" && timeout 40 python3 scripts/step_client.py ping 2>/dev/null | tail -1)
 if grep -q PONG <<<"$PING"; then good "step 通道" "PONG"
 else bad "step 通道" "${PING:-无响应}"; exit 1; fi
+
+# 3.5 腕部相机是否真的出图（话题存在 ≠ 有帧；刚开机常见）
+WF=$(cd "$GV_ROOT" && timeout 60 python3 src/check_wrist_frames.py 2>/dev/null | tail -1)
+if [ "$WF" = "OK" ]; then
+  good "腕部相机出图" "OK"
+else
+  echo "  → 腕部相机没帧（${WF:-探测失败}），重启 ROS 一次再验"
+  ctr 'source ~/.zshrc >/dev/null 2>&1; ~/.stop_ros.sh' >/dev/null 2>&1
+  sleep 2
+  ctr_detach 'nohup ros2 launch sdk armpi_ultra.launch.py > /tmp/sdk_launch.log 2>&1 &'
+  ctr_detach 'nohup ros2 launch peripherals depth_camera.launch.py > /tmp/depth_cam.log 2>&1 &'
+  wait_topic '/depth_cam/rgb/image_raw' 40 || true
+  for _ in 1 2 3 4 5 6; do
+    sleep 3
+    WF=$(cd "$GV_ROOT" && timeout 60 python3 src/check_wrist_frames.py 2>/dev/null | tail -1)
+    [ "$WF" = "OK" ] && break
+  done
+  if [ "$WF" = "OK" ]; then
+    good "腕部相机出图（重启后）" "OK"
+  else
+    bad "腕部相机出图" "重启后仍无帧：看容器 /tmp/depth_cam.log（USB 没插好/被占用？）"
+  fi
+fi
 
 # 4. HOME
 if [ "$SKIP_HOME" = 0 ]; then
