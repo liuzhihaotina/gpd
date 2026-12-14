@@ -94,3 +94,6 @@ tools/hailo_dfc/
 
 # 本地 3B 教师权重（6GB，不入库）
 /tools/diffusion_grasp/models/ours20a_29999/
+
+# general_vla 采集/标注数据（手动备份，不入库）
+/tools/general_vla/data/
