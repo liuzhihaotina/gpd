@@ -131,12 +131,21 @@ if [ "$MODE" = poweroff ]; then
     rc=$?
     # 连接会随关机断开（ssh 255），不算失败
     if [ "$rc" = 0 ] || [ "$rc" = 255 ]; then
-      say "已发出关机指令（ssh rc=$rc）；等 10 秒再拨开关断电"
-      sleep 10
+      # 不再盲等 10 秒：轮询 Pi 是否真的停了（最多 25 秒）
+      i=0
+      while [ "$i" -lt 25 ]; do
+        sleep 1; i=$((i + 1))
+        if ! timeout 4 sshpass -e ssh -o BatchMode=yes -o ConnectTimeout=2 "$PI_USER@$PI_HOST" true 2>/dev/null; then
+          say "Pi 已停机（等了 ${i} 秒）→ 现在拨开关断舵机电源"
+          exit 0
+        fi
+      done
+      say "!! 25 秒后 Pi 还在响应（关机没生效）→ 检查后手动处理，别直接拨开关"
+      exit 1
     else
       say "!! shutdown 调用失败（ssh rc=$rc）—— Pi 没停；先手动确认再断电"
+      exit 1
     fi
-    exit 0
   fi
 fi
 
