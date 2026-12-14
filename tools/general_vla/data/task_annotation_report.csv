@@ -1,2 +1,4 @@
 id,task,ok,why,target_xy,transfer,label_ok,dy_mm
+20261213_151347_manual,place_side,False,missing_dir,,,,
 20261213_155912_manual,place_side,True,,"[294.8, 70.4]","[45.7, 69.4]",True,63.1
+20261214_180845_manual,place_side,True,,"[253.1, 94.1]","[6.7, 155.2]",True,76.2

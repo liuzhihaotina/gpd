@@ -80,13 +80,27 @@ def analyse(ep: Path) -> dict:
         return {'error': 'too_few_steps', 'n': len(steps)}
     fk = [fk_xyz(s['axes']) for s in steps]
     id1 = [float(s['axes']['1']) for s in steps]
+    # data/episodes 的每条是一步转移（state_t → action_{t+1}），最后一个状态的 ID1
+    # 只出现在最后一条的 delta 里，序列里看不到。补一个"虚拟末状态"，否则最后一步
+    # 松爪会被判成没松开（2026-12-14 实测：38 条记录末值 518，实际松到 311）。
+    n_real = len(steps)
+    last_d = steps[-1].get('delta') or {}
+    if isinstance(last_d, dict) and last_d.get('1'):
+        id1.append(float(steps[-1]['axes']['1']) + float(last_d['1']))
+        fk.append(fk_xyz(steps[-1]['axes']))     # 松爪时手臂没动，位姿沿用最后一个
 
-    close_i = next((i for i in range(1, len(steps))
-                    if id1[i] - id1[i - 1] >= CLOSE_RISE and id1[i] > ID1_CLOSED), None)
+    # 用「整集最大 ID1」当夹持值：手动逐段闭爪时中途会回弹（2026-12-14 实测
+    # 475→366→361→518），按"单步涨幅"判会把回弹当成夹住、把掉回弹当成松开。
+    grip_val = max(id1)
+    close_i = next((i for i, v in enumerate(id1) if v >= grip_val - 10), None)
     release_i = None
     if close_i is not None:
-        release_i = next((i for i in range(close_i + 1, len(steps))
-                          if id1[i - 1] - id1[i] >= CLOSE_RISE), None)
+        rel_thr, keep_thr = grip_val - 60, grip_val - 40
+        # 松开必须是"可持续"的：从这一刻起到底都不再回到夹持水平
+        for i in range(close_i + 1, len(id1)):      # id1 可能比 steps 多一个虚拟末状态
+            if id1[i] <= rel_thr and all(v <= keep_thr for v in id1[i:]):
+                release_i = i
+                break
 
     ph = {}
     if close_i is not None:
@@ -113,6 +127,8 @@ def analyse(ep: Path) -> dict:
             # 张爪本身不拍快照（place.py 在下降到位后开爪、再升起才拍），
             # 所以「松爪位姿」取释放前最后一个持物快照，而不是释放后那个（已升起）
             rp = max(close_i, release_i - 1)
+            if rp >= n_real:
+                rp = n_real - 1
             ph['release_pose_idx'] = rp
             if fk[rp] and fk[rp][2] >= 15:
                 ph['release_above_table'] = rp        # 放进容器/叠放（松爪时高于桌面）
@@ -128,7 +144,7 @@ def analyse(ep: Path) -> dict:
             if max(dx, dy) >= 30:
                 ph['push'] = [low[0], low[-1]]
 
-    ann = {'phases': ph, 'steps': len(steps), 'id1_start': id1[0], 'id1_end': id1[-1]}
+    ann = {'phases': ph, 'steps': n_real, 'id1_start': id1[0], 'id1_end': id1[-1]}
     if close_i is not None and fk[close_i]:
         ann['close_z_mm'] = round(fk[close_i][2], 1)
     if fk[0]:
