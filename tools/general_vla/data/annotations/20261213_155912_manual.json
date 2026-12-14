@@ -12,7 +12,7 @@
  },
  "steps": 21,
  "id1_start": 291.0,
- "id1_end": 414.0,
+ "id1_end": 412.0,
  "close_z_mm": 30.0,
  "start_xyz_mm": [
   189.6,
@@ -33,7 +33,7 @@
   69.4
  ],
  "task": "place_side",
- "relation": "left",
+ "relation": null,
  "b_at": null,
  "target_object": "green_block_30mm",
  "instruction": [
@@ -50,5 +50,6 @@
   "ok": true,
   "reason": "A 在 B 左侧 Δy=+63 mm",
   "dy_mm": 63.1
- }
+ },
+ "aligned_dx_mm": -2.7
 }

@@ -243,6 +243,9 @@ def main():
             if chk['ok'] is not None:
                 ann['b_source'] = f"b_at={meta.get('b_at')}"
         ann['label_check'] = chk
+        # 「左边」的第二个维度：与 B 同一深度（机器人 x 对齐）。只做提示，不判死。
+        if ann.get('b_xy_mm') and ann.get('target_xy_mm'):
+            ann['aligned_dx_mm'] = round(ann['target_xy_mm'][0] - ann['b_xy_mm'][0], 1)
 
         if args.write:
             args.ann_dir.mkdir(parents=True, exist_ok=True)
@@ -261,7 +264,7 @@ def main():
         rows.append({'id': eid, 'task': meta['task'], 'ok': ok, 'why': ';'.join(why),
                      'target_xy': ann.get('target_xy_mm'), 'transfer': ann.get('transfer_mm'),
                      'label_ok': {True: 'True', False: 'False', None: 'unverified'}[chk['ok']],
-                     'dy_mm': chk.get('dy_mm')})
+                     'dy_mm': chk.get('dy_mm'), 'dx_mm': ann.get('aligned_dx_mm')})
 
     out_csv = args.ann_dir.parent / 'task_annotation_report.csv'   # 不能放 data/episodes（会被 rmtree）
     ok_ids = [r['id'] for r in rows if r.get('ok')]
@@ -269,7 +272,7 @@ def main():
     print(f'合格集 id 列表 → {args.ann_dir.parent / "task_ok_ids.txt"}（{len(ok_ids)} 集）')
     with out_csv.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=['id', 'task', 'ok', 'why', 'target_xy', 'transfer',
-                                          'label_ok', 'dy_mm'])
+                                          'label_ok', 'dy_mm', 'dx_mm'])
         w.writeheader()
         for r in rows:
             w.writerow(r)
@@ -287,14 +290,18 @@ def main():
             print(f'{t:18s} {ok:10d} {n:6d}')
             if ok < 35:
                 gate_ok = False
-        n_unv = sum(1 for r in rows if r['label_ok'] == 'unverified')
-        n_bad = sum(1 for r in rows if r['label_ok'] == 'False')
+        n_unv = sum(1 for r in rows if r.get('label_ok') == 'unverified')
+        n_bad = sum(1 for r in rows if r.get('label_ok') == 'False')
         mode = '剔除' if args.strict_relation else '仅提示，以肉眼判定为准'
-        print(f'\n关系校验：通过 {sum(1 for r in rows if r["label_ok"] == "True")}，'
+        print(f'\n关系校验：通过 {sum(1 for r in rows if r.get("label_ok") == "True")}，'
               f'相反/不明确 {n_bad}（{mode}），未校验（测不到 B）{n_unv}')
         if n_unv:
             print('  说明：这些集没能自动测到 B（颜色不符/被遮挡），质量按操作员肉眼判定；'
                   '想独立复核可加 --strict-relation 或后续改用深度/探针定位')
+        far = [r for r in rows if r.get('dx_mm') is not None and abs(r['dx_mm']) > 60]
+        if far:
+            print(f'  提示：{len(far)} 集落点与 B 深度没对齐（|Δx|>60mm）：'
+                  + ', '.join(f"{r['id']}({r['dx_mm']:+.0f})" for r in far[:5]))
         print('\n验收门：每任务 ≥35 集合格；五类均有 ≥30 集')
         if not rows:
             print('GATE: FAIL —— 一集都没匹配到（批次 started_at 对不上，或本批没有合格集）')
