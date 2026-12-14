@@ -46,7 +46,10 @@ stop_d435i() {
     pp=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
     if [ -n "$pp" ] && [ "$pp" != "1" ]; then launch_pids="$launch_pids $pp"; fi
   done
-  launch_pids="$launch_pids $(pgrep -f '[r]os2 launch realsense2_camera' | tr '\n' ' ')"
+  for pid in $(pgrep -f '[r]os2 launch realsense2_camera' 2>/dev/null); do
+    # 只认 comm=ros2 的（真正的 ros2 launcher），不误伤命令行里带同样字符串的 shell
+    if [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "ros2" ]; then launch_pids="$launch_pids $pid"; fi
+  done
   pids=$(printf '%s\n%s\n' "$node_pids" "$launch_pids" | tr ' ' '\n' | grep -E '^[0-9]+$' | sort -u | tr '\n' ' ' | sed 's/ *$//')
 
   if [ -z "${pids:-}" ]; then
@@ -67,10 +70,13 @@ stop_d435i() {
     if ! pgrep -x realsense2_came >/dev/null && ! pgrep -f '[r]os2 launch realsense2_camera' >/dev/null; then break; fi
   done
   alive=$(pgrep -x realsense2_came | tr '\n' ' ' | sed 's/ *$//')
-  if [ -z "${alive:-}" ]; then
+  alive_l=$(pgrep -f '[r]os2 launch realsense2_camera' 2>/dev/null | while read -r pp2; do
+              [ "$(cat "/proc/$pp2/comm" 2>/dev/null)" = "ros2" ] && echo "$pp2"; done | tr '\n' ' ' | sed 's/ *$//')
+  if [ -z "${alive:-}" ] && [ -z "${alive_l:-}" ]; then
     say "D435i 已退出（设备还在 USB 上，不拔）"
   else
-    say "!! D435i 6 秒后仍在（PID: $alive）—— 不自动 kill -9；要强杀请手动：kill -9 $alive"
+    say "!! D435i 6 秒后仍在（node: ${alive:-无} / launcher: ${alive_l:-无}）"
+    say "   不自动 kill -9；要强杀请手动：kill -9 ${alive:-} ${alive_l:-}"
   fi
 }
 
@@ -85,6 +91,11 @@ if [ -n "$BUSY" ]; then
 fi
 say "本机无采集/推理进程"
 
+if ! host true 2>/dev/null; then
+  say "✗ Pi $PI_HOST 连不上（关机前还是先确认一下，别带着脏页断电）"
+  exit 1
+fi
+
 # 1.5 关 D435i（先检查活着才动）
 stop_d435i
 
@@ -92,7 +103,14 @@ stop_d435i
 if [ "$DRY" = 1 ]; then
   say "[dry] 会在容器执行 ~/.stop_ros.sh"
 else
-  ctr 'source ~/.zshrc >/dev/null 2>&1; ~/.stop_ros.sh' >/dev/null 2>&1 && say "已停 ROS 节点（stop_ros.sh）" || say "stop_ros.sh 返回非 0（可能本来就没起）"
+  ctr 'source ~/.zshrc >/dev/null 2>&1; ~/.stop_ros.sh' >/dev/null 2>&1 || true
+  # stop_ros.sh 的退出码不可靠（pkill 没打到也返回 1）；改看话题是否真的没了
+  n_topic=$(ctr 'timeout 8 ros2 topic list 2>/dev/null | grep -cE "servo_controller|depth_cam" || true' 2>/dev/null | tr -d '[:space:]')
+  if [ "${n_topic:-0}" = "0" ]; then
+    say "已停 ROS 节点（sudo 话题 0；残留 defunct 进程无害）"
+  else
+    say "!! 还有 ${n_topic} 个 ROS 话题活着（stop_ros 没停干净；不影响断电，但说明有进程没退）"
+  fi
 fi
 
 # 3. sync（关键：脏页最多可滞留 30 s）
@@ -109,7 +127,15 @@ if [ "$MODE" = poweroff ]; then
     say "[dry] 会执行 sudo shutdown -h now（Pi 停机，舵机电源仍需拨开关）"
   else
     say "执行 shutdown -h now（Pi 会停，屏幕/网络会断）"
-    host "echo '$SSHPASS' | sudo -S shutdown -h now" || say "shutdown 调用失败（sudo 需要密码？）"
+    host "echo '$SSHPASS' | sudo -S systemctl poweroff --no-block" 2>/dev/null
+    rc=$?
+    # 连接会随关机断开（ssh 255），不算失败
+    if [ "$rc" = 0 ] || [ "$rc" = 255 ]; then
+      say "已发出关机指令（ssh rc=$rc）；等 10 秒再拨开关断电"
+      sleep 10
+    else
+      say "!! shutdown 调用失败（ssh rc=$rc）—— Pi 没停；先手动确认再断电"
+    fi
     exit 0
   fi
 fi
