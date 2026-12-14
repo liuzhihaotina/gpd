@@ -69,7 +69,7 @@ if [ "$LEROBOT" = 1 ]; then
   OUT="$GV/data/lerobot_tasks"
   rm -rf "$OUT"
   python3 "$DG/scripts/to_lerobot.py" --data "$DG/data/episodes" --out "$OUT" \
-    --ids-file <(python3 -c "import json;print('\n'.join(json.load(open('$GV/data/task_map.json'))))") \
+    --ids-file "$GV/data/task_ok_ids.txt" \
     --state-dim 7 --fps 30 || { echo "!! to_lerobot 失败"; exit 1; }
   python3 "$GV/src/relabel_tasks.py" --dataset "$OUT" --episodes "$DG/data/episodes" \
     --ann-dir "$GV/data/annotations" || exit 1

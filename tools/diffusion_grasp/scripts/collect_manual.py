@@ -394,13 +394,21 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
                 closed_axes = None             # released: finish must not put it back again
                 placed = res
                 after_move('placed')
-            elif tok == 'r':
-                # 显式声明：物体已经在目标位松开，收尾不要再"放回"
+            elif tok in ('r', 'rr'):
+                # 显式声明"已松开"（收尾不再放回）。r 会先核对实际 ID1：
+                # 夹爪还闭合着就拒绝（2026-12-14 实测：放完又闭爪去推 B，r 误报已松开）。
+                cur1 = read_id1(ch)
+                still_closed = (cur1 is not None and closed_id1 is not None
+                                and abs(int(cur1) - int(closed_id1)) < 60)
                 if closed_axes is None:
                     print('  （本来就没夹着，r 无副作用）')
+                elif still_closed and tok == 'r':
+                    print(f'  !! 夹爪还闭合着（当前 ID1={cur1}，原夹持 {closed_id1}）——没有松开')
+                    print('     真松开了再敲 r；确实要跳过"放回"用 rr')
                 else:
-                    print(f'  声明已松开（原夹持 {closed_id1}），收尾将直接回 HOME')
-                closed_axes, closed_id1 = None, None
+                    tag = '强制' if tok == 'rr' else ''
+                    print(f'  {tag}声明已松开（原夹持 {closed_id1}，当前 ID1={cur1}），收尾将直接回 HOME')
+                    closed_axes, closed_id1 = None, None
             elif tok == 's':
                 x, y, z, _, pt = K.fk(a)
                 f2 = ch.call({'cmd': 'features'})

@@ -89,16 +89,27 @@ def analyse(ep: Path) -> dict:
         id1.append(float(steps[-1]['axes']['1']) + float(last_d['1']))
         fk.append(fk_xyz(steps[-1]['axes']))     # 松爪时手臂没动，位姿沿用最后一个
 
-    # 用「整集最大 ID1」当夹持值：手动逐段闭爪时中途会回弹（2026-12-14 实测
-    # 475→366→361→518），按"单步涨幅"判会把回弹当成夹住、把掉回弹当成松开。
-    grip_val = max(id1)
-    close_i = next((i for i, v in enumerate(id1) if v >= grip_val - 10), None)
+    # 夹持段：从第一次「ID1 ≥450 且连续几步保持 ≥400」开始（手动逐段闭爪会回弹，
+    # 2026-12-14 实测 475→366→361→518；只看单步涨幅会把回弹当夹住）。
+    # 夹持值取夹持段之后的最大值（不含后半段又去推/夹别的东西的高值）。
+    close_i = None
+    for i in range(len(id1) - 2):
+        if id1[i] >= ID1_CLOSED and min(id1[i:i + 3]) >= 400:
+            close_i = i
+            break
+    if close_i is None:
+        close_i = next((i for i, v in enumerate(id1) if v >= ID1_CLOSED), None)
+    # 夹持值只取闭爪后紧邻几步的峰值：别把松爪后"再闭爪去推别的东西"的高值算进来
+    # （2026-12-14 实测：518 夹住 → 412 松开 → 581 去推 B，整集最大值反而在后面）
+    grip_val = max(id1[close_i:close_i + 5]) if close_i is not None else max(id1)
+
     release_i = None
     if close_i is not None:
-        rel_thr, keep_thr = grip_val - 60, grip_val - 40
-        # 松开必须是"可持续"的：从这一刻起到底都不再回到夹持水平
-        for i in range(close_i + 1, len(id1)):      # id1 可能比 steps 多一个虚拟末状态
-            if id1[i] <= rel_thr and all(v <= keep_thr for v in id1[i:]):
+        rel_thr = grip_val - 60
+        for i in range(close_i + 1, len(id1)):
+            # 松开要有持续性：本步和下一步都 ≤ 夹持值-60（单步掉落不算）
+            nxt = id1[i + 1] if i + 1 < len(id1) else id1[i]
+            if id1[i] <= rel_thr and nxt <= rel_thr:
                 release_i = i
                 break
 
@@ -124,6 +135,12 @@ def analyse(ep: Path) -> dict:
             ph['transport'] = [span[0], span[-1]]
         if release_i is not None:
             ph['release'] = release_i
+            # 松爪之后夹爪又闭合 ≥100 pulse：不是"放置"，是又去夹/推别的东西
+            # （2026-12-14 实测：放完 A 后用夹爪把 B 往前推了一截）。这条动作同样
+            # 进训练数据，会把"放左侧"教成"放完再推 B"，必须整集剔除。
+            after = id1[release_i + 1:]
+            if after and (max(after) - id1[release_i]) >= 100:
+                ph['reclose'] = release_i + 1 + int(after.index(max(after)))
             # 张爪本身不拍快照（place.py 在下降到位后开爪、再升起才拍），
             # 所以「松爪位姿」取释放前最后一个持物快照，而不是释放后那个（已升起）
             rp = max(close_i, release_i - 1)
@@ -233,17 +250,23 @@ def main():
             if args.in_place:
                 (ep / 'annotation.json').write_text(json.dumps(ann, indent=1, ensure_ascii=False))
         conflict = chk['ok'] is False
-        ok = bool(success) and not miss and not (conflict and args.strict_relation)
+        reclose = 'reclose' in ann['phases']
+        ok = bool(success) and not miss and not (conflict and args.strict_relation) and not reclose
         why = [] if ok else ([f'label_success={success}'] if not success else []) + \
                           ([f'missing:{",".join(miss)}'] if miss else [])
         if conflict:
             why = why + [f'关系冲突({"剔除" if args.strict_relation else "仅提示"}):{chk["reason"]}']
+        if reclose:
+            why = why + ['松爪后又闭合（ID1 升回夹持水平）——多余动作，整集剔除']
         rows.append({'id': eid, 'task': meta['task'], 'ok': ok, 'why': ';'.join(why),
                      'target_xy': ann.get('target_xy_mm'), 'transfer': ann.get('transfer_mm'),
                      'label_ok': {True: 'True', False: 'False', None: 'unverified'}[chk['ok']],
                      'dy_mm': chk.get('dy_mm')})
 
     out_csv = args.ann_dir.parent / 'task_annotation_report.csv'   # 不能放 data/episodes（会被 rmtree）
+    ok_ids = [r['id'] for r in rows if r.get('ok')]
+    (args.ann_dir.parent / 'task_ok_ids.txt').write_text('\n'.join(ok_ids) + ('\n' if ok_ids else ''))
+    print(f'合格集 id 列表 → {args.ann_dir.parent / "task_ok_ids.txt"}（{len(ok_ids)} 集）')
     with out_csv.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=['id', 'task', 'ok', 'why', 'target_xy', 'transfer',
                                           'label_ok', 'dy_mm'])
