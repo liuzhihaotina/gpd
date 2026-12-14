@@ -97,3 +97,6 @@ tools/hailo_dfc/
 
 # general_vla 采集/标注数据（手动备份，不入库）
 /tools/general_vla/data/
+
+# 本地凭据（绝不入库）
+/.secrets/
