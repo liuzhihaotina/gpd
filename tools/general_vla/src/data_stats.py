@@ -104,13 +104,10 @@ def main() -> int:
     A('> 生成命令：`python3 tools/general_vla/src/data_stats.py`（或 `bash tools/general_vla/src/command/25_data_stats.sh`）')
     A('> 数据源：`diffusion_grasp/data/episodes/index.csv` + `general_vla/data/annotations/`')
     A('')
-    A('## 0 任务种类与采集命令（每类自成体系）')
+    A('## 0 任务种类与采集命令')
     A('')
-    A('当前主采 **place_side**；其余四类已定义、未开跑。五类共用同一条链路：')
-    A('`21 采集（含前置自检）` → `22 合并/标注/验收` → `25 重跑本统计`。')
-    A('')
-    A('| 任务 | 指令（数据集里存这句） | 已采合格集 |')
-    A('|---|---|---|')
+    A('| 任务 | 指令（数据集里存这句） | 采集命令 | 已采 |')
+    A('|---|---|---|---|')
     task_counts = collections.Counter()
     for r in place_rows:
         ann = load_ann(r['id']) or {}
@@ -119,36 +116,14 @@ def main() -> int:
     for t in CARD.SPEC:
         a, b = CARD_ARG[t]
         instr = CARD.SPEC[t]['instr'].format(a=CARD.NOUN.get(a, a), b=CARD.NOUN.get(b, b))
-        A(f'| {t} | {instr} | {task_counts.get(t, 0)} |')
-    A(f'| grasp（旧 857 抓取集） | grasp the object on the table | {len(grasp_rows)} |')
+        A(f'| {t} | {instr} | `21_collect_task.sh {t} {a} {b} 10` | {task_counts.get(t, 0)} |')
+    A(f'| grasp（旧抓取集） | grasp the object on the table | — | {len(grasp_rows)} |')
     A('')
-    for t in CARD.SPEC:
-        a, b = CARD_ARG[t]
-        d = CARD.SPEC[t]
-        an, bn = CARD.NOUN.get(a, a), CARD.NOUN.get(b, b)
-        A(f'### {t}（已采 {task_counts.get(t, 0)} 集）')
-        A('')
-        A('```bash')
-        A(f'bash tools/general_vla/src/command/21_collect_task.sh {t} {a} {b} 10')
-        A('```')
-        A('')
-        A(f'- 指令：`{d["instr"].format(a=an, b=bn)}`')
-        A(f'- 摆场：{d["setup"].format(A=a, B=b, a=an, b=bn)}')
-        A('- 按键：')
-        for i, k in enumerate(d['keys'], 1):
-            A(f'  {i}. {k}')
-        A(f'- 成功判据：{d["ok"].format(a=an, b=bn)}')
-        A('')
-    A('采完整理（一条命令，时间戳由 21 打印）：')
+    A('采完：`bash tools/general_vla/src/command/22_build_task_dataset.sh '
+      '<task>_<时间戳>.json`（`tools/general_vla/data/task_batches/` 下）→ '
+      '`bash tools/general_vla/src/command/25_data_stats.sh` 重跑本表。')
     A('')
-    A('```bash')
-    A('bash tools/general_vla/src/command/22_build_task_dataset.sh \\')
-    A('  tools/general_vla/data/task_batches/<task>_<时间戳>.json')
-    A('bash tools/general_vla/src/command/25_data_stats.sh    # 重新生成本文档')
-    A('```')
-    A('')
-    A('摆放要求（操作员）：**开跑时 A 在 B 右边，放完在 B 左边 60–80mm 且前后对齐**；'
-      '失败按 `n`，不要挪物体凑成功率。')
+    A('摆放（操作员）：**开跑时 A 在 B 右边，放完在 B 左边 60–80mm 且前后对齐**；失败按 `n`。')
     A('')
     A('## 1 总览')
     A('')
