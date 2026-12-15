@@ -1,2 +1,4 @@
 id,task,ok,why,target_xy,transfer,label_ok,dy_mm,dx_mm,dy_start
 20261215_184335_manual,place_side,True,,"[288.5, 93.7]","[-63.5, 141.2]",True,64.8,16.8,-75.5
+20261215_215412_manual,place_side,True,,"[305.3, 85.2]","[41.1, 140.2]",True,63.2,21.8,-72.4
+20261215_220130_manual,place_side,True,,"[258.3, 120.2]","[19.3, 263.6]",True,69.5,-11.7,-203.1

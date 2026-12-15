@@ -1,4 +1,18 @@
 {
+ "20261215_220130_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261215_215412_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
  "20261215_184335_manual": {
   "task": "place_side",
   "object_name": "red_block_30mm",

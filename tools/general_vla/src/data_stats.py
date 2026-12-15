@@ -75,16 +75,21 @@ def load_ann(eid):
     return json.loads(p.read_text()) if p.exists() else None
 
 
-def release_id1(ep_dir):
-    """最后一步转移的松爪 ID1（末状态值，序列里看不到，要加 delta）"""
+def release_id1(ep_dir, ann=None):
+    """松爪时的 ID1。优先用标注里的 release 下标（可能是虚拟末状态，用 delta 还原）。"""
     f = ep_dir / 'steps.jsonl'
     if not f.exists():
         return None
     rows = [json.loads(l) for l in f.read_text().split('\n') if l.strip()]
     if not rows:
         return None
-    d = rows[-1].get('delta') or {}
-    return int(rows[-1]['axes']['1']) + int(d.get('1', 0)) if d.get('1') else None
+    idx = ((ann or {}).get('phases') or {}).get('release')
+    if idx is not None:
+        if idx < len(rows):
+            return int(rows[idx]['axes']['1'])
+        d = rows[-1].get('delta') or {}
+        return int(rows[-1]['axes']['1']) + int(d.get('1', 0))
+    return None
 
 
 def main() -> int:
@@ -200,7 +205,7 @@ def main() -> int:
                 dxy.append((tr[0], tr[1]))
             if ann.get('target_z_mm') is not None:
                 dz.append(ann['target_z_mm'])
-            rid = release_id1(DG / 'data/episodes' / r['id'])
+            rid = release_id1(DG / 'data/episodes' / r['id'], ann)
             if rid:
                 rel.append(rid)
             if 'close' in ph and 'release' in ph:
