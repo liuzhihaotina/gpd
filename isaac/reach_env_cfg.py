@@ -48,14 +48,19 @@ def command_pos_obs(env, command_name: str = "ee_pose"):
 class ReachSceneCfg(InteractiveSceneCfg):
     robot: ArticulationCfg = ArticulationCfg(
         prim_path="{ENV_REGEX_NS}/Robot",
-        spawn=sim_utils.UsdFileCfg(usd_path=USD),
+        spawn=sim_utils.UsdFileCfg(
+            usd_path=USD,
+            physics_material=sim_utils.RigidBodyMaterialCfg(
+                static_friction=1.5, dynamic_friction=1.5),  # R-h: 指垫摩擦 ≥1.5（默认走 0.5 会滑脱）
+        ),
         init_state=ArticulationCfg.InitialStateCfg(pos=(0.0, 0.0, 0.05)),
         actuators={
             "arm": ImplicitActuatorCfg(
                 joint_names_expr=ARM_JOINTS, stiffness=100.0, damping=10.0, armature=0.05,
             ),
+            # R-h: 夹爪刚度 100→500（damping 同步 50）；1000 过冲更差
             "gripper": ImplicitActuatorCfg(
-                joint_names_expr=GRIP_JOINTS, stiffness=100.0, damping=10.0, armature=0.05,
+                joint_names_expr=GRIP_JOINTS, stiffness=500.0, damping=50.0, armature=0.05,
             ),
         },
     )
