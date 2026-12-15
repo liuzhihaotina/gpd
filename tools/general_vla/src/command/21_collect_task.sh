@@ -71,6 +71,8 @@ fi
 read -r -p "准备好按回车开始（q 退出）> " go
 [ "${go:-}" = "q" ] && exit 0
 
+# 每集开始前自检舵机位形；读不到自动重启 ROS（26_servo_guard.sh）
+export PRE_EPISODE_HOOK="$SELF_DIR/26_servo_guard.sh"
 python3 scripts/collect_manual.py --object "$A" --n "$N" --save-ext "${PROMPT_ARG[@]}"
 echo
 echo "== 本批结束。刚采的集在 data/collect/$(date +%Y%m%d)/episodes*"

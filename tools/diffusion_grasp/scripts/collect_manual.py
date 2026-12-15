@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -216,9 +217,9 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
         f2 = ch.call({'cmd': 'features'})
         rec.snap(ch, tag, f2)
         a = read_axes(ch)[0]
-        if a is None:                     # bus silent: keep the snapshot, skip the FK print
-            print('  !! 读不到位形（总线静默），本步只存帧', flush=True)
-            return
+        if a is None:                     # bus silent: this step has no pose -> abort the episode
+            print('  !! 读不到位形（总线静默），本集作废（不会再录缺步的集）', flush=True)
+            raise E.Abort('读不到位形（总线静默）')
         x, y, z, _, pt = K.fk(a)
         print(f'  → 位形 2={a["2"]} 3={a["3"]} 4={a["4"]} 5={a["5"]} 6={a["6"]} 1={a["1"]}  '
               f'抓取点 x={x * 1000:.0f} y={y * 1000:.0f} z={z * 1000:.0f} mm 朝向 {pt:.0f}°  '
@@ -480,10 +481,16 @@ def main():
     if args.prompt:
         print('启动检测服务（约 20 s）…')
     with det_ctx as detector:
+        hook = os.environ.get('PRE_EPISODE_HOOK')
         while ok < args.n:
             key = input(f'\n摆好 {args.object}、机械臂在 HOME 后：回车=开始  q=结束（已成功 {ok}/{args.n}）> ').strip().lower()
             if key == 'q':
                 break
+            if hook:
+                hr = subprocess.run(['bash', '-lc', hook])
+                if hr.returncode != 0:
+                    print('  !! 每集前自检未通过（见上），这一集不开始；修好后重新回车', flush=True)
+                    continue
             stamp = time.strftime('%Y%m%d_%H%M%S')
             ep = session / 'pending' / stamp
             (ep / 'frames').mkdir(parents=True)
