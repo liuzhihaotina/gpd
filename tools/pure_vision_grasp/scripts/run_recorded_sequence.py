@@ -90,10 +90,10 @@ def record(channel, out_dir, rows, tag):
     return row
 
 
-SILENT_DELAYS = (0.5, 1.5, 3.0)     # 三次重试之间等多久（共约 5 s）
+SILENT_DELAYS = (0.5, 1.5, 3.0, 3.0)  # 重试之间等多久（共约 8 s；2026-12-15 加第 4 次）
 
 
-def read_axes(channel, attempts=3, delays=SILENT_DELAYS, quiet=False):
+def read_axes(channel, attempts=4, delays=SILENT_DELAYS, quiet=False):
     """Read all six positions, retrying through the intermittent silent bus.
 
     The hardware service intermittently answers ``success=True`` with empty or

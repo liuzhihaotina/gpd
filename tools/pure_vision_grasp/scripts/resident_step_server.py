@@ -142,7 +142,22 @@ class Server:
         return False
 
     # -- measurement ------------------------------------------------------
-    def read_hw(self, timeout_s=0.6):
+    def read_hw(self, timeout_s=1.5, attempts=3):
+        """读 6 个舵机位形。get_state 服务偶发返回 partial(missing_axis) 或慢：
+        2026-12-15 实测连续 6 次里 1 次 missing_axis。这里自己做 attempts 次重试，
+        避免上层单次调用(如 step_client.py state)直接判死。
+        """
+        last = (None, 'unknown', 0.0)
+        for k in range(max(1, attempts)):
+            values, why, elapsed = self._read_hw_once(timeout_s)
+            if values is not None:
+                return values, None, elapsed
+            last = (None, why, elapsed)
+            if k + 1 < attempts:
+                time.sleep(0.15)
+        return last
+
+    def _read_hw_once(self, timeout_s):
         req = self.GetBusServoState.Request()
         for sid in (1, 2, 3, 4, 5, 6):
             cmd = self.GetBusServoCmd()

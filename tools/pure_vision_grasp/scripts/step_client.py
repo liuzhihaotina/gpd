@@ -224,7 +224,22 @@ def main(argv=None):
     if args.command == 'bench':
         print(json.dumps(bench(args.count), indent=1))
         return 0
-    with StepChannel(verbose=True) as ch:
+    # CLI 每次调用都新起一个 ssh 会话；连续调用时 sshd 偶尔 reset 连接
+    # （kex_exchange_identification）或旧 server 还没放锁（another_instance_running）。
+    # 这两种都是瞬时的：重试 3 次，间隔 1s（2026-12-15 加）。
+    ch = None
+    last = None
+    for attempt in range(3):
+        try:
+            ch = StepChannel(verbose=True)
+            ch.__enter__()
+            break
+        except Exception as exc:                                # noqa: BLE001
+            last = exc
+            time.sleep(1.0)
+    if ch is None:
+        raise SystemExit(f'step_client: 起不来通道（重试 3 次）：{last}')
+    with ch:
         if args.command == 'ping':
             print(json.dumps(ch.call({'cmd': 'ping'})))
         elif args.command == 'state':
