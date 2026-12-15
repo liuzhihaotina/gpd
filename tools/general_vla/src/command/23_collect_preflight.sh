@@ -121,10 +121,17 @@ sys.path.insert(0, 'scripts')
 from step_client import StepChannel
 HOME = {6: 500, 5: 600, 4: 825, 3: 110, 2: 500}
 with StepChannel() as ch:
-    st = ch.call({'cmd': 'state'})
-    cur = (st.get('axes') or st.get('after') or st.get('before')) or {}
+    # 刚起的通道第一次读位形可能超时（总线静默）——重试几次再判死
+    cur, st = {}, {}
+    for i in range(6):
+        st = ch.call({'cmd': 'state'})
+        cur = (st.get('axes') or st.get('after') or st.get('before')) or {}
+        if cur:
+            break
+        time.sleep(0.5)
     if not cur:
-        print('  HOME  读不到位形'); sys.exit(1)
+        print(f'  HOME  读不到位形（status={st.get("status")} reason={st.get("reason")}）')
+        sys.exit(1)
     delta = {k: v - int(cur[str(k)] if str(k) in cur else cur[k]) for k, v in HOME.items()}
     far = {k: v for k, v in delta.items() if abs(v) > 15}
     if not far:
