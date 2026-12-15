@@ -74,4 +74,4 @@ read -r -p "准备好按回车开始（q 退出）> " go
 python3 scripts/collect_manual.py --object "$A" --n "$N" --save-ext "${PROMPT_ARG[@]}"
 echo
 echo "== 本批结束。刚采的集在 data/collect/$(date +%Y%m%d)/episodes*"
-echo "   下一步：bash src/command/22_build_task_dataset.sh $MAP"
+echo "   下一步：bash $GV/src/command/22_build_task_dataset.sh $MAP"

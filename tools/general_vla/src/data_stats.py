@@ -116,7 +116,7 @@ def main() -> int:
     for t in CARD.SPEC:
         a, b = CARD_ARG[t]
         instr = CARD.SPEC[t]['instr'].format(a=CARD.NOUN.get(a, a), b=CARD.NOUN.get(b, b))
-        A(f'| {t} | {instr} | `21_collect_task.sh {t} {a} {b} 10` | {task_counts.get(t, 0)} |')
+        A(f'| {t} | {instr} | `bash tools/general_vla/src/command/21_collect_task.sh {t} {a} {b} 10` | {task_counts.get(t, 0)} |')
     A(f'| grasp（旧抓取集） | grasp the object on the table | — | {len(grasp_rows)} |')
     A('')
     A('采完：`bash tools/general_vla/src/command/22_build_task_dataset.sh '
