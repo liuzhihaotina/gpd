@@ -18,12 +18,13 @@ NOUN = {
     'black_yarn_32mm': 'black yarn', 'hand_cream_30mm': 'hand cream',
     'medicine_bottle_26mm': 'medicine bottle', 'eye_cream_15mm': 'eye cream',
     'lip_balm_20mm': 'lip balm', 'lip_balm_18mm': 'lip balm', 'green_block_30mm': 'green block',
+    'small_box': 'small box',
 }
 SPEC = {
     'place_side': dict(
         instr='put the {a} on the left side of the {b}',
-        setup='B={B}（{b}）放桌面【中心格】——pl=左 的落点才正好在它左边；'
-              'A={A}（{a}）放工作区中间偏前；两块间距 ~60 mm',
+        setup='B={B}（{b}）放桌面（位置随意，左右/前后都能换）；'
+              'A={A}（{a}）放 B 的右边（右上/右中/右下都行，起点前后越杂越好）；两块间距 ~60 mm',
         keys=['对准 A：x±10 y±5 z±8 毫米微调（要大改姿态用 3=280 4=+20）',
               'c    闭爪（夹住会停，ID1 到 ~500 以上；不够紧可 c+15）',
               'l    抬起 30 mm',

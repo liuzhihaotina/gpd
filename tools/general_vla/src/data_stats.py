@@ -14,6 +14,10 @@ from __future__ import annotations
 import argparse, collections, csv, json, statistics as st
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import print_task_card as CARD   # 任务定义（指令模板/摆场/按键/判据）同一来源
+
 DG = Path('/home/dir/ws/tools/diffusion_grasp')
 GV = Path('/home/dir/ws/tools/general_vla')
 IDX = DG / 'data/episodes/index.csv'
@@ -23,6 +27,15 @@ OUT = GV / 'docs/plan/40_多样任务采集/数据分布.md'
 CELL_U = (106, 580)      # law.json 的 u_range / v_range
 CELL_V = (74, 383)
 CELL_NAMES = [['左上', '上', '右上'], ['左', '中', '右'], ['左下', '下', '右下']]
+
+# 每类任务的标准采集参数 (A, B)，与 print_task_card.SPEC 的模板对应
+CARD_ARG = {
+    'place_side': ('red_block_30mm', 'green_block_30mm'),
+    'place_in': ('red_block_30mm', 'small_box'),
+    'push_side': ('red_block_30mm', '-'),
+    'stack': ('red_block_30mm', 'green_block_30mm'),
+    'handover_static': ('red_block_30mm', '-'),
+}
 
 
 def bucket(v, lo, hi):
@@ -91,18 +104,47 @@ def main() -> int:
     A('> 生成命令：`python3 tools/general_vla/src/data_stats.py`（或 `bash tools/general_vla/src/command/25_data_stats.sh`）')
     A('> 数据源：`diffusion_grasp/data/episodes/index.csv` + `general_vla/data/annotations/`')
     A('')
-    A('## 0 采集命令（速查）')
+    A('## 0 任务种类与采集命令（每类自成体系）')
+    A('')
+    A('当前主采 **place_side**；其余四类已定义、未开跑。五类共用同一条链路：')
+    A('`21 采集（含前置自检）` → `22 合并/标注/验收` → `25 重跑本统计`。')
+    A('')
+    A('| 任务 | 指令（数据集里存这句） | 已采合格集 |')
+    A('|---|---|---|')
+    task_counts = collections.Counter()
+    for r in place_rows:
+        ann = load_ann(r['id']) or {}
+        if (ann.get('label_check') or {}).get('ok') is not False and 'reclose' not in (ann.get('phases') or {}):
+            task_counts[ann.get('task') or '?'] += 1
+    for t in CARD.SPEC:
+        a, b = CARD_ARG[t]
+        instr = CARD.SPEC[t]['instr'].format(a=CARD.NOUN.get(a, a), b=CARD.NOUN.get(b, b))
+        A(f'| {t} | {instr} | {task_counts.get(t, 0)} |')
+    A(f'| grasp（旧 857 抓取集） | grasp the object on the table | {len(grasp_rows)} |')
+    A('')
+    for t in CARD.SPEC:
+        a, b = CARD_ARG[t]
+        d = CARD.SPEC[t]
+        an, bn = CARD.NOUN.get(a, a), CARD.NOUN.get(b, b)
+        A(f'### {t}（已采 {task_counts.get(t, 0)} 集）')
+        A('')
+        A('```bash')
+        A(f'bash tools/general_vla/src/command/21_collect_task.sh {t} {a} {b} 10')
+        A('```')
+        A('')
+        A(f'- 指令：`{d["instr"].format(a=an, b=bn)}`')
+        A(f'- 摆场：{d["setup"].format(A=a, B=b, a=an, b=bn)}')
+        A('- 按键：')
+        for i, k in enumerate(d['keys'], 1):
+            A(f'  {i}. {k}')
+        A(f'- 成功判据：{d["ok"].format(a=an, b=bn)}')
+        A('')
+    A('采完整理（一条命令，时间戳由 21 打印）：')
     A('')
     A('```bash')
-    A('# 1) 采集（自动跑前置检查：机械臂/ROS/腕部相机/D435i/ HOME）')
-    A('bash tools/general_vla/src/command/21_collect_task.sh place_side red_block_30mm green_block_30mm 10')
-    A('')
-    A('# 2) 采完整理：合并 → 标注阶段/目标位 → 验收门 → 关系校验')
     A('bash tools/general_vla/src/command/22_build_task_dataset.sh \\')
-    A('  tools/general_vla/data/task_batches/place_side_<时间戳>.json')
-    A('')
-    A('# 3) 重新生成本文档')
-    A('bash tools/general_vla/src/command/25_data_stats.sh')
+    A('  tools/general_vla/data/task_batches/<task>_<时间戳>.json')
+    A('bash tools/general_vla/src/command/25_data_stats.sh    # 重新生成本文档')
     A('```')
     A('')
     A('摆放要求（操作员）：**开跑时 A 在 B 右边，放完在 B 左边 60–80mm 且前后对齐**；'
