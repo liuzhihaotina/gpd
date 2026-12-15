@@ -90,8 +90,8 @@ def _palm_offset():
         spec = importlib.util.spec_from_file_location("s34", here / "34_solve_grasp_poses.py")
         m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
         poses = json.loads((here / "assets/grasp_poses.json").read_text()) if (here / "assets/grasp_poses.json").exists() else json.loads((here / "grasp_poses.json").read_text())
-        T = m.FK().transforms(poses["down"], -0.105)
-        mid = m.FK().tip(poses["down"], -0.105)
+        T = m.FK().transforms(poses["down"], 0.32)
+        mid = m.FK().tip(poses["down"], 0.32)
         palm = T["gripper_link"][:3, 3]
         _O = np.linalg.inv(T["gripper_link"][:3, :3]) @ (mid - palm)
     return _O
@@ -178,7 +178,7 @@ class LiftSceneCfg(ReachSceneCfg):
             rigid_props=sim_utils.RigidBodyPropertiesCfg(),
             mass_props=sim_utils.MassPropertiesCfg(mass=0.03),
             collision_props=sim_utils.CollisionPropertiesCfg(),
-            physics_material=sim_utils.RigidBodyMaterialCfg(static_friction=0.9, dynamic_friction=0.9),
+            physics_material=sim_utils.RigidBodyMaterialCfg(static_friction=2.5, dynamic_friction=2.5),  # R-h: 实测 k500 下 μ0.9 滑脱、μ2.5 抓住
         ),
         init_state=RigidObjectCfg.InitialStateCfg(pos=(0.15, 0.0, CUBE_HALF)),
     )

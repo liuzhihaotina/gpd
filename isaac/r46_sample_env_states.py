@@ -8,6 +8,7 @@ parser.add_argument("--steps", type=int, default=40)
 parser.add_argument("--k", type=int, default=12)
 parser.add_argument("--usd", default="/root/autodl-tmp/isaac_smoke/assets/fix3_tex_silver.usdc")
 parser.add_argument("--ckpt", default="", help="可选策略；空=棋盘式动作")
+parser.add_argument("--ids", default="", help="固定抽取的 env id，逗号分隔")
 parser.add_argument("--out", default="/root/autodl-tmp/isaac_smoke/env_samples.npz")
 add_launcher_args(parser)
 args_cli = parser.parse_args()
@@ -59,7 +60,10 @@ with launch_simulation(Cfg().sim, args_cli):
         for _ in range(args_cli.steps):
             env.step(a)
     jn = list(robot.joint_names)
-    pick = torch.randperm(env.num_envs)[:args_cli.k].cpu().numpy()
+    if args_cli.ids:
+        pick = np.array([int(v) for v in args_cli.ids.split(",")], dtype=np.int64)
+    else:
+        pick = torch.randperm(env.num_envs)[:args_cli.k].cpu().numpy()
     q = robot.data.joint_pos.torch[pick].cpu().numpy()
     cp_w = cube.data.root_pos_w.torch[pick].cpu().numpy()
     org = env.scene.env_origins[pick].cpu().numpy()
