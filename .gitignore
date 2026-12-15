@@ -15,3 +15,5 @@ __pycache__/
 .vscode/
 .idea/
 .DS_Store
+migrate_pack/cloud/
+migrate_pack/.lock
