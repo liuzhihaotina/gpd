@@ -61,6 +61,7 @@ class ReachSceneCfg(InteractiveSceneCfg):
             # R-h: 夹爪刚度 100→500（damping 同步 50）；1000 过冲更差
             "gripper": ImplicitActuatorCfg(
                 joint_names_expr=GRIP_JOINTS, stiffness=500.0, damping=50.0, armature=0.05,
+                effort_limit=30.0, effort_limit_sim=30.0,  # 舵机力矩限幅：k500 无限制会NaN（实测），3N·m 稳定
             ),
         },
     )
