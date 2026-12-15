@@ -39,7 +39,7 @@ manifest)
   ;;
 verify)
   bash "$0" manifest
-  ssh -o BatchMode=yes "$HOST" "cd $REMOTE && sha256sum -c -" < <(sed 's| \./| |' "$PACK/manifest.sha256") 2>&1 | grep -v ': OK$' | head -20
+  ssh -o BatchMode=yes "$HOST" "cd $REMOTE && sha256sum -c -" < <(sed 's| \./| |' "$PACK/manifest.sha256") 2>&1 | { grep -v ': OK$' || true; } | head -20
   echo "verify done (上面无输出=全 OK)"
   ;;
 *)
