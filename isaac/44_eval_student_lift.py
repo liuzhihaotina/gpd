@@ -53,9 +53,9 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
     best = torch.zeros(env.num_envs, device=env.device)
     rj_idx = robot.joint_names.index("r_joint")
     for t in range(args_cli.steps):
-        w = downsample(obs["wrist"]["rgb"], (40, 64))
-        e = downsample(obs["ext"]["rgb"], (48, 84))
-        d = downsample(obs["depth"]["encoded"], (48, 84))
+        w = downsample(obs["wrist"]["rgb"].float(), (40, 64))
+        e = downsample(obs["ext"]["rgb"].float(), (48, 84))
+        d = downsample(obs["depth"]["encoded"].float(), (48, 84))
         proprio = torch.cat([obs["policy"][:, :22], last_act], 1)
         with torch.no_grad():
             s_act = student(w, e, d, proprio)

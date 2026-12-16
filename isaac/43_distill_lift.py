@@ -58,9 +58,9 @@ def downsample(img, hw):
 
 
 def pack_obs(obs, last_act):
-    w = downsample(obs["wrist"]["rgb"], (40, 64))
-    e = downsample(obs["ext"]["rgb"], (48, 84))
-    d = downsample(obs["depth"]["encoded"], (48, 84))
+    w = downsample(obs["wrist"]["rgb"].float(), (40, 64))
+    e = downsample(obs["ext"]["rgb"].float(), (48, 84))
+    d = downsample(obs["depth"]["encoded"].float(), (48, 84))
     proprio = torch.cat([obs["policy"][:, :22], last_act], 1)
     return w, e, d, proprio
 
@@ -121,7 +121,7 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
             # teacher 标签：与当前 obs 同一时刻
             with torch.no_grad():
                 t_act = teacher(TensorDict({"policy": obs["policy"]}, batch_size=[env.num_envs]))
-            buf.append(((w * 255).byte().cpu(), (e * 255).byte().cpu(), (d * 255).byte().cpu(),
+            buf.append((w.clamp(0,255).byte().cpu(), e.clamp(0,255).byte().cpu(), d.clamp(0,255).byte().cpu(),
                         proprio.cpu(), t_act.cpu()))
             obs, rew, term, trunc, info = env.step(act)
             last_act = act

@@ -22,6 +22,7 @@ parser.add_argument("--episodes", type=int, default=3)
 parser.add_argument("--run", default="/root/autodl-tmp/isaac_smoke/runs/lift/latest")
 parser.add_argument("--success_thresh", type=float, default=0.005)
 parser.add_argument("--usd", default=None)
+parser.add_argument("--no-curriculum", action="store_true")
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 
@@ -38,6 +39,8 @@ with launch_simulation(ReachEnvCfg().sim, args_cli):
     cfg.scene.num_envs = args_cli.num_envs
     if args_cli.usd:
         cfg.scene.robot.spawn.usd_path = args_cli.usd
+    if args_cli.no_curriculum:
+        cfg.events.grasp_start = None
     cfg.seed = 123
     env = ManagerBasedRLEnv(cfg)
     robot = env.scene["robot"]

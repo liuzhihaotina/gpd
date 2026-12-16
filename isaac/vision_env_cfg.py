@@ -104,14 +104,14 @@ class VisionSceneCfg(LiftSceneCfg):
 @configclass
 class WristObsCfg(ObservationGroupCfg):
     rgb = ObservationTermCfg(func=mdp.image_rgb, params={
-        "sensor_cfg": SceneEntityCfg("wrist_cam"), "data_type": "rgb", "channel_first": False, "frame_stack": 1})
+        "sensor_cfg": SceneEntityCfg("wrist_cam"), "data_type": "rgb", "channel_first": False, "frame_stack": 1, "normalize": False})
     concatenate_terms = False
 
 
 @configclass
 class ExtObsCfg(ObservationGroupCfg):
     rgb = ObservationTermCfg(func=mdp.image_rgb, params={
-        "sensor_cfg": SceneEntityCfg("ext_cam"), "data_type": "rgb", "channel_first": False, "frame_stack": 1})
+        "sensor_cfg": SceneEntityCfg("ext_cam"), "data_type": "rgb", "channel_first": False, "frame_stack": 1, "normalize": False})
     concatenate_terms = False
 
 
