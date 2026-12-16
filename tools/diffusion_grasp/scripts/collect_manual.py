@@ -509,20 +509,9 @@ def main():
             result, home_ok = None, False
             try:
                 with DetectorChannel(detector, args.prompt or '', ep) as ch:
-                    try:
-                        result = run_manual_episode(ch, rec, args, law)
-                    finally:
-                        if result is not None and result.get('outcome') != 'q':
-                            print('收尾：放回物体（若夹着）→ 张爪 → 升起', flush=True)
-                            try:
-                                finish(ch, rec, result.get('closed_axes'), args, result.get('closed_id1'))
-                            except Exception as exc:      # never lose the episode because cleanup failed
-                                import traceback as _tb
-                                print(f'  !! 收尾失败（本集照常保存）：{type(exc).__name__}: {exc}', flush=True)
-                                # 只报类型定位不到行号（2026-11-27 10:41 就吃了这个亏）
-                                print(''.join(_tb.format_exc().splitlines(True)[-6:]), flush=True)
-                        elif result is not None:
-                            print('（按 q 丢弃：跳过放回/张爪/升起，不动机械臂）', flush=True)
+                    # 人工采集不做任何"夹着/松开"的程序判断：操作员按 y/n 就代表已经放好。
+                    # 不再调 finish() 放回（旧逻辑按 ID1 阈值猜，470 vs 517 漏判 → 把已放好的集搞废）。
+                    result = run_manual_episode(ch, rec, args, law)
                 rec.close()
                 print('回 HOME（reset_after_grasp.sh）', flush=True)
                 home_ok = subprocess.run(['bash', str(E.RESET)]).returncode == 0
