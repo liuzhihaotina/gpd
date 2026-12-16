@@ -595,7 +595,7 @@ def main():
                 try:
                     (ep / 'README.md').write_text(
                         f'# 中止集 {stamp}\n\n- 时间：{time.strftime("%Y-%m-%d %H:%M:%S")}\n'
-                        f'- 原因：{exc}\n- 处理：留在 pending/ 供追溯，不进训练\n', encoding='utf-8')
+                        f'- 原因：{exc or type(exc).__name__}\n- 处理：留在 pending/ 供追溯，不进训练\n', encoding='utf-8')
                 except Exception:                             # noqa: BLE001
                     pass
                 print(f'!! 中止：{exc}。本集留在 {ep.relative_to(ROOT)}（已写 README.md）')
