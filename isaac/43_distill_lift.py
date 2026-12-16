@@ -22,6 +22,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--num_envs", type=int, default=64)
 parser.add_argument("--warmup", type=int, default=2)
 parser.add_argument("--rounds", type=int, default=6)
+parser.add_argument("--clip", type=float, default=5.0)
+parser.add_argument("--mix", type=float, default=0.5, help="DAgger 动作混合：teacher 占比")
 parser.add_argument("--ep_steps", type=int, default=120)
 parser.add_argument("--teacher", default="/root/autodl-tmp/isaac_smoke/runs/lift/20261216_002009_n4096_seed42/model_2999.pt")
 parser.add_argument("--usd", default=None)
@@ -76,7 +78,9 @@ def train_student(student, opt, buf, epochs=3):
             w, e, d = w.float() / 255, e.float() / 255, d.float() / 255
             pred = student(w, e, d, p)
             loss = nn.functional.mse_loss(pred, y)
-            opt.zero_grad(); loss.backward(); opt.step()
+            opt.zero_grad(); loss.backward()
+            nn.utils.clip_grad_norm_(student.parameters(), 1.0)
+            opt.step()
             tot += loss.item() * len(y); n += len(y)
     student.eval()
     return tot / max(n, 1)
@@ -105,7 +109,7 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
     teacher.eval()
 
     student = StudentNet().to(env.device)
-    opt = torch.optim.Adam(student.parameters(), lr=3e-4)
+    opt = torch.optim.Adam(student.parameters(), lr=1e-4)
 
     def collect(policy, steps):
         obs, _ = env.reset()
@@ -122,19 +126,27 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
             with torch.no_grad():
                 t_act = teacher(TensorDict({"policy": obs["policy"]}, batch_size=[env.num_envs]))
             buf.append((w.clamp(0,255).byte().cpu(), e.clamp(0,255).byte().cpu(), d.clamp(0,255).byte().cpu(),
-                        proprio.cpu(), t_act.cpu()))
-            obs, rew, term, trunc, info = env.step(act)
-            last_act = act
+                        proprio.cpu(), t_act.clamp(-args_cli.clip, args_cli.clip).cpu()))
+            if policy == "teacher":
+                applied = t_act.clamp(-args_cli.clip, args_cli.clip)
+            else:
+                applied = (args_cli.mix * t_act.clamp(-args_cli.clip, args_cli.clip)
+                           + (1 - args_cli.mix) * act).clamp(-args_cli.clip, args_cli.clip)
+            obs, rew, term, trunc, info = env.step(applied)
+            last_act = applied
         return buf
 
+    warmup_buf = []
     for rnd in range(args_cli.warmup):
         buf = collect("teacher", args_cli.ep_steps)
+        warmup_buf.extend(buf)
         mse = train_student(student, opt, buf)
         print(f"warmup {rnd} distill_mse={mse:.5f} buffer={len(buf)*args_cli.num_envs}")
     for rnd in range(args_cli.rounds):
         buf = collect("student", args_cli.ep_steps)
-        mse = train_student(student, opt, buf)
+        mse = train_student(student, opt, buf + warmup_buf)
         print(f"round {rnd} distill_mse={mse:.5f} buffer={len(buf)*args_cli.num_envs}")
+        torch.save(student.state_dict(), "/root/autodl-tmp/isaac_smoke/runs/distill_lift_student.pt")
     torch.save(student.state_dict(), "/root/autodl-tmp/isaac_smoke/runs/distill_lift_student.pt")
     print("DISTILL_SMOKE_OK")
     env.close()
