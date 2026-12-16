@@ -514,7 +514,8 @@ def main():
                     result = run_manual_episode(ch, rec, args, law)
                 rec.close()
                 print('回 HOME（reset_after_grasp.sh）', flush=True)
-                home_ok = subprocess.run(['bash', str(E.RESET)]).returncode == 0
+                # 人工采集：操作员已确认松开，--manual 跳过松爪检查、HOME 只动 ID2-6（不校验 ID1）
+                home_ok = subprocess.run(['bash', str(E.RESET), '--manual']).returncode == 0
             except (E.Abort, KeyboardInterrupt) as exc:
                 rec.close()
                 print(f'!! 中止：{exc}。本集留在 {ep.relative_to(ROOT)}')
