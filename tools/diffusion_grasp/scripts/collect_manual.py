@@ -313,8 +313,7 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
                     if got > cur['1'] + 10:          # closed further: this is now the grip
                         _ax, _ = read_axes(ch)            # 总线静默时是 (None, None)
                         closed_axes, closed_id1 = (dict(_ax) if _ax else None), got
-                    elif got <= cur['1'] - 60 or \
-                            (closed_id1 is not None and want <= closed_id1 - 60):
+                    elif got < cur['1'] or (closed_id1 is not None and want <= closed_id1 - 60):
                         # 松开了：比夹持值松 60 pulse 以上即可。
                         # 2026-12-15 实测：1=440 时回读还是 499（舵机在半路），只判 got
                         # 会漏判 → 收尾又"放回"一次把木块拖走。所以同时看目标值 want。
@@ -433,9 +432,10 @@ def finish(ch, rec, closed_axes, args, closed_id1=None):
     before HOME. The operator watches; only IK reachability is required."""
     a = read_axes(ch)[0]
     if closed_axes and closed_id1 is not None and a is not None \
-            and int(a.get('1', closed_id1)) <= int(closed_id1) - 60:
-        # 夹爪已经比夹持值松了 60+ → 物体早就不在手里了，不能再"放回"
-        print(f'  （当前 ID1={a["1"]} 比夹持值 {closed_id1} 松了 60+，跳过放回）', flush=True)
+            and int(a.get('1', closed_id1)) <= int(closed_id1) - 20:
+        # 夹爪比夹持值松了 20+ → 物体已放开/已放置，不能再"放回"（2026-12-16 案例：
+        # 松爪只降到 470（夹持 517，差 47），旧 60 阈值漏判 → y 后放回把已放好的集毁了）
+        print(f'  （当前 ID1={a["1"]} 比夹持值 {closed_id1} 松了 20+，跳过放回）', flush=True)
         closed_axes = None
     ref = closed_axes or a
     if ref is None:                      # bus silent and no recorded closure: cannot place back
