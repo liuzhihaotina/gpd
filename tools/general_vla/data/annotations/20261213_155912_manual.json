@@ -35,6 +35,7 @@
  "task": "place_side",
  "relation": null,
  "b_at": null,
+ "object_name": "red_block_30mm",
  "target_object": "green_block_30mm",
  "instruction": [
   "put the red block on the left side of the green block",

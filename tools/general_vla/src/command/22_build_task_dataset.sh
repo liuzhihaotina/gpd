@@ -54,7 +54,19 @@ tm = {p.name: {'task': task, 'object_name': A, 'target_object': B,
                'relation': {'place_side': 'left', 'place_in': 'in', 'push_side': 'push_left',
                             'stack': 'on', 'handover_static': 'from_hand'}[task]}
       for p in eps}
-out.write_text(json.dumps(tm, indent=1, ensure_ascii=False))
+# 合并旧 task_map（累计）：只留 data/episodes 里还存在的集 + 本批新集
+merged = {}
+if out.exists():
+    try:
+        old = json.loads(out.read_text())
+    except Exception:
+        old = {}
+    for k, v in old.items():
+        if (dg / 'data/episodes' / k).is_dir():
+            merged[k] = v
+merged.update(tm)
+print(f'累计 task_map：{len(merged)} 集（本批新增 {len(tm)}）')
+out.write_text(json.dumps(merged, indent=1, ensure_ascii=False))
 print('task_map:', out)
 PY
 [ -s "$GV/data/task_map.json" ] || { echo "!! task_map 为空"; exit 1; }

@@ -229,6 +229,7 @@ def main():
         Bn = noun(meta.get('target_object'))
         ann.update({'task': meta['task'], 'relation': meta.get('relation'),
                     'b_at': meta.get('b_at'),
+                    'object_name': meta.get('object_name') or meta.get('A'),
                     'target_object': meta.get('target_object'),
                     'instruction': [t.format(A=A, B=Bn) for t in INSTRUCTIONS[meta['task']]]})
         # 关系校验：A 松爪点 vs B 位置（都在机器人 base 系）
