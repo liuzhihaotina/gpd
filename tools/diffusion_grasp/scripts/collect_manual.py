@@ -221,7 +221,7 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
             if a0 and b0 and a0.get('xy_mm') and b0.get('xy_mm'):
                 dy0 = a0['xy_mm'][1] - b0['xy_mm'][1]
                 msg = f'起点检测（仅提示）：A−B Δy={dy0:+.0f} mm（左为正）'
-                if dy0 >= 30:
+                if dy0 >= 60:
                     msg += ' —— A 似乎已在 B 左边，按规则不该开这集；摆位确认后再走（q 可弃）'
                 print('  ' + msg, flush=True)
         except Exception as exc:                              # noqa: BLE001

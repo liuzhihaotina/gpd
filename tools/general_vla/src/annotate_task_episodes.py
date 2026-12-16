@@ -250,7 +250,7 @@ def main():
         if a0 and b0 and a0.get('xy_mm') and b0.get('xy_mm'):
             dy0 = round(a0['xy_mm'][1] - b0['xy_mm'][1], 1)
             ann['start_check'] = {'a_xy': a0['xy_mm'], 'b_xy': b0['xy_mm'], 'dy_start_mm': dy0,
-                                  'already_left': dy0 >= 30}
+                                  'already_left': dy0 >= 60}   # 与放置带 60–80mm 同口径；斜着偏一点不算已在左边
         else:
             ann['start_check'] = None
         # 「左边」的第二个维度：与 B 同一深度（机器人 x 对齐）。只做提示，不判死。
@@ -310,7 +310,7 @@ def main():
             print('  说明：这些集没能自动测到 B（颜色不符/被遮挡），质量按操作员肉眼判定；'
                   '想独立复核可加 --strict-relation 或后续改用深度/探针定位')
         far = [r for r in rows if r.get('dx_mm') is not None and abs(r['dx_mm']) > 60]
-        al = [r for r in rows if r.get('dy_start') is not None and r['dy_start'] >= 30]
+        al = [r for r in rows if r.get('dy_start') is not None and r['dy_start'] >= 60]
         if al:
             print(f'  提示：{len(al)} 集开跑时 A 就已经在 B 左边（Δy≥30mm）——按规则不该采这些集')
         if far:
