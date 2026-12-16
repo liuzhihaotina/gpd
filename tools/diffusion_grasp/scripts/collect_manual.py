@@ -506,20 +506,23 @@ def main():
                 'background': args.background, 'lighting': args.lighting, 'started': stamp,
                 'law_fitted_at': (law or {}).get('fitted_at')}, ensure_ascii=False, indent=1))
             rec = E.Recorder(ep, save_ext=getattr(args, 'save_ext', False))
-            result, home_ok = {'outcome': 'q'}, False
+            result, home_ok = None, False
             try:
                 with DetectorChannel(detector, args.prompt or '', ep) as ch:
                     try:
                         result = run_manual_episode(ch, rec, args, law)
                     finally:
-                        print('收尾：放回物体（若夹着）→ 张爪 → 升起', flush=True)
-                        try:
-                            finish(ch, rec, result.get('closed_axes'), args, result.get('closed_id1'))
-                        except Exception as exc:      # never lose the episode because cleanup failed
-                            import traceback as _tb
-                            print(f'  !! 收尾失败（本集照常保存）：{type(exc).__name__}: {exc}', flush=True)
-                            # 只报类型定位不到行号（2026-11-27 10:41 就吃了这个亏）
-                            print(''.join(_tb.format_exc().splitlines(True)[-6:]), flush=True)
+                        if result is not None and result.get('outcome') != 'q':
+                            print('收尾：放回物体（若夹着）→ 张爪 → 升起', flush=True)
+                            try:
+                                finish(ch, rec, result.get('closed_axes'), args, result.get('closed_id1'))
+                            except Exception as exc:      # never lose the episode because cleanup failed
+                                import traceback as _tb
+                                print(f'  !! 收尾失败（本集照常保存）：{type(exc).__name__}: {exc}', flush=True)
+                                # 只报类型定位不到行号（2026-11-27 10:41 就吃了这个亏）
+                                print(''.join(_tb.format_exc().splitlines(True)[-6:]), flush=True)
+                        elif result is not None:
+                            print('（按 q 丢弃：跳过放回/张爪/升起，不动机械臂）', flush=True)
                 rec.close()
                 print('回 HOME（reset_after_grasp.sh）', flush=True)
                 home_ok = subprocess.run(['bash', str(E.RESET)]).returncode == 0
