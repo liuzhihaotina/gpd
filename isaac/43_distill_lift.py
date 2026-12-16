@@ -37,20 +37,24 @@ from isaaclab.envs import ManagerBasedRLEnv
 
 
 class StudentNet(nn.Module):
+    """三相机 CNN（保留空间特征 flatten，不做全局池化）+ 本体 MLP → 6 维动作。"""
+
     def __init__(self, proprio_dim=28):
         super().__init__()
         def cnn():
             return nn.Sequential(
                 nn.Conv2d(3, 16, 5, 2), nn.ReLU(),
                 nn.Conv2d(16, 32, 3, 2), nn.ReLU(),
-                nn.Conv2d(32, 32, 3, 2), nn.ReLU(),
-                nn.AdaptiveAvgPool2d(1), nn.Flatten())
+                nn.Conv2d(32, 32, 3, 2), nn.ReLU())
         self.cw, self.ce, self.cd = cnn(), cnn(), cnn()
+        wf, ef = 32 * 3 * 6, 32 * 4 * 9   # wrist 40x64; ext/depth 48x84
         self.mlp = nn.Sequential(nn.Linear(proprio_dim, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU())
-        self.head = nn.Sequential(nn.Linear(32 * 3 + 64, 128), nn.ReLU(), nn.Linear(128, 6))
+        self.head = nn.Sequential(nn.Linear(wf + 2 * ef + 64, 256), nn.ReLU(),
+                                  nn.Linear(256, 128), nn.ReLU(), nn.Linear(128, 6))
 
     def forward(self, wrist, ext, depth, proprio):
-        x = torch.cat([self.cw(wrist), self.ce(ext), self.cd(depth), self.mlp(proprio)], 1)
+        x = torch.cat([self.cw(wrist).flatten(1), self.ce(ext).flatten(1),
+                       self.cd(depth).flatten(1), self.mlp(proprio)], 1)
         return self.head(x)
 
 
