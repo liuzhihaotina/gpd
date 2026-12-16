@@ -132,6 +132,18 @@ with StepChannel() as ch:
     if not cur:
         print(f'  HOME  读不到位形（status={st.get("status")} reason={st.get("reason")}）')
         sys.exit(1)
+    # 先张爪（ID1 → HOME1=300），再动臂：上一次失败抓取可能把木块留在夹爪里，
+    # 带着闭爪回 HOME 会把木块拖走/夹着不动（2026-12-16 用户遇到 ID1=518 开局）。
+    cur1 = int(cur.get('1', cur.get(1, 300)))
+    if abs(cur1 - 300) > 25:
+        r1 = ch.call({'cmd': 'open', 'to': 300, 'tolerance': 25})
+        got1 = (r1.get('after') or {}).get('1')
+        if got1 is None:
+            st1 = ch.call({'cmd': 'state'})
+            got1 = ((st1.get('axes') or {}) or {}).get('1')
+        print(f'  {"张爪 ID1 → 300":34s} {cur1} → {got1}', flush=True)
+        if got1 is not None:
+            cur['1'] = got1
     delta = {k: v - int(cur[str(k)] if str(k) in cur else cur[k]) for k, v in HOME.items()}
     far = {k: v for k, v in delta.items() if abs(v) > 15}
     if not far:
