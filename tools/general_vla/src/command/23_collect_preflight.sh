@@ -149,10 +149,24 @@ with StepChannel() as ch:
     if not far:
         print(f'  {"HOME  已在位":34s} {cur}')
         sys.exit(0)
-    r = ch.call({'cmd': 'apply', 'deltas': {str(k): v for k, v in far.items()},
-                 'max_step': 400, 'tolerance': 12, 'duration': 2.0, 'timeout_s': 25})
-    ok = r.get('ok')
-    print(f'  {"HOME  已归位" if ok else "HOME  归位失败":34s} {r.get("after") or r}')
+    # 开机时臂在断电坠落后的位姿，离 HOME 远；用「小步+慢速+多轮」温和归位，
+    # 避免一次性大 delta 快速甩臂（那会加剧开机呜呜/齿轮冲击）。
+    ok = False
+    for rnd in range(4):
+        r = ch.call({'cmd': 'apply', 'deltas': {str(k): v for k, v in far.items()},
+                     'max_step': 120, 'tolerance': 12, 'duration': 2.5, 'timeout_s': 25})
+        ok = r.get('ok')
+        after = r.get('after') or {}
+        if not after:
+            break
+        far = {k: v - int(after[str(k)] if str(k) in after else after[k])
+               for k, v in HOME.items()}
+        far = {k: v for k, v in far.items() if abs(v) > 12}
+        if not far:
+            ok = True
+            break
+        time.sleep(0.3)
+    print(f'  {"HOME  已归位(温和)" if ok else "HOME  归位失败":34s} {after or r}')
     sys.exit(0 if ok else 1)
 PY
   ) || bad "机械臂 HOME" "见上行输出"
