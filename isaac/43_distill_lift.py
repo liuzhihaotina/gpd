@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Lift 蒸馏：状态 teacher（Lift16 ckpt）→ 三相机视觉 student（DAgger）。
+"""Lift 蒸馏：状态 teacher（Lift16 ckpt）→ 三相机视觉 student（warmup BC + DAgger）。
 
-student 观测 = wrist RGB 40x64 + ext RGB 48x84 + depth 48x84 + 本体（joint pos/vel + last_action 28维）
-teacher 观测 = LiftObsPolicyCfg 32 维（joint pos/vel + last_action + cube_rel_ee + cube_height）
-动作 6 维（5 臂相对 + 1 夹爪耦合），与 LiftEnvCfg 一致。
+修正：teacher 标签与观测同一时刻（step 前算）。
+阶段1（warmup）：teacher 在环境里行动，收集 (三相机图, 本体, teacher动作)，监督训 student；
+阶段2（DAgger）：student 行动，teacher 给每个访问状态打标签，student 回归。
+student 观测 = wrist RGB 40x64 + ext RGB 48x84 + depth 48x84 + 本体 28 维（joint pos/vel 22 + last_action 6）
+teacher 观测 = obs["policy"] 32 维；动作 6 维（5 臂相对 + 1 夹爪耦合）。
 
-用法：uv run --frozen isaaclab -p .../43_distill_lift.py --num_envs 32 --rounds 1
+用法：uv run --frozen isaaclab -p .../43_distill_lift.py --num_envs 64 --warmup 2 --rounds 6
 """
 import argparse
 import sys
@@ -17,8 +19,9 @@ import torch.nn as nn
 from isaaclab.app import add_launcher_args, launch_simulation
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--num_envs", type=int, default=16)
-parser.add_argument("--rounds", type=int, default=2)
+parser.add_argument("--num_envs", type=int, default=64)
+parser.add_argument("--warmup", type=int, default=2)
+parser.add_argument("--rounds", type=int, default=6)
 parser.add_argument("--ep_steps", type=int, default=120)
 parser.add_argument("--teacher", default="/root/autodl-tmp/isaac_smoke/runs/lift/20261216_002009_n4096_seed42/model_2999.pt")
 parser.add_argument("--usd", default=None)
@@ -26,18 +29,12 @@ add_launcher_args(parser)
 args_cli = parser.parse_args()
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vision_env_cfg import VisionEnvCfg, CAM
+from vision_env_cfg import VisionEnvCfg
 
 from isaaclab.envs import ManagerBasedRLEnv
-from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg, RslRlMLPModelCfg, RslRlVecEnvWrapper
-from isaaclab_rl.rsl_rl.utils import check_rsl_rl_version, create_rsl_rl_runner, handle_deprecated_rsl_rl_cfg
-from isaaclab.utils import configclass
-import isaaclab.envs.mdp as mdp
 
 
 class StudentNet(nn.Module):
-    """三相机 CNN + 本体 MLP → 6 维动作（5 臂相对 + 1 夹爪）。"""
-
     def __init__(self, proprio_dim=28):
         super().__init__()
         def cnn():
@@ -52,19 +49,42 @@ class StudentNet(nn.Module):
 
     def forward(self, wrist, ext, depth, proprio):
         x = torch.cat([self.cw(wrist), self.ce(ext), self.cd(depth), self.mlp(proprio)], 1)
-        return self.head(x)  # teacher raw 动作可超 ±1，tanh 会帽住导致 mse 地板
+        return self.head(x)
 
 
 def downsample(img, hw):
-    # img (N,H,W,C) 0..1 -> (N,3,h,w)
     t = img.permute(0, 3, 1, 2)
     return nn.functional.interpolate(t, size=hw, mode="area")
+
+
+def pack_obs(obs, last_act):
+    w = downsample(obs["wrist"]["rgb"], (40, 64))
+    e = downsample(obs["ext"]["rgb"], (48, 84))
+    d = downsample(obs["depth"]["encoded"], (48, 84))
+    proprio = torch.cat([obs["policy"][:, :22], last_act], 1)
+    return w, e, d, proprio
+
+
+def train_student(student, opt, buf, epochs=3):
+    ds = torch.utils.data.TensorDataset(*[torch.cat([b[i] for b in buf]) for i in range(5)])
+    loader = torch.utils.data.DataLoader(ds, batch_size=256, shuffle=True)
+    tot, n = 0.0, 0
+    student.train()
+    for epoch in range(epochs):
+        for w, e, d, p, y in loader:
+            w, e, d, p, y = [x.to(next(student.parameters()).device) for x in (w, e, d, p, y)]
+            w, e, d = w.float() / 255, e.float() / 255, d.float() / 255
+            pred = student(w, e, d, p)
+            loss = nn.functional.mse_loss(pred, y)
+            opt.zero_grad(); loss.backward(); opt.step()
+            tot += loss.item() * len(y); n += len(y)
+    student.eval()
+    return tot / max(n, 1)
 
 
 with launch_simulation(VisionEnvCfg().sim, args_cli):
     cfg = VisionEnvCfg()
     cfg.scene.num_envs = args_cli.num_envs
-    # 半分辨率渲染：student 下采样到 40x64/48x84，原生分辨率浪费显存（1024env 原生=26GB OOM）
     cfg.scene.wrist_cam.width //= 2
     cfg.scene.wrist_cam.height //= 2
     cfg.scene.ext_cam.width //= 2
@@ -74,7 +94,6 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
     env = ManagerBasedRLEnv(cfg)
     robot = env.scene["robot"]
 
-    # teacher: 按 ckpt 维度建 MLPModel（32 obs / 6 act）
     from rsl_rl.models import MLPModel
     from tensordict import TensorDict
     _obs = TensorDict({"policy": torch.zeros(1, 32, device=env.device)}, batch_size=[1])
@@ -87,38 +106,35 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
 
     student = StudentNet().to(env.device)
     opt = torch.optim.Adam(student.parameters(), lr=3e-4)
-    buf = []
-    for rnd in range(args_cli.rounds):
+
+    def collect(policy, steps):
         obs, _ = env.reset()
         last_act = torch.zeros(env.num_envs, 6, device=env.device)
-        for t in range(args_cli.ep_steps):
-            w = downsample(obs["wrist"]["rgb"], (40, 64))
-            e = downsample(obs["ext"]["rgb"], (48, 84))
-            d = downsample(obs["depth"]["encoded"], (48, 84))
-            proprio = torch.cat([obs["policy"][:, :22], last_act], 1)  # joint pos/vel + last action
-            with torch.no_grad():
-                s_act = student(w, e, d, proprio)
-            obs, rew, term, trunc, info = env.step(s_act)
-            with torch.no_grad():
-                from tensordict import TensorDict
-                t_act = teacher(TensorDict({"policy": obs["policy"]}, batch_size=[env.num_envs]))
-            buf.append(((w*255).byte().cpu(), (e*255).byte().cpu(), (d*255).byte().cpu(), proprio.cpu(), t_act.cpu()))
-            last_act = s_act
-        # 监督回归 teacher 标签
-        ds = torch.utils.data.TensorDataset(*[torch.cat([b[i] for b in buf]) for i in range(5)])
         buf = []
-        loader = torch.utils.data.DataLoader(ds, batch_size=256, shuffle=True)
-        tot, n = 0.0, 0
-        for epoch in range(3):
-            for w, e, d, p, y in loader:
-                w, e, d, p, y = [x.to(env.device) for x in (w, e, d, p, y)]
-                w, e, d = w.float()/255, e.float()/255, d.float()/255
-                pred = student(w, e, d, p)
-                loss = nn.functional.mse_loss(pred, y)
-                opt.zero_grad(); loss.backward(); opt.step()
-                tot += loss.item() * len(y); n += len(y)
-        print(f"round {rnd} distill_mse={tot/n:.5f} buffer={n}")
+        for t in range(steps):
+            w, e, d, proprio = pack_obs(obs, last_act)
+            with torch.no_grad():
+                if policy == "teacher":
+                    act = teacher(TensorDict({"policy": obs["policy"]}, batch_size=[env.num_envs]))
+                else:
+                    act = student(w, e, d, proprio)
+            # teacher 标签：与当前 obs 同一时刻
+            with torch.no_grad():
+                t_act = teacher(TensorDict({"policy": obs["policy"]}, batch_size=[env.num_envs]))
+            buf.append(((w * 255).byte().cpu(), (e * 255).byte().cpu(), (d * 255).byte().cpu(),
+                        proprio.cpu(), t_act.cpu()))
+            obs, rew, term, trunc, info = env.step(act)
+            last_act = act
+        return buf
+
+    for rnd in range(args_cli.warmup):
+        buf = collect("teacher", args_cli.ep_steps)
+        mse = train_student(student, opt, buf)
+        print(f"warmup {rnd} distill_mse={mse:.5f} buffer={len(buf)*args_cli.num_envs}")
+    for rnd in range(args_cli.rounds):
+        buf = collect("student", args_cli.ep_steps)
+        mse = train_student(student, opt, buf)
+        print(f"round {rnd} distill_mse={mse:.5f} buffer={len(buf)*args_cli.num_envs}")
     torch.save(student.state_dict(), "/root/autodl-tmp/isaac_smoke/runs/distill_lift_student.pt")
     print("DISTILL_SMOKE_OK")
     env.close()
-
