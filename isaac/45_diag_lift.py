@@ -27,26 +27,15 @@ from lift_env_cfg import cube_pos, LIFT_GOAL
 from isaaclab.envs import ManagerBasedRLEnv
 
 
-class StudentNet(torch.nn.Module):
-    """三相机 CNN（保留空间特征 flatten，不做全局池化）+ 本体 MLP → 6 维动作。"""
-
-    def __init__(self, proprio_dim=28):
-        super().__init__()
-        def cnn():
-            return torch.nn.Sequential(
-                torch.nn.Conv2d(3, 16, 5, 2), torch.nn.ReLU(),
-                torch.nn.Conv2d(16, 32, 3, 2), torch.nn.ReLU(),
-                torch.nn.Conv2d(32, 32, 3, 2), torch.nn.ReLU())
-        self.cw, self.ce, self.cd = cnn(), cnn(), cnn()
-        wf, ef = 32 * 3 * 6, 32 * 4 * 9   # wrist 40x64; ext/depth 48x84
-        self.mlp = torch.nn.Sequential(torch.nn.Linear(proprio_dim, 64), torch.nn.ReLU(), torch.nn.Linear(64, 64), torch.nn.ReLU())
-        self.head = torch.nn.Sequential(torch.nn.Linear(wf + 2 * ef + 64, 256), torch.nn.ReLU(),
-                                  torch.nn.Linear(256, 128), torch.nn.ReLU(), torch.nn.Linear(128, 6))
-
-    def forward(self, wrist, ext, depth, proprio):
-        x = torch.cat([self.cw(wrist).flatten(1), self.ce(ext).flatten(1),
-                       self.cd(depth).flatten(1), self.mlp(proprio)], 1)
-        return self.head(x)
+import importlib.util
+_src = Path(__file__).resolve().parent / "43_distill_lift.py"
+_txt = _src.read_text()
+_ns = {"__file__": str(_src)}
+_argv = sys.argv
+sys.argv = ["43_distill_lift.py"]
+exec(_txt[:_txt.index("with launch_simulation(")], _ns)
+sys.argv = _argv
+StudentNet = _ns["StudentNet"]
 
 
 def downsample(img, hw):
@@ -80,18 +69,18 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
         obs, _ = env.reset()
         last_act = torch.zeros(env.num_envs, 6, device=env.device)
         best = torch.zeros(env.num_envs, device=env.device)
-        sq, cnt = torch.zeros(6, device=env.device), 0
+        sq, sqc, cnt = torch.zeros(6, device=env.device), torch.zeros(6, device=env.device), 0
         for t in range(args_cli.steps):
             w = downsample(obs["wrist"]["rgb"].float(), (40, 64)) / 255.0
-            e = downsample(obs["ext"]["rgb"].float(), (48, 84)) / 255.0
-            d = downsample(obs["depth"]["encoded"].float(), (48, 84)) / 255.0
+            e = downsample(obs["ext"]["rgb"].float(), (120, 212)) / 255.0
+            d = downsample(obs["depth"]["encoded"].float(), (120, 212)) / 255.0
             proprio = torch.cat([obs["policy"][:, :22], last_act], 1)
             with torch.no_grad():
                 t_act = teacher(TensorDict({"policy": obs["policy"]}, batch_size=[env.num_envs]))
                 s_act = student(w, e, d, proprio)
             tc = t_act.clamp(-5, 5)
             sc = s_act.clamp(-5, 5)
-            sq += ((s_act - t_act) ** 2).sum(0); cnt += env.num_envs
+            sq += ((s_act - t_act) ** 2).sum(0); sqc += ((sc - tc) ** 2).sum(0); cnt += env.num_envs
             if mode == "teacher":
                 act = tc
             elif mode == "student":
@@ -105,8 +94,8 @@ with launch_simulation(VisionEnvCfg().sim, args_cli):
             best = torch.maximum(best, cube_pos(env)[:, 2])
         cz = cube_pos(env)[:, 2]
         print(f"{mode:12s} end_z_mean={cz.mean().item():.4f} end>0.10={(cz>0.10).float().mean().item():.3f} "
-              f"best>0.10={(best>0.10).float().mean().item():.3f} mse_dims={[round(x,2) for x in (sq/(cnt*6)).tolist()]}")
+              f"best>0.10={(best>0.10).float().mean().item():.3f} mse_clip={[round(x,2) for x in (sqc/(cnt*6)).tolist()]}")
 
-    for m in ["teacher", "student", "student_arm", "teacher_arm"]:
+    for m in ["teacher", "student"]:
         run(m)
     env.close()

@@ -37,7 +37,7 @@ from isaaclab.envs import ManagerBasedRLEnv
 
 
 class StudentNet(nn.Module):
-    """三相机 CNN（保留空间特征 flatten，不做全局池化）+ 本体 MLP → 6 维动作。"""
+    """三相机 CNN（空间先验：conv→4x4 自适应池化保留粗定位）+ 本体 MLP → 6 维动作。"""
 
     def __init__(self, proprio_dim=28):
         super().__init__()
@@ -45,16 +45,15 @@ class StudentNet(nn.Module):
             return nn.Sequential(
                 nn.Conv2d(3, 16, 5, 2), nn.ReLU(),
                 nn.Conv2d(16, 32, 3, 2), nn.ReLU(),
-                nn.Conv2d(32, 32, 3, 2), nn.ReLU())
+                nn.Conv2d(32, 32, 3, 2), nn.ReLU(),
+                nn.AdaptiveAvgPool2d((4, 4)), nn.Flatten())
         self.cw, self.ce, self.cd = cnn(), cnn(), cnn()
-        wf, ef = 32 * 3 * 6, 32 * 4 * 9   # wrist 40x64; ext/depth 48x84
         self.mlp = nn.Sequential(nn.Linear(proprio_dim, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU())
-        self.head = nn.Sequential(nn.Linear(wf + 2 * ef + 64, 256), nn.ReLU(),
+        self.head = nn.Sequential(nn.Linear(32 * 16 * 3 + 64, 256), nn.ReLU(),
                                   nn.Linear(256, 128), nn.ReLU(), nn.Linear(128, 6))
 
     def forward(self, wrist, ext, depth, proprio):
-        x = torch.cat([self.cw(wrist).flatten(1), self.ce(ext).flatten(1),
-                       self.cd(depth).flatten(1), self.mlp(proprio)], 1)
+        x = torch.cat([self.cw(wrist), self.ce(ext), self.cd(depth), self.mlp(proprio)], 1)
         return self.head(x)
 
 
@@ -65,8 +64,8 @@ def downsample(img, hw):
 
 def pack_obs(obs, last_act):
     w = downsample(obs["wrist"]["rgb"].float(), (40, 64))
-    e = downsample(obs["ext"]["rgb"].float(), (48, 84))
-    d = downsample(obs["depth"]["encoded"].float(), (48, 84))
+    e = downsample(obs["ext"]["rgb"].float(), (120, 212))
+    d = downsample(obs["depth"]["encoded"].float(), (120, 212))
     proprio = torch.cat([obs["policy"][:, :22], last_act], 1)
     return w, e, d, proprio
 
