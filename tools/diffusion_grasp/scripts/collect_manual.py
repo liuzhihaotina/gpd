@@ -20,11 +20,10 @@ Commands at the prompt (several separated by spaces are run in order):
     l / l+100       lift straight up 30 mm / 100 mm (wrist pitch adapts; stops at the top)
     pl=左下         put the held object down at a region (place.py, calibration law):
                     左上 上 右上 / 左 中 右 / 左下 下 右下 (上 = far), or pl=u,v
-    r               声明"已在目标位松开"：收尾不再执行放回，直接回 HOME
-                     （轻放用 1=400 这类值时，松爪判据是"比夹持值低 60"；拿不准就敲 r）
     s               show the current pose, grasp point and detection
-    y / n           finish: success / failure -> put the object back, open, go HOME
-    q               finish without saving (still puts back / opens and goes HOME)
+    y / n           finish: success / failure -> save, then go HOME (no place-back:
+                    the operator already released the object)
+    q               discard the episode, then go HOME
 
 Only the servo pulse range 0..1000 is checked (the operator watches the arm; no
 envelope, table or per-command limits). Large commands run as sub-steps of <= 60 pulse / 10 mm, each
@@ -197,6 +196,12 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
         rec.snap(ch, 'home', f)
         f_home = dict(f)
         print(f'HOME：位形 {axes}  物体 u={f.get("u")} v={f.get("v")} w={f.get("w")}')
+        if not ch.last_frame:            # 腕部相机偶发没出图：等 1s 再要一帧
+            time.sleep(1.0)
+            f = ch.call({'cmd': 'features'})
+            f['_frame'] = ch.last_frame
+            if ch.last_frame:
+                rec.snap(ch, 'home', f); f_home = dict(f)
         if ch.last_frame:
             print(f'  HOME 画面：{(ch.run_dir / "frames" / ch.last_frame).resolve()}')
         else:
@@ -521,7 +526,7 @@ def main():
                 print(f'!! 中止：{exc}。本集留在 {ep.relative_to(ROOT)}')
                 if input('回 HOME？回车=回  n=不回（人工处理）> ').strip().lower() != 'n':
                     subprocess.run(['bash', str(E.RESET)])
-                break
+                continue
             if result['outcome'] == 'q':
                 shutil.rmtree(ep)
                 print('不保存')
@@ -537,8 +542,8 @@ def main():
                 ok += label['success']
                 print(f'保存到 {(bucket / stamp).relative_to(ROOT)}（{result.get("moves")} 步）')
             if not home_ok:
-                print('!! 回 HOME 的读回校验没通过，停止。手动恢复后再开始')
-                break
+                print('!! 回 HOME 的读回校验没通过（不自动停止）——机械臂可能没归位，'
+                      '看下位形，手动复位后再开始下一集')
     pending = session / 'pending'
     if pending.exists() and not any(pending.iterdir()):
         pending.rmdir()
