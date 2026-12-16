@@ -368,10 +368,12 @@ class Recorder:
         self.file = (run_dir / 'steps.jsonl').open('a')
         self.run_dir = run_dir
         self.save_ext = save_ext
+        self.ext_fail = 0          # 外视角/深度没存上的快照数（采集结束提示用）
 
-    def snap(self, ch, tag, f=None):
+    def snap(self, ch, tag, f=None, axes=None):
         f = f or ch.call({'cmd': 'features'})
-        axes, _ = read_axes(ch)
+        if axes is None:
+            axes, _ = read_axes(ch)
         if axes is None or ch.last_frame is None:
             return
         ext_name = None
@@ -388,8 +390,10 @@ class Recorder:
                                    capture_output=True, text=True, timeout=20, env=env)
                 if r.returncode == 0 and out.exists():
                     ext_name = f'frames/{stem}_ext.jpg'
+                else:
+                    self.ext_fail += 1
             except Exception:                                     # noqa: BLE001
-                pass
+                self.ext_fail += 1
         row = {'ts': time.strftime('%H:%M:%S'), 'kind': 'snapshot', 'tag': tag, 'axes': axes,
                **{k: f.get(k) for k in ('u', 'v', 'y_top', 'w', 'du', 'dv', 'score', 'box')},
                'status': f.get('status'), 'image': f'frames/{ch.last_frame}'}

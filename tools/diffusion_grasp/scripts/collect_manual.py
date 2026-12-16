@@ -193,7 +193,7 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
     else:
         f = ch.call({'cmd': 'features'})
         f['_frame'] = ch.last_frame
-        rec.snap(ch, 'home', f)
+        rec.snap(ch, 'home', f, axes=axes)
         f_home = dict(f)
         print(f'HOME：位形 {axes}  物体 u={f.get("u")} v={f.get("v")} w={f.get("w")}')
         if not ch.last_frame:            # 腕部相机偶发没出图：等 1s 再要一帧
@@ -201,7 +201,7 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
             f = ch.call({'cmd': 'features'})
             f['_frame'] = ch.last_frame
             if ch.last_frame:
-                rec.snap(ch, 'home', f); f_home = dict(f)
+                rec.snap(ch, 'home', f, axes=axes); f_home = dict(f)
         if ch.last_frame:
             print(f'  HOME 画面：{(ch.run_dir / "frames" / ch.last_frame).resolve()}')
         else:
@@ -211,6 +211,21 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
             print('       容器内 ros2 topic hz /depth_cam/rgb/image_raw   # 应 >0 Hz')
             print('       不通则在容器重启：nohup ros2 launch peripherals depth_camera.launch.py &')
             raise E.Abort('腕部相机无帧')
+    if not takeover and getattr(args, 'target_object', None):
+        # 开跑前提示起点关系（HOME 腕图 HSV 测 A/B）。只提示不拦截：肉眼仍是权威。
+        try:
+            sys.path.insert(0, '/ws/tools/general_vla/src')
+            import grid_map as G                              # noqa: E402
+            a0 = G.auto_obj(rec.run_dir, args.object)
+            b0 = G.auto_obj(rec.run_dir, args.target_object)
+            if a0 and b0 and a0.get('xy_mm') and b0.get('xy_mm'):
+                dy0 = a0['xy_mm'][1] - b0['xy_mm'][1]
+                msg = f'起点检测（仅提示）：A−B Δy={dy0:+.0f} mm（左为正）'
+                if dy0 >= 30:
+                    msg += ' —— A 似乎已在 B 左边，按规则不该开这集；摆位确认后再走（q 可弃）'
+                print('  ' + msg, flush=True)
+        except Exception as exc:                              # noqa: BLE001
+            print(f'  （起点检测没跑成，不影响采集：{type(exc).__name__}: {exc}）', flush=True)
     closed_axes, closed_id1, n_moves = None, None, 0
     if takeover and int(axes['1']) > 400:     # jaws already closed on something when the expert stopped
         closed_axes, closed_id1 = dict(axes), int(axes['1'])
@@ -219,12 +234,22 @@ def run_manual_episode(ch, rec, args, law, takeover=False):
     def after_move(tag):
         nonlocal n_moves
         n_moves += 1
+        prev_frame = ch.last_frame
         f2 = ch.call({'cmd': 'features'})
-        rec.snap(ch, tag, f2)
+        if ch.last_frame == prev_frame:   # NO_FRAME：旧帧会被当成本步，先重试一次
+            time.sleep(0.5)
+            f2 = ch.call({'cmd': 'features'})
         a = read_axes(ch)[0]
-        if a is None:                     # bus silent: this step has no pose -> abort the episode
-            print('  !! 读不到位形（总线静默），本集作废（不会再录缺步的集）', flush=True)
-            raise E.Abort('读不到位形（总线静默）')
+        # 这一步机械臂已经动了，只是没读回来/没出图。直接废集太浪费（2026-12-16 前经常
+        # 因一次总线静默丢整集）：问操作员，回车重试记录，q 才弃集。
+        while a is None or ch.last_frame == prev_frame:
+            why = '读不到位形（总线静默）' if a is None else '腕部相机没出新帧'
+            ans = input(f'  !! {why}。这一步已执行但没记录。回车=重试记录  q=弃集> ').strip().lower()
+            if ans == 'q':
+                raise E.Abort(why)
+            f2 = ch.call({'cmd': 'features'})
+            a = read_axes(ch)[0]
+        rec.snap(ch, tag, f2, axes=a)
         x, y, z, _, pt = K.fk(a)
         print(f'  → 位形 2={a["2"]} 3={a["3"]} 4={a["4"]} 5={a["5"]} 6={a["6"]} 1={a["1"]}  '
               f'抓取点 x={x * 1000:.0f} y={y * 1000:.0f} z={z * 1000:.0f} mm 朝向 {pt:.0f}°  '
@@ -474,6 +499,48 @@ def finish(ch, rec, closed_axes, args, closed_id1=None):
     print('  （竖直升起的位形算不出，直接回 HOME）', flush=True)
 
 
+def immediate_check(bucket_dir, stamp, args):
+    """刚按 y 保存就验这一集（仅提示，不拦截、不写正式报表）。
+
+    返工大头是"几小时后跑 22 才发现这集不合格，现场早变了"。这里当场报
+    缺阶段/关系/起点/松爪后又闭爪，现场还在就能立刻补采。"""
+    import tempfile
+    import csv as _csv
+    GV = Path('/ws/tools/general_vla')
+    rel = {'place_side': 'left', 'place_in': 'in', 'push_side': 'push_left',
+           'stack': 'on', 'handover_static': 'from_hand'}
+    try:
+        with tempfile.TemporaryDirectory(prefix='epcheck_') as td:
+            td = Path(td)
+            (td / 'ann').mkdir()
+            mp = td / 'map.json'
+            mp.write_text(json.dumps({stamp: {
+                'task': args.task, 'object_name': args.object,
+                'target_object': args.target_object if args.target_object not in (None, '-') else None,
+                'b_at': None, 'relation': rel.get(args.task)}}, ensure_ascii=False))
+            r = subprocess.run(
+                [sys.executable, str(GV / 'src/annotate_task_episodes.py'),
+                 '--data', str(bucket_dir), '--task-map', str(mp), '--check',
+                 '--ann-dir', str(td / 'ann')],
+                capture_output=True, text=True, timeout=180)
+            rep = td / 'task_annotation_report.csv'
+            if rep.exists():
+                for row in _csv.DictReader(rep.open()):
+                    if row['id'] == stamp:
+                        ok = row['ok'] == 'True'
+                        line = (f'  即时校验：{"合格" if ok else "不合格"}  '
+                                f'关系={row["label_ok"]} 落点Δy={row["dy_mm"]} 起点Δy={row["dy_start"]}')
+                        if row['why']:
+                            line += f'  原因：{row["why"]}'
+                        print(line, flush=True)
+                        if not ok:
+                            print('  （现场还在：可立刻重采一集；本集已入库，22 会按同口径处理）', flush=True)
+                        return
+            print(f'  （即时校验没出结果：{(r.stderr or r.stdout).strip()[-200:]}）', flush=True)
+    except Exception as exc:                                  # noqa: BLE001
+        print(f'  （即时校验没跑成，不影响保存：{type(exc).__name__}: {exc}）', flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--object', required=True, help='your name for this object, stored per episode')
@@ -485,6 +552,8 @@ def main():
     ap.add_argument('--detector', choices=('cloud', 'local'), default='cloud')
     ap.add_argument('--save-ext', action='store_true',
                     help='每个快照同时存 D435i 外视角 + 对齐深度（cam_high 与计划 B 的深度槽都要）')
+    ap.add_argument('--task', help='任务名（place_side 等）：给了就在每集保存后即时校验（仅提示）')
+    ap.add_argument('--target-object', help='B 参照物名：开跑前从 HOME 腕图提示起点 Δy（仅提示，不拦截）')
     args = ap.parse_args()
     law = json.loads(E.LAW.read_text()) if E.LAW.exists() else None
     session = COLLECT / time.strftime('%Y%m%d')
@@ -523,7 +592,13 @@ def main():
                 home_ok = subprocess.run(['bash', str(E.RESET), '--manual']).returncode == 0
             except (E.Abort, KeyboardInterrupt) as exc:
                 rec.close()
-                print(f'!! 中止：{exc}。本集留在 {ep.relative_to(ROOT)}')
+                try:
+                    (ep / 'README.md').write_text(
+                        f'# 中止集 {stamp}\n\n- 时间：{time.strftime("%Y-%m-%d %H:%M:%S")}\n'
+                        f'- 原因：{exc}\n- 处理：留在 pending/ 供追溯，不进训练\n', encoding='utf-8')
+                except Exception:                             # noqa: BLE001
+                    pass
+                print(f'!! 中止：{exc}。本集留在 {ep.relative_to(ROOT)}（已写 README.md）')
                 if input('回 HOME？回车=回  n=不回（人工处理）> ').strip().lower() != 'n':
                     subprocess.run(['bash', str(E.RESET)])
                 continue
@@ -541,6 +616,11 @@ def main():
                 shutil.move(str(ep), str(bucket / stamp))
                 ok += label['success']
                 print(f'保存到 {(bucket / stamp).relative_to(ROOT)}（{result.get("moves")} 步）')
+                if getattr(rec, 'save_ext', False) and getattr(rec, 'ext_fail', 0):
+                    print(f'  !! 外视角/深度有 {rec.ext_fail} 个快照没存上'
+                          f'（cam_high/深度槽会缺）——这集是否可用请斟酌', flush=True)
+                if args.task and label['success']:
+                    immediate_check(bucket, stamp, args)
             if not home_ok:
                 print('!! 回 HOME 的读回校验没通过（不自动停止）——机械臂可能没归位，'
                       '看下位形，手动复位后再开始下一集')

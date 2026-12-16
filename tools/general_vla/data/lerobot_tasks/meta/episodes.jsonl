@@ -5,4 +5,7 @@
 {"episode_index": 4, "tasks": ["move the red block beside the green block on the left"], "length": 35, "episode_success": "success", "episode_id": "20261215_220130_manual"}
 {"episode_index": 5, "tasks": ["place the red block to the left of the green block"], "length": 34, "episode_success": "success", "episode_id": "20261216_180414_manual"}
 {"episode_index": 6, "tasks": ["put the red block on the left side of the green block"], "length": 30, "episode_success": "success", "episode_id": "20261216_182215_manual"}
-{"episode_index": 7, "tasks": ["move the red block beside the green block on the left"], "length": 16, "episode_success": "success", "episode_id": "20991231_888888_manual"}
+{"episode_index": 7, "tasks": ["place the red block to the left of the green block"], "length": 33, "episode_success": "success", "episode_id": "20261216_193637_manual"}
+{"episode_index": 8, "tasks": ["put the red block on the left side of the green block"], "length": 25, "episode_success": "success", "episode_id": "20261216_195332_manual"}
+{"episode_index": 9, "tasks": ["put the red block on the left side of the green block"], "length": 28, "episode_success": "success", "episode_id": "20261216_200703_manual"}
+{"episode_index": 10, "tasks": ["move the red block beside the green block on the left"], "length": 16, "episode_success": "success", "episode_id": "20991231_888888_manual"}
