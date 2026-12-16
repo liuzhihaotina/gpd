@@ -4,6 +4,7 @@
 #   bash src/command/25_park_and_poweroff.sh            # 只做收尾，然后提示你可以拨开关
 #   bash src/command/25_park_and_poweroff.sh --poweroff # 收尾 + 优雅 halt（之后仍需拨开关断舵机电源）
 #   bash src/command/25_park_and_poweroff.sh --dry-run  # 只看会做什么
+#   bash src/command/25_park_and_poweroff.sh --park-low # 先把抓取点降到离桌 ~30mm 再收尾（减小断电坠落）
 #
 # 做五件事：
 #   1. 挡住忙时误操作：本机有采集/推理进程在跑就拒绝执行
@@ -20,10 +21,12 @@ export SSHPASS=${ARM_SSH_PASSWORD:-raspberrypi}
 CONTAINER=ArmPiUltra
 MODE=park
 DRY=0
+PARK_LOW=0
 for a in "$@"; do
   case "$a" in
     --poweroff) MODE=poweroff ;;
     --dry-run)  DRY=1 ;;
+    --park-low) PARK_LOW=1 ;;
   esac
 done
 say() { printf '  %s\n' "$*"; }
@@ -80,6 +83,37 @@ stop_d435i() {
   fi
 }
 
+park_low() {
+  # 把抓取点降到离桌 ~30mm（当前 x/y/朝向不变），断电时坠落距离从 ~10cm 减到 ~1cm，
+  # 减少舵机齿轮冲击。只在小步、IK 可达时动；够不到就放弃（不硬来）。
+  if [ "$DRY" = 1 ]; then say "[dry] 会把抓取点降到离桌 ~30mm"; return 0; fi
+  (cd /home/dir/ws/tools/pure_vision_grasp && timeout 90 python3 - <<'PY'
+import sys, time
+sys.path.insert(0, 'scripts')
+sys.path.insert(0, '/home/dir/ws/tools/diffusion_grasp/scripts')
+from step_client import StepChannel
+import arm_kinematics as K
+with StepChannel() as ch:
+    a = ch.call({'cmd': 'state'}).get('axes')
+    if not a:
+        print('  读不到位形，跳过低放'); sys.exit(0)
+    x, y, z, _, pt = K.fk(a)
+    if z <= 0.045:
+        print(f'  已经很低（z={z*1000:.0f}mm），不用降'); sys.exit(0)
+    tgt = K.ik(x, y, 0.030, pt)
+    if tgt is None:
+        print('  该朝向降不到 30mm（IK 不可达），保持原位'); sys.exit(0)
+    deltas = {k: int(tgt[k]) - int(a[k]) for k in ('3','4','5','6')}
+    if max(abs(v) for v in deltas.values()) < 5:
+        print('  已在低位'); sys.exit(0)
+    r = ch.call({'cmd': 'apply', 'deltas': {str(k): v for k, v in deltas.items()},
+                 'max_step': 60, 'tolerance': 12, 'duration': 2.5, 'timeout_s': 30})
+    print('  低放', 'ok' if r.get('ok') else f"未到位:{r.get('status')}",
+          'z≈30mm' if r.get('ok') else '')
+PY
+  ) || say "低放失败（保持原位，不影响收尾）"
+}
+
 echo "== 关机收尾"
 
 # 1. 忙时挡一下
@@ -95,6 +129,9 @@ if ! host true 2>/dev/null; then
   say "✗ Pi $PI_HOST 连不上（关机前还是先确认一下，别带着脏页断电）"
   exit 1
 fi
+
+# 1.2 可选：先低放（趁舵机还活着）
+if [ "$PARK_LOW" = 1 ]; then park_low; fi
 
 # 1.5 关 D435i（先检查活着才动）
 stop_d435i
