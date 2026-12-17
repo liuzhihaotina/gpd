@@ -14,7 +14,7 @@ deptrum_ws/
 
 ## 软链接说明
 
-`src/aurora930_ros2_pcd_bridge` 是软链接，指向仓库根目录的 `aurora930_ros2_pcd_bridge/`。
+`src/aurora930_ros2_pcd_bridge` 是软链接，指向 `tools/gpd/` 下的 `aurora930_ros2_pcd_bridge/`。
 这样做的好处：
 - 修改一处，两边自动同步（同一inode）
 - 无需手动复制代码
@@ -23,7 +23,7 @@ deptrum_ws/
 ## 编译
 
 ```bash
-cd ~/deptrum_ws
+cd /ws/tools/gpd/deptrum_ws
 source /opt/ros/humble/setup.bash
 colcon build --packages-select aurora930_ros2_pcd_bridge
 source install/local_setup.bash

@@ -1,12 +1,12 @@
 # CLAUDE.md
 
-本文件在每次会话自动加载，用来给 AI 助手 / agent 建立**项目大背景**，无需用户每次重复解释。
+本说明仅适用于已归档的 `tools/gpd/` 子项目。工作区当前方向见 [仓库首页](../../README.md)。
 
 ## 项目大背景（务必先读）
 
 这是一个**多模块仓库**，围绕"USB 深度相机采集点云 → GPD 输出机械臂抓取位姿"这条链路：
 
-- **模块 A — GPD 抓取位姿算法（仓库主体）**：Grasp Pose Detection。输入点云（`.pcd` 或内存 `util::Cloud`），输出两指夹爪的 6-DOF 抓取位姿 + 分数。大脑是 `GraspDetector`（`include/gpd/grasp_detector.h`、`src/gpd/grasp_detector.cpp`）。它不是相机驱动，也不是机械臂控制系统。
+- **模块 A — GPD 抓取位姿算法（归档子项目）**：Grasp Pose Detection。输入点云（`.pcd` 或内存 `util::Cloud`），输出两指夹爪的 6-DOF 抓取位姿 + 分数。大脑是 `GraspDetector`（`include/gpd/grasp_detector.h`、`src/gpd/grasp_detector.cpp`）。它不是相机驱动，也不是机械臂控制系统。
 - **模块 B — USB 深度相机驱动 / 取流**：把相机数据取出（深度/RGB-D/点云）。目前涉及光鉴 **Aurora930**。
   存在**两套驱动**：厂商原生驱动发 `/aurora/points2`（代码默认值）；机械臂自带的
   `peripherals depth_camera.launch.py` 发 `/depth_cam/depth_registered/points`，**真机实际用后者**。
@@ -20,18 +20,18 @@
 
 ## 部署注意
 
-- 常见部署为树莓派 + 机械臂。`CMakeLists.txt` 默认带 `-march=native -mtune=intel -mavx2` 等 Intel/x86 优化，**不适合树莓派 ARM 直接编译**。
+- 常见部署为树莓派 + 机械臂。`CMakeLists.txt` 按目标架构选择 x86 或 ARM 编译选项。
 - 树莓派优先用 Eigen/LeNet 分类器；OpenVINO 偏向 Intel。
 
 ## 常用命令（真机 / ROS2）
 
-工作区在 `/ws/deptrum_ws`，ROS2 版本 humble。桥接包 `/ws/deptrum_ws/src/aurora930_ros2_pcd_bridge`
-是指向仓库根 `/ws/aurora930_ros2_pcd_bridge` 的**软链接**（同一 inode），改一处即两处，
+工作区在 `/ws/tools/gpd/deptrum_ws`，ROS2 版本 humble。桥接包 `deptrum_ws/src/aurora930_ros2_pcd_bridge`
+是指向子项目根 `/ws/tools/gpd/aurora930_ros2_pcd_bridge` 的**软链接**，改一处即两处，
 无需手动双写；colcon 编译的就是这份。
 
 ```bash
 # 1. 编译桥接包（每次改完 C++/launch 都要重编）
-cd ~/deptrum_ws        # 即 /ws/deptrum_ws
+cd /ws/tools/gpd/deptrum_ws
 source /opt/ros/humble/setup.bash
 colcon build --packages-select aurora930_ros2_pcd_bridge
 source install/local_setup.bash
@@ -44,7 +44,7 @@ ros2 launch deptrum-ros-driver-aurora930 aurora930_launch.py
 
 # 3. 启动桥接节点：订阅点云存 PCD（save_image 默认 true，会同时存同名照片 .png）
 ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py \
-  output_dir:=/ws/aurora930_ros2_pcd_bridge/pcd
+  output_dir:=/ws/tools/gpd/aurora930_ros2_pcd_bridge/pcd
 ```
 
 看点云 / 点云与照片对照的完整说明见 [`docs/单独看点云.md`](docs/单独看点云.md)。
@@ -64,7 +64,7 @@ stderr）自动同步，别手动漏改。
   （无 padding）或 16 字节（xyz + 4 pad），取决于 PCL 版本。读 PCD 的 Python 脚本不能硬编码
   `stride=16`，要按 `stride = len(raw) // npts` 从实际字节数推算（`segment_object.py`、
   `visualize_grasps.py`、`compare_pcd_photo.py` 均已按此实现）。硬编码会 reshape 报错。
-- **桥接包是软链接**：`deptrum_ws/src/aurora930_ros2_pcd_bridge` → `/ws/aurora930_ros2_pcd_bridge`
+- **桥接包是软链接**：`deptrum_ws/src/aurora930_ros2_pcd_bridge` → `/ws/tools/gpd/aurora930_ros2_pcd_bridge`
   同一 inode，改一处即两处，无需双写（旧文档里"两边同步"的说法已过时）。
 - **抓取位姿是相机坐标系**：`grasps.csv` 的位置/朝向都在相机系下，接机械臂前还要做手眼标定 +
   坐标变换，见 `docs/从USB深度相机到树莓派机械臂部署步骤.md`。
