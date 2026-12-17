@@ -19,3 +19,5 @@ id,task,ok,why,target_xy,transfer,label_ok,dy_mm,dx_mm,dy_start
 20261217_211852_manual,place_side,True,,"[318.1, 36.1]","[81.0, 84.4]",True,72.5,-5.5,-13.1
 20261217_212455_manual,place_side,True,,"[293.4, 96.7]","[60.6, 95.7]",True,66.8,-5.8,-33.4
 20261217_212922_manual,place_side,True,,"[303.6, 21.7]","[-25.3, 70.3]",True,56.8,41.8,-6.7
+20261217_214508_manual,place_side,True,,"[261.8, 59.1]","[-87.8, 147.3]",True,58.9,23.0,-90.5
+20261217_215108_manual,place_side,True,,"[229.7, 145.8]","[-38.7, 53.6]",True,44.4,15.1,-18.7
