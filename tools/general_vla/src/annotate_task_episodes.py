@@ -107,9 +107,11 @@ def analyse(ep: Path) -> dict:
         running_max = id1[close_i]
         for i in range(close_i + 1, len(id1)):
             running_max = max(running_max, id1[i])
-            # 松开要有持续性：本步和下一步都 ≤ 历史峰值-60（单步掉落不算）
+            # 松开要有持续性：本步和下一步都 ≤ 历史峰值-30（单步掉落不算）。
+            # 2026-12-17 实测 211852：夹持 517 → 松到 463「只降 54」，夹爪已张开、木块放下，
+            # 旧 60 阈值误判 missing:release。人工采集以操作员按 y 为准，阈值降到 30。
             nxt = id1[i + 1] if i + 1 < len(id1) else id1[i]
-            if id1[i] <= running_max - 60 and nxt <= running_max - 60:
+            if id1[i] <= running_max - 30 and nxt <= running_max - 30:
                 release_i = i
                 break
 

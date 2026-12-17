@@ -15,4 +15,6 @@ id,task,ok,why,target_xy,transfer,label_ok,dy_mm,dx_mm,dy_start
 20261217_122548_manual,place_side,True,,"[322.5, 120.0]","[2.3, 118.7]",True,59.8,13.7,-58.6
 20261217_123742_manual,place_side,True,,"[335.0, 142.5]","[-16.6, 123.3]",True,73.7,-9.3,-51.4
 20261217_181325_manual,place_side,True,,"[374.3, 22.0]","[31.9, 122.3]",True,71.9,29.7,-53.9
+20261217_211346_manual,place_side,True,,"[390.1, 50.9]","[20.0, 142.6]",True,54.4,31.0,-81.0
+20261217_211852_manual,place_side,True,,"[318.1, 36.1]","[81.0, 84.4]",True,72.5,-5.5,-13.1
 20991231_888888_manual,place_side,True,关系冲突(仅提示):要求 left，实测 A 在 B right（Δy=-69 mm）——标签与动作相反,"[200.0, -60.4]","[-0.2, -60.4]",False,-69.4,,
