@@ -99,17 +99,17 @@ def analyse(ep: Path) -> dict:
             break
     if close_i is None:
         close_i = next((i for i, v in enumerate(id1) if v >= ID1_CLOSED), None)
-    # 夹持值只取闭爪后紧邻几步的峰值：别把松爪后"再闭爪去推别的东西"的高值算进来
-    # （2026-12-14 实测：518 夹住 → 412 松开 → 581 去推 B，整集最大值反而在后面）
-    grip_val = max(id1[close_i:close_i + 5]) if close_i is not None else max(id1)
-
     release_i = None
     if close_i is not None:
-        rel_thr = grip_val - 60
+        # 夹持值用「到当前步为止的历史峰值」：手动闭爪可能分多次（2026-12-17 实测
+        # 454→470 一次、再敲 c 到 518 才夹实），只看 close_i 后 5 步的峰值会低估；
+        # 松爪后又去推 B 的更高值（12-14 实测 412 松开后 581 推）在松开之后，不影响。
+        running_max = id1[close_i]
         for i in range(close_i + 1, len(id1)):
-            # 松开要有持续性：本步和下一步都 ≤ 夹持值-60（单步掉落不算）
+            running_max = max(running_max, id1[i])
+            # 松开要有持续性：本步和下一步都 ≤ 历史峰值-60（单步掉落不算）
             nxt = id1[i + 1] if i + 1 < len(id1) else id1[i]
-            if id1[i] <= rel_thr and nxt <= rel_thr:
+            if id1[i] <= running_max - 60 and nxt <= running_max - 60:
                 release_i = i
                 break
 

@@ -89,5 +89,33 @@
   "target_object": "green_block_30mm",
   "b_at": null,
   "relation": "left"
+ },
+ "20261217_123742_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261217_122548_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261217_181325_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20991231_888888_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": "中",
+  "relation": "left"
  }
 }
