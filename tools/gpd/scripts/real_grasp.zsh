@@ -38,7 +38,7 @@ set -e
 set -o pipefail
 
 SCRIPT_PATH="${0:A}"
-REPO="${REPO:-/home/ubuntu/gpd}"
+REPO="${REPO:-${SCRIPT_PATH:h:h}}"
 BRIDGE="$REPO/aurora930_ros2_pcd_bridge"
 PCD_DIR="$BRIDGE/pcd"
 CSV="$REPO/gpd_screenshots/grasps.csv"

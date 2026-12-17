@@ -47,7 +47,7 @@ echo "按任意键启动..."
 read -n 1 -s
 
 # 启动捕捉工具
-cd ~/gpd 2>/dev/null || cd "$(dirname "$0")/../../.." || cd .
+cd "$(dirname "$0")/../../.." || exit 1
 
 python3 aurora930_ros2_pcd_bridge/interactive_capture.py \
     --color-topic /camera/camera/color/image_raw \

@@ -1,0 +1,11 @@
+# Keep local weights and captures out of the archive.
+/models/**
+!/models/README.md
+/aurora930_ros2_pcd_bridge/pcd/*
+!/aurora930_ros2_pcd_bridge/pcd/.gitkeep
+/gpd_screenshots/
+/deptrum_ws/install/
+/deptrum_ws/log/
+/docs/doxygen/
+/install/
+/log/

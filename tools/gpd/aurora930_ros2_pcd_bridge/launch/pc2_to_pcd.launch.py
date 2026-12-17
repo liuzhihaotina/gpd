@@ -8,7 +8,7 @@ def generate_launch_description():
     # I/O args
     io_args = [
         DeclareLaunchArgument('topic_name', default_value='/aurora/points2'),
-        DeclareLaunchArgument('output_dir', default_value='/ws/aurora930_ros2_pcd_bridge/pcd'),
+        DeclareLaunchArgument('output_dir', default_value='/ws/tools/gpd/aurora930_ros2_pcd_bridge/pcd'),
         DeclareLaunchArgument('file_prefix', default_value='aurora930'),
         DeclareLaunchArgument('save_every_frame', default_value='true'),
         DeclareLaunchArgument('queue_size', default_value='10'),

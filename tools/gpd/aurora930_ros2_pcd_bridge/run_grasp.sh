@@ -29,7 +29,7 @@
 # =============================================================================
 set -euo pipefail
 
-# ---- 路径 (自动探测仓库根，兼容开发容器 /ws 和机械臂 /home/ubuntu/gpd) ------
+# ---- 路径（以桥接目录的上级作为 GPD 子项目根）------
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BRIDGE="$REPO/aurora930_ros2_pcd_bridge"
 PCD_DIR="$BRIDGE/pcd"

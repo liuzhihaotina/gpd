@@ -17,11 +17,13 @@ PASSWORD="${CONFIG[0]}"
 TARGET="${CONFIG[1]}"
 
 b64() { base64 -w0 "$1"; }
-REAL_GRASP_PAYLOAD=$(b64 /ws/scripts/real_grasp.zsh)
-RUN_GRASP_PAYLOAD=$(b64 /ws/aurora930_ros2_pcd_bridge/run_grasp.sh)
-SEGMENT_PAYLOAD=$(b64 /ws/aurora930_ros2_pcd_bridge/segment_object.py)
-VIS_PAYLOAD=$(b64 /ws/aurora930_ros2_pcd_bridge/visualize_grasps.py)
-POSE_PAYLOAD=$(b64 /ws/aurora930_ros2_pcd_bridge/gpd_pose_to_arm.py)
+GPD_ROOT=$(cd "$(dirname "$0")/../../../../tools/gpd" && pwd)
+BRIDGE="$GPD_ROOT/aurora930_ros2_pcd_bridge"
+REAL_GRASP_PAYLOAD=$(b64 "$GPD_ROOT/scripts/real_grasp.zsh")
+RUN_GRASP_PAYLOAD=$(b64 "$BRIDGE/run_grasp.sh")
+SEGMENT_PAYLOAD=$(b64 "$BRIDGE/segment_object.py")
+VIS_PAYLOAD=$(b64 "$BRIDGE/visualize_grasps.py")
+POSE_PAYLOAD=$(b64 "$BRIDGE/gpd_pose_to_arm.py")
 
 REMOTE_CMD=$(cat <<EOF
 set -e
@@ -29,11 +31,13 @@ set -o pipefail
 R=/tmp/gpd-runtime
 rm -rf "\$R"
 mkdir -p "\$R/scripts" "\$R/aurora930_ros2_pcd_bridge"
-ln -s /home/ubuntu/gpd/cfg "\$R/cfg"
-ln -s /home/ubuntu/gpd/models "\$R/models"
-ln -s /home/ubuntu/gpd/build "\$R/build"
-ln -s /home/ubuntu/gpd/deptrum_ws "\$R/deptrum_ws"
-ln -s /home/ubuntu/gpd/aurora930_ros2_pcd_bridge/pcd "\$R/aurora930_ros2_pcd_bridge/pcd"
+GPD=/home/ubuntu/gpd
+if [[ -d "\$GPD/tools/gpd" ]]; then GPD="\$GPD/tools/gpd"; fi
+ln -s "\$GPD/cfg" "\$R/cfg"
+ln -s "\$GPD/models" "\$R/models"
+ln -s "\$GPD/build" "\$R/build"
+ln -s "\$GPD/deptrum_ws" "\$R/deptrum_ws"
+ln -s "\$GPD/aurora930_ros2_pcd_bridge/pcd" "\$R/aurora930_ros2_pcd_bridge/pcd"
 printf %s '$REAL_GRASP_PAYLOAD' | base64 -d > "\$R/scripts/real_grasp.zsh"
 printf %s '$RUN_GRASP_PAYLOAD' | base64 -d > "\$R/aurora930_ros2_pcd_bridge/run_grasp.sh"
 printf %s '$SEGMENT_PAYLOAD' | base64 -d > "\$R/aurora930_ros2_pcd_bridge/segment_object.py"

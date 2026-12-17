@@ -115,7 +115,7 @@ echo ""
 echo ""
 
 # 切换到项目根目录
-cd ~/gpd 2>/dev/null || cd "$(dirname "$0")/../../.." || cd .
+cd "$(dirname "$0")/../../.." || exit 1
 
 # 启动V2版本
 echo -e "${GREEN}► 启动捕捉工具...${NC}"

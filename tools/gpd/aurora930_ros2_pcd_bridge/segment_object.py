@@ -18,11 +18,12 @@ Why plane-residual instead of Z-axis slicing:
 import argparse
 import json
 import sys
+from pathlib import Path
 import numpy as np
 
 P = argparse.ArgumentParser(description="Segment a graspable object from a PCD.")
 P.add_argument("pcd", nargs="?",
-               default="/ws/aurora930_ros2_pcd_bridge/pcd/aurora930_1784982174_326000000.pcd")
+               default=str(Path(__file__).resolve().parent / "pcd/aurora930_1784982174_326000000.pcd"))
 # ---- plane fitting ----
 P.add_argument("--plane-thresh", type=float, default=0.006,
                help="RANSAC inlier distance for table plane (m)")

@@ -30,6 +30,7 @@
 import sys
 import subprocess
 import argparse
+import shlex
 import time
 from pathlib import Path
 import json
@@ -84,11 +85,11 @@ def capture_pointcloud(output_dir, timeout=3):
         "bash", "-c",
         f"source /opt/ros/humble/setup.bash && "
         f"source ~/ros2_ws/install/setup.bash && "
-        f"source ~/gpd/deptrum_ws/install/local_setup.bash && "
+        f"source {shlex.quote(str(Path(output_dir).parents[1] / 'deptrum_ws/install/local_setup.bash'))} && "
         f"timeout {timeout} ros2 launch aurora930_ros2_pcd_bridge pc2_to_pcd.launch.py "
         f"topic_name:=/depth_cam/depth_registered/points "
         f"image_topic:=/depth_cam/rgb/image_raw "
-        f"output_dir:={output_dir} "
+        f"output_dir:={shlex.quote(str(output_dir))} "
         f"save_every_frame:=true"
     ]
     
@@ -181,7 +182,7 @@ def transform_and_ik(grasps_csv, grasp_index, camera_info_yaml,
     
     ep_str = " ".join(map(str, endpoint_pose))
     cmd = (
-        f"python3 ~/gpd/aurora930_ros2_pcd_bridge/gpd_pose_to_arm.py "
+        f"python3 {shlex.quote(gpd_base_dir)}/aurora930_ros2_pcd_bridge/gpd_pose_to_arm.py "
         f"{grasps_csv} "
         f"--camera-info {camera_info_yaml} "
         f"--endpoint-pose {ep_str} "
@@ -341,8 +342,8 @@ def main():
                    help="选择第 N 个候选抓取（默认 -1=自动遍历找可执行的）")
     ap.add_argument("--dry-run", action="store_true", 
                    help="试运行（只计算，不发脉冲）")
-    ap.add_argument("--gpd-base", default="/home/ubuntu/gpd", 
-                   help="GPD 仓库根目录")
+    ap.add_argument("--gpd-base", default=Path(__file__).resolve().parents[1],
+                   help="GPD 子项目根目录（默认 tools/gpd）")
     ap.add_argument("--camera-info", 
                    default="/home/ubuntu/ros2_ws/src/peripherals/config/camera_info.yaml",
                    help="手眼矩阵配置文件")
@@ -353,7 +354,7 @@ def main():
                     help="夹爪闭合 pulse；默认550（本次木块真机实测）")
     args = ap.parse_args()
     
-    gpd_base = Path(args.gpd_base).expanduser()
+    gpd_base = Path(args.gpd_base).expanduser().resolve()
     if not gpd_base.exists():
         print(f"错误: GPD 目录不存在: {gpd_base}")
         sys.exit(1)

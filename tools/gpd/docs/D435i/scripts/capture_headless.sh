@@ -64,7 +64,7 @@ echo "  save            # 保存"
 echo "  quit            # 退出"
 echo ""
 
-cd ~/gpd 2>/dev/null || cd "$(dirname "$0")/../../.." || cd .
+cd "$(dirname "$0")/../../.." || exit 1
 
 python3 aurora930_ros2_pcd_bridge/interactive_capture_headless.py $CMD_ARGS
 

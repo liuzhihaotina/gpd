@@ -6,12 +6,12 @@
 
 用法（在本机/容器，pcd 目标目录所在机器上跑）：
     python3 recv_pcd_server.py [--dir DIR] [--port PORT]
-默认存到 /ws/aurora930_ros2_pcd_bridge/pcd，端口 8099。
+默认存到脚本旁的 pcd/，端口 8099。
 
 机械臂侧推送（把 <本机IP> 换成容器 IP，如 192.168.1.45）：
-    curl -T /home/ubuntu/gpd/aurora930_ros2_pcd_bridge/pcd/aurora930_XXX.pcd \
+    curl -T /home/ubuntu/gpd/tools/gpd/aurora930_ros2_pcd_bridge/pcd/aurora930_XXX.pcd \
         http://<本机IP>:8099/aurora930_XXX.pcd
-    curl -T /home/ubuntu/gpd/aurora930_ros2_pcd_bridge/pcd/aurora930_XXX.png \
+    curl -T /home/ubuntu/gpd/tools/gpd/aurora930_ros2_pcd_bridge/pcd/aurora930_XXX.png \
         http://<本机IP>:8099/aurora930_XXX.png
 
 Ctrl-C 停止。文件名取 URL 最后一段的 basename，落到目标目录。
@@ -22,7 +22,7 @@ import os
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default="/ws/aurora930_ros2_pcd_bridge/pcd")
+    ap.add_argument("--dir", default=os.path.join(os.path.dirname(os.path.realpath(__file__)), "pcd"))
     ap.add_argument("--port", type=int, default=8099)
     args = ap.parse_args()
     os.makedirs(args.dir, exist_ok=True)

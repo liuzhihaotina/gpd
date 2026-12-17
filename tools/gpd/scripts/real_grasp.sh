@@ -10,7 +10,7 @@ ROBOT_HOST="${ROBOT_HOST:-192.168.1.119}"
 ROBOT_USER="${ROBOT_USER:-pi}"
 ROBOT_CONTAINER="${ROBOT_CONTAINER:-ArmPiUltra}"
 ROBOT_REPO="${ROBOT_REPO:-/home/ubuntu/gpd}"
-CORE="scripts/real_grasp.zsh"
+CORE="tools/gpd/scripts/real_grasp.zsh"
 
 usage() {
   sed -n '2,6p' "$0" | sed 's/^# //'
@@ -23,7 +23,7 @@ usage() {
   ROBOT_REPO       容器内仓库路径，默认 /home/ubuntu/gpd
 
 核心参数会原样转发，例如：
-  --dry-run --no-capture --pcd /home/ubuntu/gpd/...
+  --dry-run --no-capture --pcd /home/ubuntu/gpd/tools/gpd/...
 
 默认会在机械臂容器内执行 git pull --ff-only。
 使用 --no-pull 跳过更新。
@@ -101,7 +101,7 @@ command -v ssh >/dev/null 2>&1 || {
 
 REMOTE_SCRIPT=''
 if (( NO_PULL == 0 )); then
-  REMOTE_SCRIPT+='test -z "\$(git status --porcelain)" && git pull --ff-only && '
+  REMOTE_SCRIPT+='test -z "$(git status --porcelain)" && git pull --ff-only && '
 fi
 REMOTE_SCRIPT+='exec /bin/zsh '
 REMOTE_SCRIPT+="$(printf '%q' "$ROBOT_REPO/$CORE")"
