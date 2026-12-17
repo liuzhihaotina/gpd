@@ -108,24 +108,22 @@ def orthonormalize(R):
     return Rn
 
 
-def decompose_to_arm(T_base_grasp):
+def decompose_to_arm(T_base_grasp, tool_offset=(0.0, 0.0, 0.0)):
     """Reduce a full 6-DOF base-frame grasp to (position, pitch, yaw).
 
     Returns dict with position(m), approach_pitch_deg, approach_yaw_deg, and the
     lost-DOF magnitude (roll of the gripper about the approach axis).
+
+    ``tool_offset`` is an explicit base-frame offset for a measured tool/TCP
+    correction. It defaults to zero. The retired 2026-07-31 three-point
+    compensation ``[+0.010, +0.009, -0.069]`` belonged to the old hand-eye chain
+    and must not be re-enabled here; the factory hand2cam supersedes it.
     """
     pos = T_base_grasp[:3, 3].copy()
-    # 手眼标定系统偏差修正（base系，单位m），来自 3 点真机标定：
-    #   点1 raw=[0.209, 0.068,0.098] actual=[0.201, 0.066,0.028] δ=[-0.008,-0.002,-0.070]
-    #   点2 raw=[0.264,-0.024,0.099] actual=[0.268,-0.026,0.028] δ=[+0.004,-0.002,-0.071]
-    # 2026-07-31 更新v5：y 左移 1.5cm（偏右修正）
-    #   v4 偏差：y 偏右约 1.5cm
-    #   新目标：y 从 -0.006 改为 +0.009（左移 1.5cm）
-    # 
-    # 注意：此 OFFSET 仅对当前木块位置有效（相机系 z≈0.17m 的区域）。
-    # 换位置后 z 偏差可达 ±5cm，根本解决需重做手眼标定（精确测量 MARKER_SIZE）。
-    OFFSET = np.array([+0.0100, +0.0090, -0.0690])
-    pos = pos + OFFSET
+    offset = np.asarray(tool_offset, dtype=float).reshape(3)
+    if not np.isfinite(offset).all():
+        raise ValueError('tool_offset must contain three finite metres')
+    pos = pos + offset
     R = orthonormalize(T_base_grasp[:3, :3])
     approach = R[:, 0]  # 手朝物体伸的方向, base frame
 
@@ -197,6 +195,10 @@ def main():
                          "方形物体 90° 对称，折叠到 ±45° 后判断。默认 45°")
     ap.add_argument("--min-pitch", type=float, default=45.0,
                     help="最小接近俯仰(deg). 太小=侧向插入, 容易撞到物体或桌面")
+    ap.add_argument("--tool-offset", nargs=3, type=float, default=(0.0, 0.0, 0.0),
+                    metavar=("X", "Y", "Z"),
+                    help="explicit base-frame tool/TCP offset in metres; default 0. "
+                         "The retired three-point hand-eye OFFSET is never applied.")
     args = ap.parse_args()
 
     object_width = None
@@ -243,6 +245,8 @@ def main():
 
     print(f"变换链: T_{frame_name} = endpoint @ hand2cam @ T_cam_grasp")
     print(f"手眼矩阵平移(相机相对末端): {hand2cam[:3, 3].round(4)}")
+    print(f"tool_offset (base, m): {tuple(float(v) for v in args.tool_offset)}"
+          "  [retired legacy OFFSET not applied]")
     if object_width is None:
         print("物体宽度: auto 未提供 metadata，宽度检查降级为警告")
     else:
@@ -253,7 +257,7 @@ def main():
         idx = int(g["index"]) if "index" in g.dtype.names else i
         T_cam = grasp_to_matrix(g)
         T_out = endpoint @ hand2cam @ T_cam
-        r = decompose_to_arm(T_out)
+        r = decompose_to_arm(T_out, tool_offset=args.tool_offset)
 
         pos = r["position"]
         print(f"=== grasp {idx}  (score={g['score']:.1f}) ===")
