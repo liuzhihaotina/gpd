@@ -9,6 +9,7 @@
     diffusion_grasp/data/episodes/index.csv       全部训练集索引
     diffusion_grasp/data/episodes/<id>/steps.jsonl 每步转移
     general_vla/data/annotations/<id>.json        阶段/目标位/关系校验（任务集）
+    general_vla/data/task_annotation_report.csv  22 生成的逐集验收结果
 """
 from __future__ import annotations
 import argparse, collections, csv, json, statistics as st
@@ -92,6 +93,54 @@ def release_id1(ep_dir, ann=None):
     return None
 
 
+def collection_plan(side):
+    """只为红搬绿左的正任务分配名额，不将反向测试或其他物体对算入。"""
+    # 近、中、远的分界约为九格标定 x=204/251/311 mm 的中点，仅用于分层采样。
+    bins = [0, 0, 0]
+    in_band = measured = 0
+    for ann in side:
+        xy = ann.get('b_xy_mm')
+        if xy:
+            bins[0 if xy[0] < 230 else 1 if xy[0] < 280 else 2] += 1
+        dy = (ann.get('label_check') or {}).get('dy_mm')
+        dx = ann.get('aligned_dx_mm')
+        if dy is not None and dx is not None:
+            measured += 1
+            in_band += 60 <= dy <= 80 and abs(dx) <= 60
+
+    remaining = max(0, 35 - len(side))
+    extra = [0, 0, 0]
+    for _ in range(remaining):
+        # 优先补最少的一档；并列时中、远优先，避免集中挑战近端极限。
+        i = min((1, 2, 0), key=lambda j: bins[j] + extra[j])
+        extra[i] += 1
+    lines = [
+        '### 正任务：红块放到绿块左边', '',
+        f'**合格 {len(side)}/35 集，建议再采 {remaining} 集。** 35 是首轮试训目标，不是成功率保证。', '',
+        '| 绿块 B 的位置（机器人底座坐标 x，mm） | 已合格 | 建议补采 |',
+        '|---|---:|---:|',
+    ]
+    for name, n, add in zip(('近：x < 230', '中：230 ≤ x < 280', '远：x ≥ 280'), bins, extra):
+        lines.append(f'| {name} | {n} | {add} |')
+    if len(side) > sum(bins):
+        lines.append(f'| B 坐标未知 | {len(side) - sum(bins)} | — |')
+    lines += [
+        '', '按 HOME 腕图估算 B 的远近，分档只用于补样。先补最少的一档；B 左右换位，留出左侧落点，红块从右上、右中、右下起步。只在可达范围内摆放。', '',
+        f'目标：红块在绿块左侧 60–80 mm，前后差不超过 60 mm。按松爪位姿估算，{measured} 集可测，**{in_band} 集同时达标**。左侧关系通过不等于距离达标；仅作提示，不自动剔除。', '',
+        '满 35 集先试训。用 10 个未用于训练的摆位测正任务，记录错抓、掉落、放偏。正任务稳定后，同一模型交换红绿角色再测 10 次，反向示范先不混入训练。', '',
+        '### 计划新增：双向静态交接（尚无采集命令）', '',
+        '| 任务 | 示例指令 | 一集必须记录到哪里 |',
+        '|---|---|---|',
+        '| 桌面抓取 → 递给人 `give_to_hand` | Pick up the red block and give it to me. | 抓起 → 送到交接位 → 停稳 → 人接稳并确认 → 松爪 → 手离开后撤回 |',
+        '| 从人手取物 → 指定位置 `take_from_hand_place` | Take the red block from my hand and place it in the left tray. | 静态接取 → 人松手并撤离 → 搬到指令指定的托盘 → 放稳松爪 → 撤回 |', '',
+        '- 现有 `handover_static` 只表达从静止人手取物，未指定落点，也不是递给人。不要借用它记录这两种任务。',
+        '- 正式采集前，先让采集、标注和导出保留交接方向、人工确认时刻、目标位置和对应指令。取物放置先用左右两个固定托盘，相同起点交替指定左、右，避免模型只记固定落点。',
+        '- 先用支架和假手测试停稳、交接、撤回，不计入真人数据。当前无力反馈，不做动态交接；未验证限速、急停和防夹前，不做真人交接。',
+        '- 条件具备后，每个方向先试采 5 集，逐集核对视频、阶段和导出指令。合格试采计入各自首轮 35 集，两个方向分开统计。', '',
+    ]
+    return lines
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--print', action='store_true')
@@ -107,36 +156,34 @@ def main() -> int:
     A('# 数据分布（自动生成，勿手改）')
     A('')
     A('> 生成命令：`python3 tools/general_vla/src/data_stats.py`（或 `bash tools/general_vla/src/command/25_data_stats.sh`）')
-    A('> 数据源：`diffusion_grasp/data/episodes/index.csv` + `general_vla/data/annotations/`')
+    A('> 数据源：`diffusion_grasp/data/episodes/index.csv` + `general_vla/data/annotations/`；任务合格数按 `general_vla/data/task_annotation_report.csv` 的 `ok=True` 统计。')
     A('')
     A('## 0 任务种类与采集命令')
     A('')
-    A('| 任务 | 指令（数据集里存这句） | 采集命令 | 已采 |')
+    A('| 任务 | 示例指令 | 采集命令（从 `/home/dir/ws` 运行） | 合格集数 |')
     A('|---|---|---|---|')
-    task_counts = collections.Counter()
-    for r in place_rows:
-        ann = load_ann(r['id']) or {}
-        if (ann.get('label_check') or {}).get('ok') is not False and 'reclose' not in (ann.get('phases') or {}):
-            task_counts[ann.get('task') or '?'] += 1
+    with (GV / 'data/task_annotation_report.csv').open() as report:
+        ok_ids = {r['id'] for r in csv.DictReader(report) if r['ok'] == 'True'}
+    accepted = [load_ann(r['id']) for r in place_rows if r['id'] in ok_ids]
+    task_counts = collections.Counter(a['task'] for a in accepted)
+    side = [a for a in accepted if a['task'] == 'place_side' and
+            (a.get('object_name'), a.get('target_object')) == CARD_ARG['place_side']]
     for t in CARD.SPEC:
         a, b = CARD_ARG[t]
         instr = CARD.SPEC[t]['instr'].format(a=CARD.NOUN.get(a, a), b=CARD.NOUN.get(b, b))
         A(f'| {t} | {instr} | `bash tools/general_vla/src/command/21_collect_task.sh {t} {a} {b} 10` | {task_counts.get(t, 0)} |')
     A(f'| grasp（旧抓取集） | grasp the object on the table | — | {len(grasp_rows)} |')
     A('')
-    A('采完：`bash tools/general_vla/src/command/22_build_task_dataset.sh '
-      '<task>_<时间戳>.json`（`tools/general_vla/data/task_batches/` 下）→ '
-      '`bash tools/general_vla/src/command/25_data_stats.sh` 重跑本表。')
+    A('按 `y` 记成功，失败按 `n`。每批结束运行终端打印的 `22_build_task_dataset.sh` 完整命令，再运行 `bash /home/dir/ws/tools/general_vla/src/command/25_data_stats.sh` 刷新本表。')
     A('')
-    A('摆放（操作员）：**开跑时 A 在 B 右边，放完在 B 左边 60–80mm 且前后对齐**；失败按 `n`。')
-    A('')
+    L.extend(collection_plan(side))
     A('## 1 总览')
     A('')
     A(f'| 项 | 值 |')
     A('|---|---|')
     A(f'| 训练集集数（success=True） | **{len(rows)}** |')
     A(f'| 其中 抓取集（grasp） | {len(grasp_rows)} |')
-    A(f'| 其中 任务集（有标注，当前为 place_side） | {len(place_rows)} |')
+    A(f'| 其中 任务集（有标注 / 验收合格） | {len(place_rows)} / {len(accepted)} |')
     tot_tr = sum(int(r['n_transitions']) for r in rows if r['n_transitions'].isdigit())
     A(f'| 转移总数 | {tot_tr} |')
     A(f'| 物体种类 | {len({r["object"] for r in rows})} |')
@@ -194,7 +241,8 @@ def main() -> int:
     if not place_rows:
         A('（暂无任务集）')
     else:
-        trans, dz, rel, dxy, steps = [], [], [], [], []
+        complete = 0
+        dz, rel, dxy, steps = [], [], [], []
         for r in place_rows:
             ann = load_ann(r['id'])
             if not ann:
@@ -210,12 +258,12 @@ def main() -> int:
                 rel.append(rid)
             if 'close' in ph and 'release' in ph:
                 steps.append(ph['release'] - ph['close'])
-            if ph.get('transport'):
-                trans.append(ph['transport'][1] - ph['transport'][0])
+            if all(ph.get(k) is not None for k in ('close', 'lift', 'transport', 'release')):
+                complete += 1
         A('| 指标 | 值 |')
         A('|---|---|')
         A(f'| 任务集数 | {len(place_rows)} |')
-        A(f'| 阶段完整（close/lift/transport/release） | {sum(1 for r in place_rows if (load_ann(r["id"]) or {}).get("phases", {}).get("release") is not None)} |')
+        A(f'| 四阶段齐全（close/lift/transport/release） | {complete} |')
         A(f'| 搬运 Δy（机器人左为正） mm | ' + (', '.join(f'{v[1]:+.0f}' for v in dxy) if dxy else '—') + ' |')
         A(f'| 搬运 Δx mm | ' + (', '.join(f'{v[0]:+.0f}' for v in dxy) if dxy else '—') + ' |')
         A(f'| 松爪高度 z mm | ' + (', '.join(f'{v:.0f}' for v in dz) if dz else '—') + ' |')
@@ -229,6 +277,8 @@ def main() -> int:
     chk = {}
     for r in place_rows:
         ann = load_ann(r['id']) or {}
+        if ann.get('task') != 'place_side':
+            continue
         c = ann.get('label_check') or {}
         k = {True: '通过', False: '相反/不明确', None: '未校验'}[c.get('ok')]
         chk[k] = chk.get(k, 0) + 1
