@@ -39,6 +39,15 @@ CARD_ARG = {
 }
 
 
+# 规划任务只展示在文档中，不为尚未接入 21 的任务生成命令。
+HANDOVER_PLANS = {
+    'give_to_hand': ('抓取物体递给人', 'Pick up the red block and give it to me.',
+                     '抓起 → 送到交接位 → 停稳 → 人接稳并确认 → 松爪 → 手离开后撤回'),
+    'take_from_hand_place': ('从人手取物放到指定位置', 'Take the red block from my hand and place it in the left tray.',
+                             '静态接取 → 人松手并撤离 → 搬到指令指定的托盘 → 放稳松爪 → 撤回'),
+}
+
+
 def bucket(v, lo, hi):
     if v is None or not (lo <= v <= hi):
         return None
@@ -129,10 +138,9 @@ def collection_plan(side):
         f'目标：红块在绿块左侧 60–80 mm，前后差不超过 60 mm。按松爪位姿估算，{measured} 集可测，**{in_band} 集同时达标**。左侧关系通过不等于距离达标；仅作提示，不自动剔除。', '',
         '满 35 集先试训。用 10 个未用于训练的摆位测正任务，记录错抓、掉落、放偏。正任务稳定后，同一模型交换红绿角色再测 10 次，反向示范先不混入训练。', '',
         '### 计划新增：双向静态交接（尚无采集命令）', '',
-        '| 任务 | 示例指令 | 一集必须记录到哪里 |',
-        '|---|---|---|',
-        '| 桌面抓取 → 递给人 `give_to_hand` | Pick up the red block and give it to me. | 抓起 → 送到交接位 → 停稳 → 人接稳并确认 → 松爪 → 手离开后撤回 |',
-        '| 从人手取物 → 指定位置 `take_from_hand_place` | Take the red block from my hand and place it in the left tray. | 静态接取 → 人松手并撤离 → 搬到指令指定的托盘 → 放稳松爪 → 撤回 |', '',
+        '| 任务 | 一集必须记录到哪里 |',
+        '|---|---|',
+        *(f'| {name} `{task}` | {steps} |' for task, (name, _, steps) in HANDOVER_PLANS.items()), '',
         '- 现有 `handover_static` 只表达从静止人手取物，未指定落点，也不是递给人。不要借用它记录这两种任务。',
         '- 正式采集前，先让采集、标注和导出保留交接方向、人工确认时刻、目标位置和对应指令。取物放置先用左右两个固定托盘，相同起点交替指定左、右，避免模型只记固定落点。',
         '- 先用支架和假手测试停稳、交接、撤回，不计入真人数据。当前无力反馈，不做动态交接；未验证限速、急停和防夹前，不做真人交接。',
@@ -160,7 +168,7 @@ def main() -> int:
     A('')
     A('## 0 任务种类与采集命令')
     A('')
-    A('| 任务 | 示例指令 | 采集命令（从 `/home/dir/ws` 运行） | 合格集数 |')
+    A('| 任务 | 示例指令 | 采集命令（从 `/home/dir/ws` 运行）或计划 | 合格集数 |')
     A('|---|---|---|---|')
     with (GV / 'data/task_annotation_report.csv').open() as report:
         ok_ids = {r['id'] for r in csv.DictReader(report) if r['ok'] == 'True'}
@@ -172,6 +180,8 @@ def main() -> int:
         a, b = CARD_ARG[t]
         instr = CARD.SPEC[t]['instr'].format(a=CARD.NOUN.get(a, a), b=CARD.NOUN.get(b, b))
         A(f'| {t} | {instr} | `bash tools/general_vla/src/command/21_collect_task.sh {t} {a} {b} 10` | {task_counts.get(t, 0)} |')
+    for task, (name, instr, _) in HANDOVER_PLANS.items():
+        A(f'| **{name}** `{task}` | {instr} | **计划中，暂无命令**。先试采 5 集，首轮共 35 集 | {task_counts[task]} |')
     A(f'| grasp（旧抓取集） | grasp the object on the table | — | {len(grasp_rows)} |')
     A('')
     A('按 `y` 记成功，失败按 `n`。每批结束运行终端打印的 `22_build_task_dataset.sh` 完整命令，再运行 `bash /home/dir/ws/tools/general_vla/src/command/25_data_stats.sh` 刷新本表。')
