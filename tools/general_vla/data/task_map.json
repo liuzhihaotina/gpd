@@ -152,5 +152,61 @@
   "target_object": "green_block_30mm",
   "b_at": null,
   "relation": "left"
+ },
+ "20261218_072738_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261218_122350_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261218_071407_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261218_071904_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261218_121722_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261218_123325_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261218_122920_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
+ },
+ "20261218_070341_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
  }
 }
