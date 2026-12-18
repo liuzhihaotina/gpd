@@ -208,5 +208,12 @@
   "target_object": "green_block_30mm",
   "b_at": null,
   "relation": "left"
+ },
+ "20261218_124616_manual": {
+  "task": "place_side",
+  "object_name": "red_block_30mm",
+  "target_object": "green_block_30mm",
+  "b_at": null,
+  "relation": "left"
  }
 }

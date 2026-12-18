@@ -29,3 +29,4 @@ id,task,ok,why,target_xy,transfer,label_ok,dy_mm,dx_mm,dy_start
 20261218_122350_manual,place_side,True,,"[220.8, 82.1]","[-40.7, 43.5]",True,57.8,-7.0,9.2
 20261218_122920_manual,place_side,True,,"[241.1, 34.6]","[-24.2, 94.5]",True,90.0,18.1,-10.1
 20261218_123325_manual,place_side,True,,"[240.1, 34.4]","[-103.1, 175.3]",True,89.5,16.3,-100.4
+20261218_124616_manual,place_side,True,,"[234.9, 41.8]","[-47.4, 187.9]",True,74.7,12.9,-135.1
